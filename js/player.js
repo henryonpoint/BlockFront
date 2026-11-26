@@ -991,11 +991,17 @@ function boardPlane(pl) {
 function deployPlayer() {
   player.glider = false; player.gliding = false; player.grapple = false; player.grap = null;
   if (player.planeGun) { player.planeGun.gunner = null; player.planeGun = null; }
-  if (DOGFIGHT) {   // a dogfight: take over one of your team's planes, already flying
+  if (DOGFIGHT) {   // a dogfight: you start in one of your team's planes on the runway and take off yourself
     spawnChar(player, 'base'); refillAmmo();
-    const pl = planes.find(p => p.team === player.team && p.alive && !p.pilot && !p.remote);
+    const mine = planes.filter(p => p.team === player.team && p.alive && !p.pilot && !p.remote);
+    let pl = mine.filter(p => p.onGround).sort((a, b) => (a.dfRow || 0) - (b.dfRow || 0))[0];   // a plane still waiting on the runway, front row first
+    if (!pl && mine.length) { pl = mine[0]; resetPlane(pl, 1e9); }                                   // or bring one back down to its spot on the runway
     $('death').style.display = 'none'; uiOpen = null; player.wantDeploy = false;
-    if (pl) { boardPlane(pl); pl.throttle = 1; pl.waitT = 999; pl.aimYaw = undefined; showMessage('Dogfight! Shoot down the enemy planes. First team to ' + tdmTarget() + ' wins', 4); }
+    if (pl) {
+      boardPlane(pl); pl.waitT = 999; pl.aimYaw = undefined;
+      showMessage('Dogfight! Take off from the runway, then shoot down the enemy planes. First team to ' + tdmTarget() + ' wins', 4);
+      setTimeout(() => { if (player.vehicle === pl && pl.onGround) showMessage(IS_TOUCH ? 'Hold THR + to speed up, then pull the stick down to lift off' : 'Hold Shift to speed up, then press S to lift off', 4); }, 4200);
+    }
     else showMessage('Every plane is in the air. Wait for one to come back', 3);
     playing = true; lockPointer(); return;
   }

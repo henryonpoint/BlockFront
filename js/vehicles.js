@@ -132,20 +132,24 @@ function resetPlane(pl, wait = 6) {
   pl.pos.set(pl.spawn.x, heightAt(pl.spawn.x, pl.spawn.z) + 1.6, pl.spawn.z);
   pl.quat.setFromEuler(new THREE.Euler(0, pl.spawn.yaw, 0, 'YXZ'));
   planeBodyVisible(pl, true); pl.model.g.visible = true; pl.model.bomb.visible = true;
-  if (!pl.parked && wait < 1e8 && (DOGFIGHT || (RUNWAYS[pl.team] && RUNWAYS[pl.team].carrier))) {   /* a plane dropped from the cheat menu (parked) waits on the ground, even in a dogfight */   // straight into the air (dogfights, and planes launched from a carrier), flying towards the enemy
+  if (!pl.parked && wait < 1e8 && ((DOGFIGHT && !DF_GROUND) || (RUNWAYS[pl.team] && RUNWAYS[pl.team].carrier))) {   /* a plane dropped from the cheat menu (parked) waits on the ground, even in a dogfight */   // straight into the air (dogfights, and planes launched from a carrier), flying towards the enemy
     pl.onGround = false; pl.waitT = 0; pl.pos.set(pl.spawn.x, Math.max(130, skyAt(pl.spawn.x, pl.spawn.z) + 90) + (pl.idx % 4) * 14, pl.spawn.z);   /* always well above the hills */
     pl.speed = 45 * (pl.spdMul || 1); pl.throttle = 1; pl.aiYaw = pl.spawn.yaw; pl.aiPitch = 0; pl.climbT = 0;
     pl.quat.setFromEuler(new THREE.Euler(0, pl.spawn.yaw, 0, 'YXZ'));
   }
   pl.model.g.position.copy(pl.pos); pl.model.g.quaternion.copy(pl.quat);
 }
+let DF_GROUND = false;   // true while the dogfight squadrons are being parked on their runways
 function buildPlanes() {
   if (ZD30) return;   // no airfield
-  if (DOGFIGHT) {   // the dogfight: a squadron per team, starting in the air (players take over a plane when they deploy)
+  if (DOGFIGHT) {   // the dogfight: each squadron starts parked on its runway, three rows of three, and takes off a row at a time
+    DF_GROUND = true;   // (planes shot down later come back already flying, so the fight keeps going)
     for (const t of ['blue', 'red']) for (let i = 0; i < 9; i++) {
-      const B = BASES[t], s = teamSide(t), kind = JETFIGHT ? (i === 4 ? 'f44' : (t === 'blue' ? ['f18', 'f14', 'f16', 'f22', 'f35'] : ['su35', 'su75', 'f22', 'f16', 'f14'])[i % 5]) : WWIFIGHT ? (t === 'red' ? 'triplane' : 'biplane') : 'prop';
-      makePlane(t, B.x + (i - 4) * 45, B.z - s * 120, s > 0 ? 0 : Math.PI, 0, kind);
+      const R = RUNWAYS[t], row = Math.floor(i / 3), lane = (i % 3) - 1, kind = JETFIGHT ? (i === 4 ? 'f44' : (t === 'blue' ? ['f18', 'f14', 'f16', 'f22', 'f35'] : ['su35', 'su75', 'f22', 'f16', 'f14'])[i % 5]) : WWIFIGHT ? (t === 'red' ? 'triplane' : 'biplane') : 'prop';
+      const pl = makePlane(t, R.x - R.dir * (30 + row * 24), R.z + lane * 10, R.dir < 0 ? Math.PI / 2 : -Math.PI / 2, 3 + row * 7 + (lane + 1) * 1.5, kind);
+      if (pl) pl.dfRow = row;
     }
+    DF_GROUND = false;
     return;
   }
   const HK = { blue: ['f35', 'harrier', 'f22'], red: ['su35', 'harrier', 'su75'] };   /* Houston: modern jets, and a Harrier each */
