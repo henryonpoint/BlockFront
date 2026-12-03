@@ -20,6 +20,7 @@ if (typeof buildWonders === 'function') unseeded(buildWonders);   // the landmar
     houston: { H: [4, 9, 14], low: C(0x6a9a48), mid: C(0x62904a), rock: C(0x66785f), clear: 0.6, city: 'towers', flat: true },
     wake: { open: true },   // the real Wake is alone in the ocean: nothing on the horizon but water
     pacific: { H: [0, 120, 210], low: C(0xe8dca6), mid: C(0x4f8a3c), rock: C(0x5a5f58), clear: 0.7, isles: true, cone: { a: -0.6, s: 1000, r: 460, h: 360 } },
+    canyon: { H: [50, 150, 260], low: C(0xd9a26a), mid: C(0xc98a52), rock: C(0xa8532c), top: C(0xd9915a), clear: 0.75, mesa: true, base: 100 },   // the plateau carries on, with more flat-topped mesas standing on it
     moon: { H: [30, 300, 560], low: C(0x77787c), mid: C(0x8a8b90), rock: C(0x9a9ba0), clear: 1 },   // the far wall of the great crater: bare grey rock, sharp against the black (no air, no haze)
     zd30: { H: [60, 240, 480], low: C(0x0b1017), mid: C(0x0e141d), rock: C(0x121a26), snow: C(0x1d2836), snowAt: 0.7, clear: 0.75 },
   };
@@ -46,7 +47,7 @@ if (typeof buildWonders === 'function') unseeded(buildWonders);   // the landmar
     let h;
     if (T.mesa) {   // flat-topped mesas and buttes standing on a sandy plain
       const m = smooth(0.5, 0.58, vnoise(x * 0.0042 + 11, z * 0.0042 + 5)) * smooth(300, 460, s);
-      h = 8 + vnoise(x * 0.01, z * 0.01) * 10 + m * amp * (0.7 + 0.3 * vnoise(x * 0.002, z * 0.002 + 9)) + smooth(1250, 1800, s) * ridge(x, z, 0.0022, 5) * T.H[2] * 0.8;
+      h = (T.base || 8) + vnoise(x * 0.01, z * 0.01) * 10 + m * amp * (0.7 + 0.3 * vnoise(x * 0.002, z * 0.002 + 9)) + smooth(1250, 1800, s) * ridge(x, z, 0.0022, 5) * T.H[2] * 0.8;
     } else if (T.flat) h = 2 + vnoise(x * 0.006, z * 0.006) * amp;
     else h = amp * big * (0.22 + 0.78 * Math.pow(ridge(x, z, 0.0034, 5) * 0.72 + ridge(x, z, 0.011, 9) * 0.28, 1.5)) + vnoise(x * 0.03, z * 0.03) * 6 * smooth(0, 200, s);
     if (T.sink) h = lerp(h, T.sink + h, smooth(40, 260, s)) * 1 + (s < 600 ? 0 : 0);   // the snow map sits on a mountain top: the land falls away, then far ranges rise

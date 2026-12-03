@@ -4,13 +4,13 @@
 // ---------- which map and game mode this page builds ----------
 // The world is built once when the page loads, so changing the map or mode reloads the page.
 // A join that needs a different map stores what it needs in sessionStorage first ('bf_force').
-const MAPS = { green: 'Green valley', snow: 'Snow mountain', desert: 'Desert', houston: 'Houston city', wake: 'Wake Island', pacific: 'Pacific War', normandy: 'Normandy beach', europe: 'Berlin 1945', dam: 'The Dam', afghan: 'Desert Combat', moon: 'Moon base', dogfight: 'Dogfight: old planes', jetfight: 'Dogfight: jets', wwifight: 'Dogfight: WW1 triplanes', zd30: 'Zero Dark 30' };
+const MAPS = { green: 'Green valley', snow: 'Snow mountain', desert: 'Desert', houston: 'Houston city', wake: 'Wake Island', pacific: 'Pacific War', normandy: 'Normandy beach', europe: 'Berlin 1945', dam: 'The Dam', afghan: 'Desert Combat', moon: 'Moon base', canyon: 'Thunder Canyon', dogfight: 'Dogfight: old planes', jetfight: 'Dogfight: jets', wwifight: 'Dogfight: WW1 triplanes', zd30: 'Zero Dark 30' };
 const MODES = { conquest: 'Conquest', tdm: 'Team battle', koth: 'King of the hill', four: '4 teams', coop: 'Co-op' };
 const WORLD = (() => {
   let w = { map: 'green', mode: 'conquest' };
   try { const b = JSON.parse(localStorage.getItem('bf_battle') || '{}'); if (MAPS[b.map]) w.map = b.map; if (MODES[b.mode]) w.mode = b.mode; } catch (e) { }
   try { const f = JSON.parse(sessionStorage.getItem('bf_force') || 'null'); if (f) { if (MAPS[f.map]) w.map = f.map; if (MODES[f.mode]) w.mode = f.mode; w.force = f; } } catch (e) { }
-  if ((w.map === 'wake' || w.map === 'normandy' || w.map === 'moon') && w.mode === 'four') w.mode = 'conquest';   // only room for two sides
+  if ((w.map === 'wake' || w.map === 'normandy' || w.map === 'moon' || w.map === 'canyon') && w.mode === 'four') w.mode = 'conquest';   // only room for two sides
   if (w.map === 'zd30') w.mode = 'coop';   // the raid is always a co-op mission
   else if (w.map === 'europe' && !w.force) {   // Berlin starts out as co-op the first time it is played (an old saved mode is moved over once)
     try { const b = JSON.parse(localStorage.getItem('bf_battle') || '{}'); if (!b.coopV) { w.mode = 'coop'; b.coopV = 1; b.mode = 'coop'; localStorage.setItem('bf_battle', JSON.stringify(b)); } } catch (e) { }
@@ -21,7 +21,9 @@ const WORLD = (() => {
 })();
 const AFGHAN = WORLD.map === 'afghan';   // Desert Combat: the Gulf War, Iraq 1991 (flat desert, a river with palm groves, a town, oil fields)
 const RIVER_Z = x => Math.sin(x * 0.006 + 1) * 80 + 60;   // the Desert Combat map's river line
-const SNOW = WORLD.map === 'snow', DESERT = WORLD.map === 'desert' || AFGHAN, HOUSTON = WORLD.map === 'houston', WAKE = WORLD.map === 'wake', PACIFIC = WORLD.map === 'pacific';
+const CANYON = WORLD.map === 'canyon';   // Thunder Canyon: a red-rock canyon system 3.6 km across; the ground battle is on the floor of the main canyon, the rest is for flying
+const CANYON_X = z => 130 * Math.sin(z * 0.0023 + 0.6) + 45 * Math.sin(z * 0.0071 + 2);   // the winding centre line of the main canyon (it runs north to south)
+const SNOW = WORLD.map === 'snow', DESERT = WORLD.map === 'desert' || AFGHAN || CANYON, HOUSTON = WORLD.map === 'houston', WAKE = WORLD.map === 'wake', PACIFIC = WORLD.map === 'pacific';
 const NORMANDY = WORLD.map === 'normandy', GERMANY = WORLD.map === 'europe', DAM = WORLD.map === 'dam';
 const DOGFIGHT = WORLD.map === 'dogfight' || WORLD.map === 'jetfight' || WORLD.map === 'wwifight', JETFIGHT = WORLD.map === 'jetfight', WWIFIGHT = WORLD.map === 'wwifight';
 const MOON = WORLD.map === 'moon';   // Ocean of Storms: a mining base on the Moon (low gravity, no air, lasers)
@@ -29,9 +31,10 @@ const LASERC = { blue: 0x4fd8ff, red: 0xff4a36, green: 0x6aff7a, yellow: 0xffd84
 const GRAV = MOON ? 5.5 : 20;       // how hard things fall (metres per second, every second)
 const ZD30 = WORLD.map === 'zd30';   // Zero Dark 30: the night raid on the Abbottabad compound, 2 May 2011
 const COOP = WORLD.mode === 'coop';   // co-op: every player on blue, against waves of computer enemies, to take down the target
-const NO_TUNNELS = WAKE || PACIFIC || DAM || ZD30 || MOON;   // tunnels sit at a fixed depth: they would break into the dam's gorge
+const NO_TUNNELS = WAKE || PACIFIC || DAM || ZD30 || MOON || CANYON;   // tunnels sit at a fixed depth: they would break into the dam's gorge
 // ===================== core.js : setup, sky, sound, terrain math =====================
-const HALF = DOGFIGHT ? 1800 : 560, GRID = DOGFIGHT ? 400 : 336,   // dogfights get a huge map (3.6 km across) for long canyon runs
+const BIGMAP = DOGFIGHT || CANYON;
+const HALF = BIGMAP ? 1800 : 560, GRID = CANYON ? 480 : DOGFIGHT ? 400 : 336,   // dogfights get a huge map (3.6 km across) for long canyon runs
   CELL = (HALF * 2) / GRID, W1 = GRID + 1;
 const MTN = HALF - 50, EDGE = HALF - 24;   // mountains start, players stay inside
 const BLUE = 'blue', RED = 'red';
@@ -84,6 +87,7 @@ if (SNOW) {
   scene.fog = new THREE.FogExp2(FOG_COLOR, LITE ? 0.013 : 0.0112); scene.fog.near = 8; scene.fog.far = 230;
 } else if (MOON) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 320 : 520, LITE ? 800 : 1250);   // no air: the far ground only fades into the black of space
 else if (ZD30) scene.fog = new THREE.Fog(FOG_COLOR, 20, LITE ? 220 : 300);   // a moonless night
+else if (CANYON) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 160 : 240, LITE ? 700 : 1150);   // dry clear air: you can see a long way down the canyon
 else if (AFGHAN) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 100 : 150, LITE ? 500 : 720);   // hot hazy desert air
 else if (DESERT) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 60 : 90, LITE ? 340 : 470);   // a light dusty haze
 else if (WAKE || PACIFIC) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 90 : 140, LITE ? 480 : 720);   // clear tropical air over the ocean
@@ -94,7 +98,7 @@ else if (DAM) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 90 : 140, LITE ? 460 :
 else if (DOGFIGHT) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 160 : 260, LITE ? 650 : 950);   // clear air: you can see far down the canyons
 else scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 70 : 110, LITE ? 360 : 520);
 
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, DOGFIGHT ? 3200 : 2000);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, BIGMAP ? 3200 : 2000);
 camera.rotation.order = 'YXZ';
 
 // ---------- sky dome with sun ----------
@@ -373,7 +377,10 @@ function normTrench(x, z) {
   }
   return dep;
 }
-const POINTS_DEF = ZD30 ? [   // Zero Dark 30: hidden points that only guide the soldiers round the compound and the streets
+const POINTS_DEF = CANYON ? [   // all on the floor of the main canyon, between the two bases
+  { n: 'A', x: CANYON_X(270) - 85, z: 270 }, { n: 'B', x: CANYON_X(250) + 85, z: 250 }, { n: 'C', x: CANYON_X(0), z: 0 },
+  { n: 'D', x: CANYON_X(-270) - 85, z: -270 }, { n: 'E', x: CANYON_X(-250) + 85, z: -250 }, { n: 'F', x: CANYON_X(20) - 205, z: 20 }, { n: 'G', x: CANYON_X(-20) + 215, z: -20 },
+] : ZD30 ? [   // Zero Dark 30: hidden points that only guide the soldiers round the compound and the streets
   { n: 'A', x: 0, z: -78 }, { n: 'B', x: -25, z: -14 }, { n: 'C', x: 12, z: 0 },
   { n: 'D', x: -26, z: 16 }, { n: 'E', x: 70, z: 10 }, { n: 'F', x: -75, z: -45 }, { n: 'G', x: 10, z: 70 },
 ] : NORMANDY ? [
@@ -406,15 +413,16 @@ const POINTS_DEF = ZD30 ? [   // Zero Dark 30: hidden points that only guide the
 ];
 const PD = Object.fromEntries(POINTS_DEF.map(p => [p.n, p]));
 // where each map's town stands (null: no town)
-const TOWN_AT = ZD30 || MOON || DOGFIGHT || GERMANY || SNOW || HOUSTON || WAKE || PACIFIC || DAM || NORMANDY ? null : AFGHAN ? { x: -170, z: 175 } : DESERT ? { x: PD.G.x, z: PD.G.z } : { x: 0, z: 0 };
-const BASES = ZD30 ? { blue: { x: 0, z: -80 }, red: { x: 0, z: 300 } } : NORMANDY ? { blue: { x: 0, z: 318 }, red: { x: 0, z: -450 } } : DAM ? { blue: { x: 0, z: 455 }, red: { x: 0, z: -455 } } : WAKE ? { blue: { x: 50, z: 470 }, red: { x: -322, z: -262 } } : PACIFIC ? { blue: { x: -20, z: 408 }, red: { x: 20, z: -408 } } : SNOW ? { blue: { x: -250, z: 460 }, red: { x: 250, z: -460 } } : { blue: { x: 0, z: 450 }, red: { x: 0, z: -450 } };
+const TOWN_AT = ZD30 || MOON || CANYON || DOGFIGHT || GERMANY || SNOW || HOUSTON || WAKE || PACIFIC || DAM || NORMANDY ? null : AFGHAN ? { x: -170, z: 175 } : DESERT ? { x: PD.G.x, z: PD.G.z } : { x: 0, z: 0 };
+const BASES = CANYON ? { blue: { x: CANYON_X(520), z: 520 }, red: { x: CANYON_X(-520), z: -520 } } : ZD30 ? { blue: { x: 0, z: -80 }, red: { x: 0, z: 300 } } : NORMANDY ? { blue: { x: 0, z: 318 }, red: { x: 0, z: -450 } } : DAM ? { blue: { x: 0, z: 455 }, red: { x: 0, z: -455 } } : WAKE ? { blue: { x: 50, z: 470 }, red: { x: -322, z: -262 } } : PACIFIC ? { blue: { x: -20, z: 408 }, red: { x: 20, z: -408 } } : SNOW ? { blue: { x: -250, z: 460 }, red: { x: 250, z: -460 } } : { blue: { x: 0, z: 450 }, red: { x: 0, z: -450 } };
 if (FOUR) { BASES.green = { x: -440, z: -420 }; BASES.yellow = { x: 440, z: 420 }; }
 // which way a team's base faces: +1 looks north (towards -z), -1 looks south
 const teamSide = t => Math.sign(BASES[t].z) || 1;
-const RUNWAYS = NORMANDY ? { blue: { x: 410, z: 475, len: 160, wid: 18, dir: -1, carrier: true },   // Normandy: blue has no strip on the beach, its planes fly from the carrier
+const RUNWAYS = CANYON ? { blue: { x: CANYON_X(520) + 150, z: 565, len: 170, wid: 18, dir: -1 }, red: { x: CANYON_X(-520) - 150, z: -565, len: 170, wid: 18, dir: 1 } }   // each strip lies along a side canyon, so planes take off down it
+  : NORMANDY ? { blue: { x: 410, z: 475, len: 160, wid: 18, dir: -1, carrier: true },   // Normandy: blue has no strip on the beach, its planes fly from the carrier
   red: { x: -170, z: -470, len: 160, wid: 18, dir: 1 } } : DAM ? { blue: { x: 175, z: 470, len: 160, wid: 18, dir: -1 }, red: { x: -175, z: -470, len: 160, wid: 18, dir: 1 } } : WAKE ? { blue: { x: -15, z: 470, len: 170, wid: 16, dir: -1 }, red: { x: 0, z: 262, len: 170, wid: 18, dir: 1 } } : PACIFIC ? { blue: { x: 0, z: 448, len: 180, wid: 18, dir: -1 }, red: { x: 0, z: -448, len: 180, wid: 18, dir: 1 } } : SNOW ? { blue: { x: -20, z: 468, len: 160, wid: 18, dir: -1 }, red: { x: 20, z: -468, len: 160, wid: 18, dir: 1 } }
   : { blue: { x: 170, z: 470, len: 160, wid: 18, dir: -1 }, red: { x: -170, z: -470, len: 160, wid: 18, dir: 1 } };
-const LAKES = ZD30 || MOON || WAKE || PACIFIC || NORMANDY || DAM || AFGHAN || DOGFIGHT ? [] : GERMANY ? [{ x: -250, z: -60, r: 38 }, { x: 260, z: 40, r: 30 }] : SNOW ? [{ x: -190, z: 130, r: 34 }, { x: 190, z: -130, r: 34 }] : HOUSTON ? [{ x: -205, z: 345, r: 28 }, { x: 225, z: 355, r: 24 }] : [{ x: -225, z: 20, r: 48 }, { x: 215, z: -30, r: 40 }, { x: -170, z: 440, r: 24 }];
+const LAKES = ZD30 || MOON || CANYON || WAKE || PACIFIC || NORMANDY || DAM || AFGHAN || DOGFIGHT ? [] : GERMANY ? [{ x: -250, z: -60, r: 38 }, { x: 260, z: 40, r: 30 }] : SNOW ? [{ x: -190, z: 130, r: 34 }, { x: 190, z: -130, r: 34 }] : HOUSTON ? [{ x: -205, z: 345, r: 28 }, { x: 225, z: 355, r: 24 }] : [{ x: -225, z: 20, r: 48 }, { x: 215, z: -30, r: 40 }, { x: -170, z: 440, r: 24 }];
 const LAKE = LAKES[0];
 // Houston: downtown in the middle, the 610 Loop around it, I-45 and I-10 crossing, and Buffalo Bayou winding past the north side
 const BAYOU = [[-575, -120], [-470, -150], [-360, -130], [-260, -175], [-150, -200], [-50, -190], [50, -210], [160, -185], [260, -205], [360, -170], [470, -195], [575, -170]].map(([x, z]) => ({ x, z }));
@@ -425,7 +433,10 @@ const H_FREEWAYS = HOUSTON ? [
   [{ x: 110, z: -430 }, { x: 110, z: 425 }, 'I-45'], [{ x: -560, z: 190 }, { x: 560, z: 190 }, 'I-10'],
 ] : [];
 const H_GRID = [-150, -90, -30, 30, 90, 150];
-const PATHS = ZD30 ? [   // Bilal Town: the lane past the compound's north side, the roads round it, and the streets of the neighbourhood
+const PATHS = CANYON ? [
+  [BASES.blue, PD.A], [BASES.blue, PD.B], [PD.A, PD.B], [PD.A, PD.C], [PD.B, PD.C], [PD.C, PD.D], [PD.C, PD.E], [PD.D, PD.E], [PD.D, BASES.red], [PD.E, BASES.red],
+  [PD.C, PD.F], [PD.C, PD.G], [PD.A, PD.F], [PD.F, PD.D], [PD.B, PD.G], [PD.G, PD.E],
+] : ZD30 ? [   // Bilal Town: the lane past the compound's north side, the roads round it, and the streets of the neighbourhood
   [{ x: -300, z: -45 }, { x: 300, z: -45 }], [{ x: -52, z: -300 }, { x: -52, z: 300 }], [{ x: 55, z: -45 }, { x: 55, z: 300 }],
   [{ x: -300, z: 50 }, { x: 300, z: 50 }], [{ x: -300, z: 140 }, { x: 300, z: 140 }], [{ x: -300, z: 230 }, { x: 300, z: 230 }],
   [{ x: 150, z: -300 }, { x: 150, z: 300 }], [{ x: -150, z: -300 }, { x: -150, z: 300 }], [{ x: 0, z: 50 }, BASES.red],
@@ -476,6 +487,7 @@ function rawHeight(x, z) {
   h += (vnoise(x * 0.045 + 9, z * 0.045 + 31) - 0.5) * 3;
   const d = Math.max(Math.abs(x), Math.abs(z));
   if (MOON) return moonHeight(x, z);
+  if (CANYON) return canyonHeight(x, z);
   if (PACIFIC) return pacificHeight(x, z);
   if (WAKE) {
     // the carrier: a flat steel deck standing out of the sea, a ramp down its stern to a floating dock
@@ -677,7 +689,7 @@ function undergroundAt(x, z, y) {
 function groundAt(x, z, y) { const u = y !== undefined ? undergroundAt(x, z, y) : null; return u ? (u.ramp ? underFloor(u, x, z) : u.floor) : heightAt(x, z); }
 
 // water only exists in the lakes (other low ground is just dry valleys)
-function nearLake(x, z) { for (const L of LAKES) if (Math.hypot(x - L.x, z - L.z) < L.r + 20) return true; return WAKE || PACIFIC || (NORMANDY && z > 300) || (DAM && z < -60 && z > -400) || (HOUSTON && bayouDist(x, z) < 16) || (AFGHAN && Math.abs(z - RIVER_Z(x)) < 22); }
+function nearLake(x, z) { for (const L of LAKES) if (Math.hypot(x - L.x, z - L.z) < L.r + 20) return true; return WAKE || PACIFIC || (CANYON && Math.abs(x - CANYON_X(z)) < 262 && Math.abs(x - CANYON_RIVER(z)) < 32) || (NORMANDY && z > 300) || (DAM && z < -60 && z > -400) || (HOUSTON && bayouDist(x, z) < 16) || (AFGHAN && Math.abs(z - RIVER_Z(x)) < 22); }
 const ICE_Y = 0.15;
 // skyscrapers: planes flown by the computer look out for these as well as the ground
 const TALL = [];

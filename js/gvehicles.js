@@ -161,6 +161,7 @@ function buildGroundVehicles() {
   buildTunnelQuads();
   buildMotorPools();
   buildHelisAndBoats();
+  if (CANYON && typeof buildCanyonBoats === 'function') buildCanyonBoats();
 }
 // small quads parked in the tunnels: two at the HQ, one under each bunker and base hatch
 function buildTunnelQuads() {

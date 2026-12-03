@@ -154,8 +154,8 @@ function buildPlanes() {
     return;
   }
   const HK = { blue: ['f35', 'harrier', 'f22'], red: ['su35', 'harrier', 'su75'] };   /* Houston: modern jets, and a Harrier each */
-  [[30, 6], [52, 30], [70, 55]].forEach(([off, wait], i) => makePlane('blue', RUNWAYS.blue.x + off, RUNWAYS.blue.z, RUNWAYS.blue.carrier ? 0 : Math.PI / 2, wait, HOUSTON ? HK.blue[i] : AFGHAN ? (i === 1 ? 'f16' : 'f18') : undefined));
-  [[-30, 6], [-52, 30], [-70, 55]].forEach(([off, wait], i) => makePlane('red', RUNWAYS.red.x + off, RUNWAYS.red.z, -Math.PI / 2, wait, HOUSTON ? HK.red[i] : AFGHAN ? (i === 1 ? 'f16' : 'f18') : undefined));   /* Desert Combat: modern jets */
+  [[30, 6], [52, 30], [70, 55]].forEach(([off, wait], i) => makePlane('blue', RUNWAYS.blue.x + off, RUNWAYS.blue.z, RUNWAYS.blue.carrier ? 0 : Math.PI / 2, wait, HOUSTON ? HK.blue[i] : AFGHAN || CANYON ? (i === 1 ? 'f16' : 'f18') : undefined));
+  [[-30, 6], [-52, 30], [-70, 55]].forEach(([off, wait], i) => makePlane('red', RUNWAYS.red.x + off, RUNWAYS.red.z, -Math.PI / 2, wait, HOUSTON ? HK.red[i] : AFGHAN || CANYON ? (i === 1 ? 'f16' : 'f18') : undefined));   /* Desert Combat: modern jets */
   if ((GERMANY || PACIFIC) && RUNWAYS.blue && !RUNWAYS.blue.carrier) makePlane('blue', RUNWAYS.blue.x - 42, RUNWAYS.blue.z, Math.PI / 2, 20, 'b17');   /* a B-17 bomber on the WWII airfields */
   if (NORMANDY) {   // a big air battle over the beach: more fighters on both sides, up quickly
     [[8, 1], [-14, 12]].forEach(([off, wait]) => makePlane('blue', RUNWAYS.blue.x + off, RUNWAYS.blue.z, 0, wait));
@@ -203,7 +203,7 @@ function planeGroundCheck(pl) {
     destroyPlane(pl, pl.lastAttacker); return false;
   }
   for (const o of nearbyColliders(pl.pos.x, pl.pos.z)) {
-    if (o.kind === 'box') { if (pl.pos.x > o.minX - 1 && pl.pos.x < o.maxX + 1 && pl.pos.z > o.minZ - 1 && pl.pos.z < o.maxZ + 1 && pl.pos.y - 1 < o.maxY) { destroyPlane(pl, pl.lastAttacker); return false; } }
+    if (o.kind === 'box') { if (pl.pos.x > o.minX - 1 && pl.pos.x < o.maxX + 1 && pl.pos.z > o.minZ - 1 && pl.pos.z < o.maxZ + 1 && pl.pos.y - 1 < o.maxY && (o.minY === undefined || pl.pos.y + 1.5 > o.minY)) { destroyPlane(pl, pl.lastAttacker); return false; } }   /* (flying under something, such as a rock arch, is allowed) */
     else if (Math.hypot(pl.pos.x - o.x, pl.pos.z - o.z) < o.r + 1.5 && pl.pos.y - 1 < o.top) { destroyPlane(pl, pl.lastAttacker); return false; }
   }
   return true;
