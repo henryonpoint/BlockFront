@@ -200,7 +200,7 @@ function buildMoonBase(team) {
     const mp = moonSpot(B.x - 44, B.z + s * 34, 3); if (mp) moonMast(K, mp.x, mp.z, 24, 2.2);
     const tp = moonSpot(B.x + 44, B.z + s * 30, 7); if (tp) { moonTank(K, tp.x - 3.2, tp.z, 2.6); moonTank(K, tp.x + 3.2, tp.z, 2.6); }
     const sp = moonSpot(B.x + Math.sign(B.x || 1) * -62, B.z + s * 8, 14); if (sp) { moonSolar(K, sp.x, sp.z - 4, 5, true); moonSolar(K, sp.x, sp.z + 4, 5, true); }
-    const R = RUNWAYS[team]; if (R && !R.carrier) { moonPad(K, R.x - 40, R.z, 11); moonPad(K, R.x + 40, R.z, 11); moonPad(K, R.x, R.z, 8); moonLander(K, R.x - 40, R.z, 0.5); MOONC.sites.push({ x: R.x - 40, z: R.z, r: 6 }); }
+    const R = RUNWAYS[team]; if (R && !R.carrier) { const lz = R.z + Math.sign(R.z) * 28; moonPad(K, R.x - 40, lz, 11); moonPad(K, R.x + 40, lz, 11); moonLander(K, R.x - 40, lz, 0.5); MOONC.sites.push({ x: R.x - 40, z: lz, r: 6 }); }   // (beside the strip the starfighters take off from) }
   });
   // the flag: stiff, on a rod along its top edge, as there is no wind to fly it
   const fy = heightAt(B.x, B.z), fl = addMesh(new THREE.BoxGeometry(3.2, 2, 0.06), new THREE.MeshLambertMaterial({ color: band }), B.x + 1.7, fy + 7.9, B.z);
@@ -258,6 +258,7 @@ function buildMoonExtras() {
     const sx = x0 + 60, sy = yAt(sx) + 0.5; K.P.cyl(1.0, 1.0, 5, MNC.orange, sx, sy + 0.6, z0, 0, 0, Math.PI / 2 - 0.066, 1, 10); K.P.cyl(0.1, 1.0, 1.6, MNC.white, sx + 3.2, sy + 0.82, z0, 0, 0, -Math.PI / 2 - 0.066, 1, 10);   // a cargo pod on its way up
     const sh = moonSpot(x0 - 10, z0, 11); if (sh) { const y = heightAt(sh.x, sh.z) - 0.3; K.box(sh.x, y, sh.z, 16, 9.5, 12, MNC.white); K.P.box(16.1, 1.0, 12.1, MNC.orange, sh.x, y + 7, sh.z); K.box(sh.x - 4, y + 9.5, sh.z, 5, 2.4, 6, MNC.shade); }
   });
+  buildMoonVisitors(); buildMoonVents();
   // boulders scattered over the plains: the bigger ones are cover
   let seed = 4711; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let q = 0; q < 4; q++) moonSite(K => {
@@ -276,7 +277,8 @@ function buildMoonVehicles() {
     makeGV('buggy', t, B.x - 21, B.z - s * 38, yaw); makeGV('apc', t, B.x - 8, B.z - s * 38, yaw);
     makeGV('tank', t, B.x + 8, B.z - s * 38, yaw); makeGV('buggy', t, B.x + 21, B.z - s * 38, yaw);
     makeGV('bike', t, B.x - 30, B.z - s * 32, yaw); makeGV('bike', t, B.x + 30, B.z - s * 32, yaw);
-    if (VTYPES.hoverboard) { makeGV('hoverboard', t, B.x - 14, B.z - s * 30, yaw); makeGV('hoverboard', t, B.x + 14, B.z - s * 30, yaw); }   // jet sleds: the only way to fly here
+    if (VTYPES.hoverboard) { makeGV('hoverboard', t, B.x - 14, B.z - s * 30, yaw); makeGV('hoverboard', t, B.x + 14, B.z - s * 30, yaw); }   // jet sleds
+    for (const dx of [-42, -48, 42, 48]) makeGV('spacebike', t, B.x + dx, B.z - s * 22, yaw);   // space bikes with laser cannons
   }
 }
 // ---------- lasers and suit sleeves ----------
@@ -287,5 +289,156 @@ if (MOON && typeof WEAPONS !== 'undefined') {
   const swap = (id, build) => { const w = WEAPONS.find(w => w.id === id); if (!w || !w.model || typeof BUILD === 'undefined' || !BUILD[build]) return; const m = vmMerge(BUILD[build]()); m.g.visible = false; vmHolder.add(m.g); w.model.g.visible = false; w.model = m; };
   swap('pistol', 'blaster'); swap('rifle', 'laser');   // the two you start with look the part in your hands
   if (typeof VM !== 'undefined') { VM.sleeve.color.setHex(0xe6e9ee); VM.glove.color.setHex(0x70777f); }   // your own arms are in a suit too
-  for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
+  for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank'], ['spacebike', 'Space bike']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
+}
+// ===================== more for the Moon: space bikes, starfighters, gas vents, and old visitors =====================
+// ---- the space bike: a hover bike with a laser cannon on the front (flies like the skateboard: Space up, Shift down) ----
+if (typeof VTYPES !== 'undefined') VTYPES.spacebike = {
+  name: 'Space bike', hp: 260, maxSpeed: 62, accel: 40, turn: 3.2, radius: 1.0, len: 2.6, wid: 0.9, bulletMult: 1, expMult: 1, camDist: 7, heli: true, agile: true,
+  seats: [{ p: [0, 1.02, 0.15], role: 'drive', pose: 'bike', exposed: true }],
+};
+if (typeof makeVehicleModel === 'function') {
+  const makeVehicleModelPreMoon = makeVehicleModel;
+  makeVehicleModel = function (type, team) {
+    if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
+    const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+    const geo = vcached('spacebike' + team, () => {
+      const p = new Part(), W = 0xe6e9ee, D = 0x2a2d32, S = 0x8d949e;
+      p.cyl(0.32, 0.42, 2.2, W, 0, 0.62, 0, Math.PI / 2, 0, 0, 0.8, 12); p.add(new THREE.ConeGeometry(0.32, 0.8, 12), W, 0, 0.66, -1.48, -Math.PI / 2, 0, 0, 1, 1, 0.8);   // the body and its pointed nose
+      p.box(0.5, 0.14, 0.9, D, 0, 0.98, 0.25); p.box(0.44, 0.08, 0.5, P.team, 0, 0.92, -0.55);                                                         // seat and fuel tank in the team colour
+      p.box(0.8, 0.06, 0.08, D, 0, 1.18, -0.75); for (const s of [-1, 1]) p.box(0.06, 0.12, 0.12, D, s * 0.4, 1.12, -0.75);                            // handlebars
+      p.box(0.32, 0.18, 0.04, 0x58e0ff, 0, 1.15, -0.95, -0.5);                                                                                          // a little windscreen
+      for (const s of [-1, 1]) { p.box(0.1, 0.26, 1.6, P.team, s * 0.42, 0.52, 0.1); p.cyl(0.18, 0.22, 0.5, S, s * 0.38, 0.36, 0.95, Math.PI / 2, 0, 0, 1, 10); }   // side panels and the two thrusters
+      p.cyl(0.07, 0.07, 1.0, D, 0, 0.45, -1.7, Math.PI / 2, 0, 0, 1, 8); for (const o of [0.1, 0.3, 0.5]) p.cyl(0.1, 0.1, 0.04, 0x7af0ff, 0, 0.45, -1.6 - o, Math.PI / 2, 0, 0, 1, 10);   // the laser cannon under the nose
+      for (const z of [-0.9, 0.9]) p.cyl(0.36, 0.36, 0.08, D, 0, 0.18, z, 0, 0, 0, 1, 14);                                                              // hover pads
+      return p;
+    });
+    const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
+    const gl = new Part(); for (const z of [-0.9, 0.9]) gl.cyl(0.3, 0.3, 0.02, 0x58c8ff, 0, 0.13, z, 0, 0, 0, 1, 14); for (const s of [-1, 1]) gl.cyl(0.15, 0.15, 0.02, 0x8fd0ff, s * 0.38, 0.36, 1.21, Math.PI / 2, 0, 0, 1, 10);
+    body.add(new THREE.Mesh(gl.build(), typeof VEH_GLOW !== 'undefined' ? VEH_GLOW : new THREE.MeshBasicMaterial({ vertexColors: true })));
+    const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [new THREE.Object3D(), new THREE.Object3D()] };
+    body.add(out.rotor, out.tail, ...out.pods); out.pods[0].position.set(-0.3, 0.45, -1.8); out.pods[1].position.set(0.3, 0.45, -1.8);
+    g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
+    return out;
+  };
+}
+// ---- the Talon starfighter: a small fighter for space (an original design): an arrowhead body, two short wings swept
+// forward with an engine pod and a laser cannon at each tip, a fin underneath, and blue thrusters ----
+function starfighterModel(team) {
+  const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), W = 0xdfe3e8, D = 0x2a2d32, S = 0x8d949e;
+  const geo = vcached('talon' + team, () => {
+    const p = new Part(), K = p2Kit(p);
+    K.body([[0.02, -5.4], [0.3, -4.8], [0.55, -3.6], [0.72, -2.0], [0.8, 0.0], [0.78, 2.4], [0.62, 3.6]], 1.25, 0.7, W, 6);
+    p.ball(1, 0x1b3f5a, 0, 0.42, -2.0, 0.48, 0.34, 1.2); p.box(0.04, 0.04, 1.6, D, 0, 0.78, -2.0);
+    K.flat(K.sym([[0.6, 1.4], [2.2, 0.0], [3.6, -1.2], [3.9, -0.6], [2.6, 1.6], [0.6, 2.6]]), -0.05, 0.12, W);   // forward-swept wings
+    for (const sd of [-1, 1]) {
+      p.cyl(0.34, 0.4, 2.8, S, 3.75 * sd, -0.05, -0.6, Math.PI / 2, 0, 0, 1, 12); p.cyl(0.28, 0.28, 0.06, 0x111214, 3.75 * sd, -0.05, 0.82, Math.PI / 2, 0, 0, 1, 12);   // wingtip engines
+      p.cyl(0.06, 0.06, 1.6, D, 3.75 * sd, 0.32, -2.6, Math.PI / 2, 0, 0, 1, 8); for (const o of [0, 0.25]) p.cyl(0.09, 0.09, 0.05, 0x7af0ff, 3.75 * sd, 0.32, -3.2 - o, Math.PI / 2, 0, 0, 1, 10);   // laser cannons on top of them
+      p.box(1.6, 0.03, 0.3, P.team, 2.4 * sd, 0.02, 0.6);
+      p.box(0.5, 0.36, 0.06, D, 0.62 * sd, 0.1, -3.0);
+    }
+    K.fin([[1.6, -0.2], [3.3, -0.2], [3.6, -1.5], [2.6, -1.5]], 0, 0.1, P.team);
+    p.cyl(0.42, 0.5, 0.6, D, 0, 0, 3.7, Math.PI / 2, 0, 0, 1.4, 12);
+    p.box(0.2, 0.03, 2.4, P.team, 0, 0.58, 0.4);
+    return p;
+  });
+  const m = p2Finish(g, geo, p2Gear(-3.4, 2.0, 0.9, 0x9a9ea2, S), null);
+  // the thrusters: always faintly lit, a long blue flame on boost
+  const ab = new THREE.Group(); ab.visible = false; g.add(ab);
+  const bm = new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), cm = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const [x, y, z, k] of [[-3.75, -0.05, 0.9, 1], [3.75, -0.05, 0.9, 1], [0, 0, 4.0, 1.3]]) { const o = new THREE.Mesh(new THREE.ConeGeometry(0.3 * k, 3 * k, 10), bm); o.rotation.x = Math.PI / 2; o.position.set(x, y, z + 1.5 * k); ab.add(o); const i = new THREE.Mesh(new THREE.ConeGeometry(0.16 * k, 1.4 * k, 8), cm); i.rotation.x = Math.PI / 2; i.position.set(x, y, z + 0.7 * k); ab.add(i); }
+  g.userData.ab = ab;
+  return m;
+}
+if (typeof PLANE_KINDS !== 'undefined') {
+  PLANE_KINDS.starfighter = { name: 'Talon starfighter', spd: 2.1, hp: 420, bombs: 2, regen: 12, model: team => starfighterModel(team) };
+  const isFighterJetM = isFighterJet; isFighterJet = function (k) { return isFighterJetM(k) || k === 'starfighter'; };
+}
+// ---- the old visitors: where Apollo 12 landed in the Ocean of Storms in November 1969 (the lander's base, the flag,
+// the experiments they left, and the Surveyor 3 probe they walked over to), and a Soviet lander that never went home ----
+const MOON_SITES = [];
+function buildMoonVisitors() {
+  const gold = 0xc9a03a, foil = 0xb08a2e, black = 0x1d1e20, white = 0xe8eaee, grey = 0x8f959e;
+  // the Apollo 12 descent stage
+  moonSite(K => {
+    const p = moonSpot(150, -230, 9); if (!p) return; const x = p.x, z = p.z, y = heightAt(x, z), P = K.P;
+    P.cyl(2.1, 2.1, 1.6, gold, x, y + 1.9, z, 0, Math.PI / 8, 0, 1, 8); P.box(4.2, 0.2, 4.2, black, x, y + 2.75, z);   // the gold-foiled octagon, its dark top deck
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, c = Math.sin(a), s = Math.cos(a); K.beam(V3(x + c * 1.8, y + 2.4, z + s * 1.8), V3(x + c * 3.6, y + 0.2, z + s * 3.6), 0.14, grey); K.beam(V3(x + c * 1.8, y + 1.3, z + s * 1.8), V3(x + c * 3.6, y + 0.2, z + s * 3.6), 0.08, grey); P.cyl(0.5, 0.5, 0.1, foil, x + c * 3.6, y + 0.08, z + s * 3.6, 0, 0, 0, 1, 12); }
+    for (let k = 0; k < 7; k++) P.box(0.7, 0.04, 0.06, grey, x, y + 0.6 + k * 0.28, z - 2.95); for (const o of [-0.38, 0.38]) P.box(0.05, 2.2, 0.05, grey, x + o, y + 1.4, z - 2.95);   // the ladder down the front leg
+    P.box(0.5, 0.35, 0.03, 0xdcdcd0, x, y + 1.2, z - 2.15);   // the plaque on the leg
+    P.cyl(0.6, 0.9, 0.5, black, x, y + 0.95, z);
+    K.circ(x, z, 2.3, y + 2.85, 2.1);
+    // the flag (stiffened with a bar along its top, as there is no air to fly it), and the experiments they set up
+    const fx = x + 7, fz = z + 3, fy = heightAt(fx, fz); P.cyl(0.04, 0.04, 2.6, white, fx, fy + 1.3, fz); P.box(1.4, 0.03, 0.03, white, fx + 0.7, fy + 2.55, fz);
+    const tex = canvasTex(128, 64, gg => { for (let i = 0; i < 13; i++) { gg.fillStyle = i % 2 ? '#ffffff' : '#c8202a'; gg.fillRect(0, i * 64 / 13, 128, 64 / 13 + 1); } gg.fillStyle = '#1e3a8a'; gg.fillRect(0, 0, 56, 35); gg.fillStyle = '#fff'; for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) gg.fillRect(4 + c * 9 + (r % 2) * 4, 4 + r * 6.5, 2, 2); });
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); fl.position.set(fx + 0.7, fy + 2.1, fz); fl.rotation.y = -0.4; fl.userData.kept = true; scene.add(fl);
+    const ex = x - 9, ez = z + 6, ey = heightAt(ex, ez);
+    P.box(1.2, 0.5, 0.8, gold, ex, ey + 0.25, ez); P.box(1.4, 0.04, 1.0, white, ex, ey + 0.8, ez); P.cyl(0.03, 0.03, 0.6, grey, ex, ey + 0.55, ez);   // the experiment station
+    P.cyl(0.15, 0.25, 0.5, grey, ex + 3, heightAt(ex + 3, ez - 2) + 0.25, ez - 2); P.box(0.8, 0.02, 0.8, foil, ex + 3, heightAt(ex + 3, ez - 2) + 0.55, ez - 2);   // the seismometer
+    P.box(0.6, 0.6, 0.6, white, ex - 2.5, heightAt(ex - 2.5, ez + 1) + 0.3, ez + 1);
+    for (let k = 0; k < 14; k++) { const t = k / 13, px = lerp(x - 2, ex, t) + Math.sin(k * 1.7) * 0.6, pz = lerp(z - 3, ez, t); P.box(0.3, 0.02, 0.14, 0x5a5a5e, px, heightAt(px, pz) + 0.02, pz, 0, 0.3, 0); }   // a trail of boot prints
+    MOON_SITES.push({ x, z, r: 16, msg: 'Apollo 12 landed here in the Ocean of Storms, November 1969. Its lower half stays behind' });
+    // the Surveyor 3 probe a little way off: a three-legged robot that landed two years before them
+    const sp = moonSpot(x + 34, z - 18, 3); if (sp) { const sy = heightAt(sp.x, sp.z); P.cyl(0.25, 0.5, 1.1, grey, sp.x, sy + 1.3, sp.z, 0, 0, 0, 1, 3); P.box(1.0, 0.04, 0.7, 0x1c2f5c, sp.x + 0.4, sy + 2.1, sp.z, 0.4); P.cyl(0.04, 0.04, 1.6, grey, sp.x, sy + 2.1, sp.z);
+      for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; K.beam(V3(sp.x, sy + 1.0, sp.z), V3(sp.x + Math.sin(a) * 1.6, sy + 0.1, sp.z + Math.cos(a) * 1.6), 0.08, grey); P.cyl(0.25, 0.25, 0.06, grey, sp.x + Math.sin(a) * 1.6, sy + 0.05, sp.z + Math.cos(a) * 1.6, 0, 0, 0, 1, 10); }
+      MOON_SITES.push({ x: sp.x, z: sp.z, r: 7, msg: 'Surveyor 3: a robot probe that landed in 1967. The Apollo 12 crew walked over and brought its camera home' }); }
+  });
+  // the lost cosmonaut: a crashed Soviet lander on its side, and beside it a skeleton in a red-striped suit
+  moonSite(K => {
+    const p = moonSpot(-120, -330, 8); if (!p) return; const x = p.x, z = p.z, y = heightAt(x, z), P = K.P, rs = 0xc8302a, suit = 0xd8d4c8;
+    const lx = x + 3, lz = z - 2, ly = heightAt(lx, lz);
+    P.cyl(1.4, 1.4, 2.4, grey, lx, ly + 1.3, lz, 0, 0, 1.25, 1, 10); P.ball(1.2, 0x9aa0a8, lx - 1.6, ly + 1.0, lz, 1, 1, 1); P.box(1.6, 0.05, 1.0, 0x2a3a5a, lx + 1.0, ly + 0.4, lz + 1.5, 0.6, 0.3, 0.2);   // the lander tipped over, a solar panel snapped off
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, c = Math.sin(a), s = Math.cos(a); K.beam(V3(lx + 0.6, ly + 1.2 + c * 0.6, lz + s * 0.9), V3(lx + 2.4, ly + 0.3 + c, lz + s * 2.2), 0.08, grey); }
+    K.circ(lx, lz, 1.6, ly + 2.6);
+    // the cosmonaut, lying on his back in the dust, facing the sky: the suit, the helmet with its visor broken, the skull inside
+    const cx = x - 2, cz = z + 1.5, cy = heightAt(cx, cz) + 0.18;
+    P.box(0.55, 0.28, 0.8, suit, cx, cy, cz); P.box(0.57, 0.05, 0.4, rs, cx, cy + 0.14, cz - 0.1);   // the chest, with a red band
+    P.box(0.42, 0.26, 0.4, suit, cx, cy, cz + 0.55); for (const s of [-1, 1]) { P.box(0.16, 0.16, 0.85, suit, cx + s * 0.14, cy - 0.02, cz + 1.15); P.box(0.18, 0.2, 0.22, 0x6a6e74, cx + s * 0.14, cy + 0.04, cz + 1.62); }   // the legs and boots
+    P.box(0.16, 0.16, 0.7, suit, cx - 0.42, cy - 0.02, cz - 0.05, 0, 0.5, 0); P.box(0.16, 0.16, 0.7, suit, cx + 0.45, cy - 0.02, cz + 0.2, 0, -0.9, 0);   // the arms flung out
+    P.box(0.5, 0.36, 0.2, 0x8a8e94, cx, cy - 0.06, cz + 0.12);   // the life-support pack under him
+    P.add(new THREE.SphereGeometry(0.28, 14, 10, 0, Math.PI * 2, 1.0, Math.PI - 1.0), suit, cx, cy + 0.08, cz - 0.62); P.cyl(0.236, 0.236, 0.03, 0x8a8e94, cx, cy + 0.235, cz - 0.62, 0, 0, 0, 1, 14);   // the helmet, its visor gone: open to the sky
+    P.add(new THREE.SphereGeometry(0.19, 12, 9), 0xeae4d2, cx, cy + 0.12, cz - 0.6, 0, 0, 0, 0.9, 1, 1.12); P.box(0.15, 0.06, 0.1, 0xeae4d2, cx, cy + 0.06, cz - 0.42);   // the skull inside, and its jaw
+    for (const s of [-1, 1]) P.ball(0.058, 0x101010, cx + s * 0.085, cy + 0.282, cz - 0.67, 1, 0.45, 1.15); P.box(0.035, 0.02, 0.05, 0x161616, cx, cy + 0.3, cz - 0.56); for (let k = -2; k <= 2; k++) P.box(0.018, 0.02, 0.03, k % 2 ? 0xf4f0e2 : 0x2a2a2a, cx + k * 0.022, cy + 0.27, cz - 0.47);   // eye sockets, nose, teeth
+    const tex = canvasTex(64, 32, gg => { gg.fillStyle = '#d8d4c8'; gg.fillRect(0, 0, 64, 32); gg.fillStyle = '#c8302a'; gg.font = 'bold 22px Arial'; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.fillText('CCCP', 32, 17); });
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshLambertMaterial({ map: tex })); lab.rotation.x = -Math.PI / 2; lab.position.set(cx, cy + 0.155, cz + 0.2); lab.userData.kept = true; scene.add(lab);   // the letters on his chest
+    MOON_SITES.push({ x: cx, z: cz, r: 8, msg: 'A Soviet lander that crashed long ago, and its cosmonaut, who never went home' });
+  });
+}
+// ---- the gas vents: holes in the ground that blast hot gas into the sky every so often; stand on one and it throws you up ----
+const MOON_VENTS = [];
+function buildMoonVents() {
+  let seed = 314; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  moonSite(K => {
+    for (const [x0, z0] of [[-320, 120], [330, -100], [-60, 250], [80, -300], [-380, -250], [260, 310], [-200, 380], [400, 180]]) {
+      const p = moonSpot(x0, z0, 4); if (!p) continue; const y = heightAt(p.x, p.z);
+      K.P.cyl(2.4, 3.2, 0.6, 0x5a5a5e, p.x, y + 0.1, p.z, 0, 0, 0, 1, 14); K.P.cyl(1.3, 1.3, 0.62, 0x18181a, p.x, y + 0.12, p.z, 0, 0, 0, 1, 14);   // a scorched rim round a dark hole
+      for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, r = 2.8 + rnd() * 2; K.P.box(0.5 + rnd(), 0.3 + rnd() * 0.4, 0.5 + rnd(), 0x8a6a3a, p.x + Math.cos(a) * r, y + 0.15, p.z + Math.sin(a) * r, 0, rnd() * 3, 0); }   // crusts of yellow-brown deposits
+      MOON_VENTS.push({ x: p.x, z: p.z, y, period: 9 + rnd() * 8, phase: rnd() * 20, t: 0, on: false });
+    }
+  });
+}
+function updateMoon(dt) {
+  const t = simTime;
+  for (const v of MOON_VENTS) {
+    const c = ((t + v.phase) % v.period), on = c < 2.6, warn = c > v.period - 1.2;
+    const near = camera.position.distanceToSquared(new THREE.Vector3(v.x, v.y, v.z)) < 400 * 400;
+    if (warn && near && Math.random() < dt * 20) emit(poolSmoke, v.x + rand(-0.8, 0.8), v.y + 0.4, v.z + rand(-0.8, 0.8), { vy: 2, life: 0.8, s0: 0.4, s1: 1.2, color: 0xb8b0a0, a: 0.6 });   // a hiss of gas before it goes
+    if (on && near) {
+      for (let k = 0; k < 3; k++) emit(poolSmoke, v.x + rand(-0.6, 0.6), v.y + 0.5, v.z + rand(-0.6, 0.6), { vx: rand(-1.2, 1.2), vy: rand(22, 30), vz: rand(-1.2, 1.2), life: rand(1.3, 1.8), s0: 0.9, s1: 4.2, color: 0xe8e2d6, a: 0.75 });
+      if (Math.random() < dt * 30) emit(poolGlow, v.x, v.y + 0.6, v.z, { vy: rand(14, 20), life: 0.5, s0: 0.9, s1: 0.2, color: 0xffc070, c1: 0xff6020 });
+      if (!v.on && typeof playAt === 'function') playAt('rocket', new THREE.Vector3(v.x, v.y, v.z), 1.2);
+    }
+    v.on = on;
+    if (!on) continue;
+    // whoever stands on it is thrown up into the sky (the low gravity brings them down gently)
+    if (player.alive && !player.vehicle && Math.hypot(player.pos.x - v.x, player.pos.z - v.z) < 2.6 && player.pos.y < v.y + 4) { player.velY = Math.max(player.velY, 17); player.onGround = false; player.pos.y += 0.2; if (!v.told) { v.told = true; showMessage('WHOOSH! The gas vent threw you into the sky', 2.5); } }
+    for (const gv of gvehicles) if (gv.alive && !gv.T.heli && !gv.T.boat && Math.hypot(gv.pos.x - v.x, gv.pos.z - v.z) < 3.4 && gv.pos.y < v.y + 3) { gv.vy = Math.max(gv.vy || 0, 13); gv.pos.y += 0.2; gv.airborne = true; }
+  }
+  // the space bikes bob as they hover and lean into turns
+  for (const b of gvehicles) if (b.type === 'spacebike' && b.alive && b.model.body) {
+    b.model.body.position.y = Math.sin(t * 2.6 + b.idx) * 0.06;
+    const yr = dt > 0 ? wrapAngle(b.yaw - (b._ly === undefined ? b.yaw : b._ly)) / dt : 0; b._ly = b.yaw; b.lean = lerp(b.lean || 0, clamp(yr * 0.35, -0.6, 0.6), Math.min(1, dt * 4)); b.model.body.rotation.z = b.lean;
+  }
+  // a note when you reach one of the old visitors
+  if (player.alive) for (const s of MOON_SITES) { if (!s.told && Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < s.r) { s.told = true; showMessage(s.msg, 6); } }
 }

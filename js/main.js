@@ -245,6 +245,7 @@ function step(dt) {
   if (HOUSTON && typeof updateHouston === 'function') guard('houston', () => updateHouston(dt));
   if (WAKE && typeof updateWake === 'function') guard('wake', () => updateWake(dt));
   if (REEF && typeof updateReef === 'function') guard('reef', () => updateReef(dt));
+  if (MOON && typeof updateMoon === 'function') guard('moon', () => updateMoon(dt));
   balanceT -= dt; if (balanceT <= 0) { balanceT = 2; guard('balance', () => balanceTeams()); }
   const ce = console.error, cw = console.warn; console.error = console.warn = () => { };
   // one physics update per frame, never more: catching up with extra updates on a slow frame made the next frame slower still, until the game locked up

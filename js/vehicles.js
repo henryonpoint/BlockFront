@@ -142,7 +142,11 @@ function resetPlane(pl, wait = 6) {
 }
 let DF_GROUND = false;   // true while the dogfight squadrons are being parked on their runways
 function buildPlanes() {
-  if (ZD30 || MOON) return;   // no airfield (and on the Moon, no air)
+  if (ZD30) return;   // no airfield
+  if (MOON) {   // no air on the Moon, so no planes: but starfighters fly anywhere
+    for (const t of ['blue', 'red']) { const R = RUNWAYS[t], d = t === 'blue' ? 1 : -1; [[30, 6], [55, 30]].forEach(([off, wait]) => makePlane(t, R.x + off * d, R.z, d > 0 ? Math.PI / 2 : -Math.PI / 2, wait, 'starfighter')); }
+    return;
+  }
   if (DOGFIGHT) {   // the dogfight: each squadron starts parked on its runway, three rows of three, and takes off a row at a time
     DF_GROUND = true;   // (planes shot down later come back already flying, so the fight keeps going)
     for (const t of ['blue', 'red']) for (let i = 0; i < 9; i++) {
@@ -232,7 +236,7 @@ function planeGuns(pl, shooter, accurate) {
     let hit = rayHit(o, d, 520, pl.team, { player: pl.team !== player.team, ignorePlane: pl });
     if (lock && (!hit || !hit.plane) && Math.random() < 0.6) hit = { plane: lock.t, point: lock.t.pos.clone() };   // a near miss on the locked plane still counts most of the time
     const end = hit ? hit.point : o.clone().addScaledVector(d, 320);
-    shootTracer(o, end, 0xffd060, 380, 0.06, () => applyHit(hit, d, { dmg: shooter === player ? 24 * (pl.gunMul || 1) : DOGFIGHT ? 8 : 20, force: 8 }, shooter));   // computer pilots hit softer in a dogfight
+    shootTracer(o, end, MOON && LASERC[pl.team] ? LASERC[pl.team] : 0xffd060, 380, 0.06, () => applyHit(hit, d, { dmg: shooter === player ? 24 * (pl.gunMul || 1) : DOGFIGHT ? 8 : 20, force: 8 }, shooter));   // computer pilots hit softer in a dogfight
     netShot(o, end, 2);
   }
   playAt('mg', pl.pos, 0.8);
