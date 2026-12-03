@@ -114,7 +114,7 @@ function scheduleMusic() {
   if (nextStep < actx.currentTime - 0.5) nextStep = actx.currentTime + 0.05;
   while (nextStep < actx.currentTime + 0.25) {
     const t = nextStep, s = stepIdx % 16, ch = CHORDS[barIdx % 4], I = musicInt;
-    if (musicOn) {
+    if (musicOn && started) {   // no music on the home menu for now: it starts when the battle does
       // pad at the start of each bar
       if (s === 0) for (const m of ch) { mNote('sawtooth', midi(m), t, spb * 16, 0.05, 900 + I * 900); mNote('sawtooth', midi(m) * 1.004, t, spb * 16, 0.04, 900); }
       // bass

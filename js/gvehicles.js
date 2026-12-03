@@ -308,7 +308,7 @@ function simVehicle(v, dt, inp) {
     v.pos.x = px + dx / k * Math.max(0.05, Math.abs(v.speed) * dt * 0.5 + 0.03); v.pos.z = pz + dz / k * Math.max(0.05, Math.abs(v.speed) * dt * 0.5 + 0.03);
     v.speed *= 0.9; hit = null;
   }
-  if (Math.abs(v.pos.x) > EDGE || Math.abs(v.pos.z) > EDGE) hit = true;
+  if (Math.abs(v.pos.x) > EDGE || Math.abs(v.pos.z) > EDGE) { hit = true; if (player.gv === v) showMessage('Edge of the battlefield. Turn back.', 0.6); }
   if (hit) {
     v.pos.x = px; v.pos.z = pz;
     if (Math.abs(v.speed) > 9) { damageVehicle(v, Math.abs(v.speed) * 4, null); burst(v.pos.clone().add(new THREE.Vector3(fx * half, 1, fz * half)), 6, 0x8a7a5a, 4, 0.5, 0.08); }

@@ -184,6 +184,7 @@ function simHeli(v, dt, inp) {
   const px = v.pos.x, pz = v.pos.z;
   v.pos.addScaledVector(v.vel, dt);
   v.pos.y = Math.min(v.pos.y, 170);
+  if ((Math.abs(v.pos.x) > EDGE || Math.abs(v.pos.z) > EDGE) && player.gv === v) showMessage('Edge of the battlefield. Turn back.', 0.6);
   if (Math.abs(v.pos.x) > EDGE || Math.abs(v.pos.z) > EDGE || heliBlocked(v, v.pos.x, v.pos.z)) {
     const hs = Math.hypot(v.vel.x, v.vel.z);
     v.pos.x = px; v.pos.z = pz;

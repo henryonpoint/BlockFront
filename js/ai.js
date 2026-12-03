@@ -291,6 +291,7 @@ function updateNPC(n, dt) {
   let goal = n.tplan && !n.vehTarget && !n.mountTarget ? tunnelGoal(n) : footGoal(n), speed = S.speed, mx = 0, mz = 0;
   if (n.nest && !n.tplan) goal = nestGoal(n, goal);
   if (n.detour && !n.tplan) { n.detourT -= dt; if (n.detourT <= 0 || Math.hypot(n.detour.x - n.pos.x, n.detour.z - n.pos.z) < 1.5) n.detour = null; else goal = n.detour; }
+  if (!n.detour && !n.tplan && goal && typeof wonderDetour === 'function') { const d = wonderDetour(n.pos, goal); if (d) { n.detour = d; n.detourT = 16; goal = d; } }   // walk round the landmark, not into its walls
   if (n.vehTarget) {
     const v = n.vehTarget; goal = v.pos;
     const reach = v.T.boat ? v.T.radius + 7 : v.T.radius + 1.8;   // boats are boarded from the dock edge, without swimming out

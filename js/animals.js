@@ -93,6 +93,7 @@ function animalSpotOk(x, z, S) {
   if (water > 0.2) return false;
   for (const t of TEAMS) if (Math.hypot(x - BASES[t].x, z - BASES[t].z) < 70) return false;
   for (const p of POINTS_DEF) if (Math.hypot(x - p.x, z - p.z) < 35) return false;
+  if (typeof grandDead === 'function' && grandDead(x, z)) return false;   // not inside the landmark's stonework
   if (typeof blockedAt === 'function' && blockedAt(x, z, heightAt(x, z), 0.8, true)) return false;
   if (SNOW && heightAt(x, z) > 70) return false;
   return true;

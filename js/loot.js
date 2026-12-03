@@ -51,6 +51,7 @@ function buildMedkits() {
   const spots = [];
   const tryAdd = (x, z) => {
     if (Math.abs(x) > EDGE - 30 || Math.abs(z) > EDGE - 30 || waterDepth(x, z) > 0.1) return false;
+    if (typeof grandDead === 'function' && grandDead(x, z)) return false;   // not inside the landmark's stonework
     if (typeof blockedAt === 'function' && blockedAt(x, z, heightAt(x, z), 0.6, true)) return false;
     if (spots.some(s => Math.hypot(s.x - x, s.z - z) < 30)) return false;
     spots.push({ x, z }); return true;

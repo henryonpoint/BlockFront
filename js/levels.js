@@ -887,7 +887,7 @@ const BW = { fires: [], flak: [], lights: [], ash: null, flakT: 0, fireT: 0 };
 // a scorched sky: black smoke rolling overhead, lit dull red from below by the fires burning all round the horizon,
 // the sun only a dim blood-red disc behind it
 function berlinSky() {
-  const horizon = new THREE.Color(0x5a2c1c);
+  const horizon = new THREE.Color(0x8f7566);   // smoky tan with a little red in it
   scene.fog.color.copy(horizon); FOG_COLOR.copy(horizon); renderer.setClearColor(horizon);
   sky.material = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -902,26 +902,26 @@ function berlinSky() {
         vec3 d = normalize(vDir); float h = d.y;
         vec2 uv = d.xz / max(0.12, h + 0.25) * 1.6;                                   // smoke laid out over the sky like a ceiling
         float smoke = fbm(uv + vec2(t * 0.012, t * 0.005)), billow = fbm(uv * 2.3 - vec2(t * 0.02, 0.0));
-        vec3 top = vec3(0.07, 0.06, 0.06), mid = vec3(0.24, 0.12, 0.08);
+        vec3 top = vec3(0.27, 0.26, 0.27), mid = vec3(0.47, 0.40, 0.37);
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h));
         c = mix(c, top, smoothstep(0.15, 0.7, h));
         float dark = smoothstep(0.35, 0.8, smoke * 0.7 + billow * 0.45);              // thick black smoke
-        c = mix(c, vec3(0.04, 0.035, 0.035), dark * smoothstep(0.02, 0.3, h));
+        c = mix(c, vec3(0.13, 0.12, 0.12), dark * 0.8 * smoothstep(0.02, 0.3, h));
         float under = (1.0 - smoothstep(0.0, 0.35, h)) * (0.55 + 0.45 * n2(vec2(atan(d.z, d.x) * 6.0, t * 0.15)));
-        c += vec3(0.55, 0.16, 0.04) * under * (1.0 - dark * 0.6);                       // fire glow underneath, flickering round the horizon
+        c += vec3(0.30, 0.11, 0.03) * under * (1.0 - dark * 0.6);                       // fire glow underneath, flickering round the horizon
         float s = max(dot(d, sun), 0.0);
-        c += vec3(0.75, 0.12, 0.04) * (pow(s, 600.0) * 1.2 + pow(s, 40.0) * 0.25) * (1.0 - dark * 0.85);   // the sun, a dim red disc
+        c += vec3(0.95, 0.55, 0.3) * (pow(s, 600.0) * 1.3 + pow(s, 40.0) * 0.28) * (1.0 - dark * 0.8);   // the sun, a pale orange disc through the smoke
         c = mix(c, hor * 0.7, smoothstep(0.0, -0.2, h));
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
-  for (const c of clouds) if (c.material && c.material.color) { c.material = c.material.clone(); c.material.color.set(0x2a2220); c.material.emissive.set(0x1a0d08); }   // the clouds are smoke too
+  for (const c of clouds) if (c.material && c.material.color) { c.material = c.material.clone(); c.material.color.set(0x5e5855); c.material.emissive.set(0x1c1614); }   // the clouds are smoke too
 }
 function buildBerlinWar() {
   // the light: dull and smoky, the sun a pale disc
   berlinSky();
-  hemiLight.color.set(0xb08870); hemiLight.groundColor.set(0x2a1a14); hemiLight.intensity *= 0.62;   // dim, rust-coloured light through the smoke
-  sunLight.color.set(0xff8a50); sunLight.intensity *= 0.5;
+  hemiLight.color.set(0xd0c0b4); hemiLight.groundColor.set(0x54463c); hemiLight.intensity *= 0.9;   // grey light through the smoke, a little warm
+  sunLight.color.set(0xffc49a); sunLight.intensity *= 0.78;
   const dark = 0x2a2826, burnt = 0x3a3430, rust = 0x5a4434, olive = 0x4a4c3a, sand = 0x9a8a68, conc = 0x9a978e;
   // buildings burning across the city: flames in the windows, black smoke pouring up
   const W = new Part();

@@ -43,6 +43,7 @@ function chestSpot() {
     const y = heightAt(x, z);
     if (waterDepth(x, z) > 0.05 || y > 26) return false;
     if (TEAMS.some(t => Math.hypot(x - BASES[t].x, z - BASES[t].z) < 70)) return false;
+    if (typeof grandDead === 'function' && grandDead(x, z)) return false;   // not inside the landmark's stonework
     if (blockedAt(x, z, y, 0.8, true) || undergroundAt(x, z, y - 1)) return false;
     if ([...CHESTS.values()].some(c => Math.hypot(c.x - x, c.z - z) < 90)) return false;
     return true;

@@ -333,9 +333,9 @@ function buildTerrain() {
     // nothing: the ocean runs to the horizon
   } else {
     const outer = new THREE.Mesh(new THREE.RingGeometry(DOGFIGHT ? HALF * 0.99 : HALF * 1.35, Math.max(1400, HALF * 2.2), 48, 1), new THREE.MeshLambertMaterial({ color: DESERT ? 0xc9a46c : 0x8f9a86 }));
-    outer.rotation.x = -Math.PI / 2; outer.position.y = DOGFIGHT ? 170 : 35; scene.add(outer);   /* dogfights: tucked under the high wall of peaks round the edge */
+    outer.rotation.x = -Math.PI / 2; outer.position.y = DOGFIGHT ? 170 : 35; outer.name = 'outerRing'; scene.add(outer);   /* dogfights: tucked under the high wall of peaks round the edge */
     const skirt = new THREE.Mesh(new THREE.CylinderGeometry(HALF * 1.36, HALF * 1.42, 40, 48, 1, true), new THREE.MeshLambertMaterial({ color: DESERT ? 0xb08a55 : 0x7d8a76, side: THREE.DoubleSide }));
-    skirt.position.y = 20; scene.add(skirt);
+    skirt.position.y = 20; skirt.name = 'outerSkirt'; scene.add(skirt);
   }
 
   // physics heightfield
@@ -754,7 +754,7 @@ function buildNature() {
     const mean = cols => { const c = [0, 0, 0]; for (const k of cols) { c[0] += k.r; c[1] += k.g; c[2] += k.b; } return c.map(v => Math.max(0.02, v / cols.length)); };
     const put = (geo, mat, list, cols, shadow, partY) => {
       const im = new THREE.InstancedMesh(geo, mat, list.length);
-      list.forEach((t, i) => { q.setFromAxisAngle(up, t.r); sc.set(t.s, t.s, t.s); p.set(t.x, t.y + partY * t.s, t.z); m4.compose(p, q, sc); im.setMatrixAt(i, m4); if (cols) im.setColorAt(i, cols[i]); });
+      list.forEach((t, i) => { q.setFromAxisAngle(up, t.r); const s0 = typeof grandDead === 'function' && grandDead(t.x, t.z) ? 0 : t.s; sc.set(s0, s0, s0); p.set(t.x, t.y + partY * t.s, t.z);   /* nothing grows where a landmark stands */ m4.compose(p, q, sc); im.setMatrixAt(i, m4); if (cols) im.setColorAt(i, cols[i]); });
       im.castShadow = shadow; im.receiveShadow = true; scene.add(im);
     };
     for (const e of _pend) {

@@ -2,8 +2,8 @@
 // How many control points are in play, and how many soldiers each team has (computer soldiers fill
 // every spot that a real player is not using). Online, the host's setup is used by everyone.
 const POINT_SETS = { 3: ['A', 'C', 'E'], 5: ['A', 'B', 'C', 'D', 'E'], 7: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] };
-const SOLDIER_CHOICES = [6, 10, 14, 20, 30, 40, 50, 100];
-const BATTLE = { points: 7, soldiers: 14, diff: 'normal', clown: false, god: false };
+const SOLDIER_CHOICES = [10, 20, 30, 50, 100];
+const BATTLE = { points: 7, soldiers: typeof IS_TOUCH !== 'undefined' && IS_TOUCH ? 10 : 20,   /* phones and tablets start with the smaller battle */ diff: 'normal', clown: false, god: false };
 // god mode only works in your own solo battles, so it never spoils an online game
 const godOn = () => (BATTLE.god && !net.active) || (typeof CHEAT !== 'undefined' && CHEAT.god && cheatsOK());   // the console's god mode works online when the host allows cheats
 // how good the computer soldiers are at fighting real players (fights between computer soldiers stay the same)
@@ -14,7 +14,7 @@ const DIFFS = {
   insane: { name: 'Insane', acc: 0.22, dmg: 1.6, react: 0.5 },
 };
 const DIFF = () => DIFFS[BATTLE.diff] || DIFFS.normal;
-try { const b = JSON.parse(localStorage.getItem('bf_battle') || '{}'); if (POINT_SETS[b.points]) BATTLE.points = b.points; if (SOLDIER_CHOICES.includes(b.soldiers)) BATTLE.soldiers = b.soldiers; if (DIFFS[b.diff]) BATTLE.diff = b.diff; BATTLE.clown = false; BATTLE.god = false;   /* the clown and god mode are switched on from the console now */ } catch (e) { }
+try { const b = JSON.parse(localStorage.getItem('bf_battle') || '{}'); if (POINT_SETS[b.points]) BATTLE.points = b.points; if (SOLDIER_CHOICES.includes(b.soldiers)) BATTLE.soldiers = b.soldiers; else if (b.soldiers > 0) BATTLE.soldiers = SOLDIER_CHOICES.reduce((a, n) => Math.abs(n - b.soldiers) < Math.abs(a - b.soldiers) ? n : a);   /* a size saved from the old, longer list: the nearest one */ if (DIFFS[b.diff]) BATTLE.diff = b.diff; BATTLE.clown = false; BATTLE.god = false;   /* the clown and god mode are switched on from the console now */ } catch (e) { }
 function saveBattle(extra) {
   try { const old = JSON.parse(localStorage.getItem('bf_battle') || '{}'); localStorage.setItem('bf_battle', JSON.stringify(Object.assign(old, { points: BATTLE.points, soldiers: BATTLE.soldiers, diff: BATTLE.diff, clown: BATTLE.clown, god: BATTLE.god }, extra || {}))); } catch (e) { }
 }
