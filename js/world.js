@@ -710,7 +710,7 @@ function buildNature() {
     for (const s of settlements) if (Math.hypot(x - s.x, z - s.z) < s.r) return false;
     if (HOUSTON && typeof hoodAt === 'function' && (hoodAt(x, z) || storeAt(x, z))) return false;   // the suburbs plant their own trees
     if (ZD30 && Math.hypot(x, z) < 300) return false;   /* the town: no forest in the streets */
-    if ((NORMANDY && z > 222) || (GERMANY && Math.hypot(x, z) < 190) || (DAM && z > -70 && z < 130 && Math.abs(x) < 150)) return false;   // no trees on the beach, in the old town or in the gorge
+    if ((NORMANDY && z > 222) || (GERMANY && (Math.hypot(x, z) < 190 || (typeof berlinPark === 'function' && !berlinPark(x, z) && Math.hypot(x, z) < 520))) || (DAM && z > -70 && z < 130 && Math.abs(x) < 150)) return false;   // no trees on the beach, in the old town or in the gorge
     if (pathDist(x, z) < clear) return false;
     const h = heightAt(x, z);
     return h > 0.6 && h < 30;

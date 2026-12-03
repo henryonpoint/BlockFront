@@ -33,6 +33,10 @@ function terrainColorLevel(x, z, h, slope) {
       c.lerp(new THREE.Color(0.47 + nf * 0.05, 0.44 + nf * 0.05, 0.4 + nf * 0.04), smooth(TOWN_R + 8, TOWN_R - 6, r));   // town ground: old paving
       const sd = townStreetDist(x, z); if (sd < 5) c.lerp(new THREE.Color(0.34, 0.33, 0.32).multiplyScalar(0.9 + nf * 0.2), smooth(5, 3.5, sd));   // cobbled streets
     }
+    else if (!berlinPark(x, z)) {   // the outer city: dusty paving and rubble between the blocks, cobbled streets on the grid
+      c.lerp(new THREE.Color(0.46 + nf * 0.06, 0.43 + nf * 0.05, 0.38 + nf * 0.04), smooth(TOWN_R + 8, TOWN_R + 30, r) * smooth(0.62, 0.56, vnoise(x * 0.006 + 3, z * 0.006 - 7)));
+      const ux = ((x - 30) % 60 + 60) % 60, uz = ((z - 30) % 60 + 60) % 60, sd = Math.min(ux, 60 - ux, uz, 60 - uz); if (sd < 6) c.lerp(new THREE.Color(0.33, 0.32, 0.31).multiplyScalar(0.9 + nf * 0.2), smooth(6, 4, sd) * 0.9);
+    }
     if (pd < 5) c.lerp(new THREE.Color(0.45, 0.38, 0.28), smooth(5, 2, pd));
   } else if (NORMANDY) {
     // farmland in a patchwork of fields, grassy bluffs, a wide sand beach, wet sand at the water
@@ -159,6 +163,7 @@ function buildGermany() {
   buildBerlinWar();
   buildBerlinSigns();
   buildBerlinMore();
+  buildBerlinCity();
   // war damage across the countryside: tank traps, sandbags, wrecked cars and more rubble
   for (let i = 0; i < 70; i++) { const a = rand(0, 6.28), r = rand(60, 520), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x) > EDGE - 20 || Math.abs(z) > EDGE - 20) continue; if (lvFree(x, z, 3) && waterDepth(x, z) === 0) (Math.random() < 0.5 ? rubble : hedgehog)(x, z); }
   for (let i = 0; i < 14; i++) { const x = rand(-TOWN_R + 10, TOWN_R - 10), z = rand(-TOWN_R + 10, TOWN_R - 10); if (townStreetDist(x, z) < 2.5 && Math.hypot(x, z) < TOWN_R - 10) { let near = false; for (const p of POINTS_DEF) if (Math.hypot(x - p.x, z - p.z) < 14) near = true; if (!near && typeof addCar === 'function') addCar(x, z, Math.random() < 0.5, 0x2a2826); } }
@@ -1385,6 +1390,68 @@ function findBerlinSpot(hw, hd, rMin, rMax, tries = 300) {
   for (let i = 0; i < tries; i++) { const a = rand(0, 6.28), r = rand(rMin, rMax), x = Math.cos(a) * r, z = Math.sin(a) * r; if (berlinSpot(x, z, hw, hd)) return { x, z }; }
   return null;
 }
+// Greater Berlin: the city carries on past the old town in a grid of tenement blocks, four to six storeys of plaster and
+// brick built round courtyards, many of them bombed open, with the odd park left as open ground. The streets between the
+// blocks line up with the old town's, the main roads and the ground round the points and bases stay clear, so the fight
+// still flows. Each facade is one textured box (windows painted on, repeating once per floor), so hundreds of buildings
+// cost only a handful of draw calls.
+function berlinPark(x, z) { return vnoise(x * 0.006 + 3, z * 0.006 - 7) > 0.62; }   // the parks: the only green left in the city
+let _bfTex = null;
+function berlinFacadeTex() {
+  if (_bfTex) return _bfTex;
+  _bfTex = canvasTex(64, 64, g => {
+    g.fillStyle = '#efe9de'; g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 120; i++) { const v = 170 + Math.random() * 50 | 0; g.fillStyle = `rgba(${v},${v - 6},${v - 14},0.35)`; g.fillRect(Math.random() * 64, Math.random() * 64, 2 + Math.random() * 5, 1 + Math.random() * 3); }
+    g.fillStyle = '#bdb4a6'; g.fillRect(0, 60, 64, 4);                                  // the line between floors
+    g.fillStyle = '#26272a'; g.fillRect(20, 14, 24, 34);                                 // the window
+    g.fillStyle = '#3a3c40'; g.fillRect(31, 14, 2, 34); g.fillRect(20, 28, 24, 2);         // its frame
+    g.fillStyle = '#ece6da'; g.fillRect(17, 48, 30, 4); g.fillRect(18, 10, 28, 4);         // sill and lintel
+    g.fillStyle = 'rgba(40,36,32,0.25)'; g.fillRect(20, 52, 24, 8);                         // a streak of grime under the sill
+  });
+  _bfTex.wrapS = _bfTex.wrapT = THREE.RepeatWrapping; return _bfTex;
+}
+const _bfMats = {};
+function berlinMat(col) { return _bfMats[col] || (_bfMats[col] = new THREE.MeshLambertMaterial({ color: col, map: berlinFacadeTex() })); }
+function berlinFacadeGeo(w, h, d) {   // a box whose windows repeat every 3.2 m along and once per 3 m storey up
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, faces = [[d, h], [d, h], [0.01, 0.01], [0.01, 0.01], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) { const [a, b] = faces[f]; for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * a / 3.2, uv.getY(i) * b / 3.0); } }
+  return g;
+}
+function berlinBuilding(x, z, w, d, ruinChance) {
+  for (const t of TEAMS) if (Math.hypot(x - BASES[t].x, z - BASES[t].z) < 100) return false;   // the bases keep their open ground (motor pools, hangars, room to drive out)
+  if (!berlinSpot(x, z, w / 2, d / 2)) return false;
+  const y = groundMin(x, z, w / 2, d / 2) - 0.4, floors = 4 + Math.floor(Math.random() * 3), h = floors * 3 + 1.2;
+  const col = pick([0xf2e6cc, 0xe4dac8, 0xdcd0b8, 0xccc0b0, 0xd8a888, 0xc8b8a4]), mat = berlinMat(col), ruined = Math.random() < ruinChance;
+  if (!ruined) {
+    const m = addMesh(berlinFacadeGeo(w, h, d), mat, x, y + h / 2, z);
+    addMesh(new THREE.BoxGeometry(w + 0.5, 0.45, d + 0.5), LV.cornice || (LV.cornice = new THREE.MeshLambertMaterial({ color: 0x8a8276 })), x, y + h + 0.2, z, false);
+    addMesh(new THREE.BoxGeometry(w - 1.4, 2.0, d - 1.4), LV.roofDark || (LV.roofDark = new THREE.MeshLambertMaterial({ color: 0x46403c })), x, y + h + 1.0, z, false);
+    addBlock(x, z, w, h + 0.4, d, LV.hidden, { y });
+  } else {   // bombed open: only the outer walls stand, broken off at uneven heights round a heap of rubble
+    const top = h * rand(0.55, 0.85), segX = Math.max(2, Math.round(w / 6)), segZ = Math.max(2, Math.round(d / 6));
+    for (const sd of [-1, 1]) for (let k = 0; k < segX; k++) { const hh = top * rand(0.4, 1.05), sw = w / segX; const m = addMesh(berlinFacadeGeo(sw + 0.05, hh, 0.6), mat, x - w / 2 + sw * (k + 0.5), y + hh / 2, z + sd * (d / 2 - 0.3)); }
+    for (const sd of [-1, 1]) for (let k = 0; k < segZ; k++) { const hh = top * rand(0.4, 1.05), sd2 = d / segZ; const m = addMesh(berlinFacadeGeo(0.6, hh, sd2 + 0.05), mat, x + sd * (w / 2 - 0.3), y + hh / 2, z - d / 2 + sd2 * (k + 0.5)); }
+    addMesh(new THREE.BoxGeometry(w - 1.2, 2.6, d - 1.2), LV.rubbleC || (LV.rubbleC = new THREE.MeshLambertMaterial({ color: 0x5c5248 })), x, y + 1.3, z);
+    addBlock(x, z, w, top + 0.4, d, LV.hidden, { y });
+    for (let k = 0; k < 3; k++) rubble(x + rand(-w / 2, w / 2), z + (Math.random() < 0.5 ? -1 : 1) * (d / 2 + rand(2, 4)), rand(0.7, 1.1));
+  }
+  return true;
+}
+function buildBerlinCity() {
+  let made = 0;
+  for (let cx = -480; cx <= 480; cx += 60) for (let cz = -480; cz <= 480; cz += 60) {
+    if (Math.hypot(cx, cz) < TOWN_R + 24) continue;                                    // the old town is already built
+    if (vnoise(cx * 0.006 + 3, cz * 0.006 - 7) > 0.68) continue;                          // a park, or a square: open ground
+    const B = 21, sx = 10.5, sz = 12.5;   // the block's half size, and how deep its north/south and east/west buildings are
+    // up to four buildings round the block, with a gap at each corner (a courtyard in the middle)
+    if (berlinBuilding(cx, cz - B + sz / 2, 2 * B - 4, sz, 0.45)) made++;
+    if (berlinBuilding(cx, cz + B - sz / 2, 2 * B - 4, sz, 0.45)) made++;
+    if (berlinBuilding(cx - B + sx / 2, cz, sx, 2 * B - 2 * sz - 8, 0.45)) made++;
+    if (berlinBuilding(cx + B - sx / 2, cz, sx, 2 * B - 2 * sz - 8, 0.45)) made++;
+  }
+  BERLIN_CITY.made = made;
+}
+const BERLIN_CITY = { made: 0 };
 function buildBerlinMore() {
   const brick = 0x8a5a44, stone = 0x9e968a, plaster = 0xb8ab94, dark = 0x1c1d1f, conc = 0x8e8c86, wood = 0x4a3a2a, steel = 0x3a3e42;
   // tenement blocks: five storeys round a courtyard, rows of windows, about half of them bombed open at the top

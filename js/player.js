@@ -248,6 +248,12 @@ function updatePlayer(dt) {
       return;
     }
     if (_cockpit) _cockpit.visible = false; if (pl.model.canopy) pl.model.canopy.visible = true;
+    if (mouseFly() && !pl.onGround && pl.aimYaw !== undefined) {   // flying with the mouse: the camera looks where you are steering, the plane follows, and a ring shows where its nose points
+      const ay = pl.aimYaw, ap = pl.aimPitch || 0, dir = new THREE.Vector3(-Math.sin(ay) * Math.cos(ap), Math.sin(ap), -Math.cos(ay) * Math.cos(ap));
+      const want = pl.pos.clone().addScaledVector(dir, -15).add(new THREE.Vector3(0, 3.8, 0)); want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.5);
+      camera.position.lerp(want, 1 - Math.exp(-dt * 12)); camera.lookAt(pl.pos.clone().addScaledVector(dir, 70).add(new THREE.Vector3(0, 2.4, 0)));
+      updateNoseMarker(pl); return;
+    }
     updateNoseMarker(null);
     camOrbit.t -= dt; if (camOrbit.t <= 0) { camOrbit.yaw *= Math.exp(-dt * 3); camOrbit.pitch *= Math.exp(-dt * 3); }
     const off = new THREE.Vector3(0, 3.6, 14).applyAxisAngle(new THREE.Vector3(1, 0, 0), camOrbit.pitch).applyAxisAngle(UPV, camOrbit.yaw).applyQuaternion(pl.quat);
@@ -371,7 +377,7 @@ function hijackVehicle(v, by) {
 // the cockpit's head-up display: horizon and pitch ladder, heading tape, speed and height boxes, throttle and boost
 let _fhud = null;
 function drawFlightHud(pl) {
-  if (pl && !(isFighterJet(pl.kind) || pl.kind === 'harrier' || pl.kind === 'stealth')) pl = null;   // vintage planes have no head-up display: just the gunsight and the dials
+  if (pl && (!(isFighterJet(pl.kind) || pl.kind === 'harrier' || pl.kind === 'stealth') || pl.kind === 'sr71')) pl = null;   // vintage planes have no head-up display: just the gunsight and the dials
   if (!pl) { if (_fhud) _fhud.style.display = 'none'; return; }
   if (!_fhud) { _fhud = document.createElement('canvas'); _fhud.className = 'hud'; _fhud.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:4'; document.body.appendChild(_fhud); }
   const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
@@ -631,7 +637,8 @@ addEventListener('mousemove', e => {
 function lookDelta(mx, my) {
   mx *= SET.sens; my *= SET.sens; if (SET.invert) my = -my;
   if (typeof MC !== 'undefined' && MC && MC.mode === 'fly') { MC.yaw -= mx * 0.0022; MC.pitch = clamp(MC.pitch - my * 0.0022, -1.45, 1.45); return; }   // steering a guided missile
-  if (player.vehicle && (planeView === 'cockpit' || DOGFIGHT)) { const pl = player.vehicle; if (pl.aimYaw === undefined && planeView === 'cockpit') setPlaneView('cockpit'); if (pl.aimYaw === undefined) { const e = new THREE.Euler().setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = e.y; pl.aimPitch = 0; } pl.aimYaw -= mx * 0.0021; pl.aimPitch = clamp((pl.aimPitch || 0) + my * 0.0021, -0.9, 0.9); { const ne = new THREE.Euler().setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = ne.y + clamp(wrapAngle(pl.aimYaw - ne.y), -0.65, 0.65); pl.aimPitch = clamp(pl.aimPitch, ne.x - 0.5, ne.x + 0.5); }   /* the aim never runs far ahead of the nose, so the plane stays connected to the mouse */ return; }   // like a flight stick: pull the mouse back (towards you) to climb
+  if (player.vehicle && player.vehicle.onGround && mouseFly() && planeView !== 'cockpit') { const pl = player.vehicle; pl.groundYaw -= mx * 0.0016 * clamp(pl.speed / 10, 0.3, 1); pl.aimPitch = clamp((pl.aimPitch || 0) + my * 0.0021, -0.2, 0.6); return; }   // taxiing: the mouse steers, and pulling it back lifts the nose off
+  if (player.vehicle && mouseFly()) { const pl = player.vehicle; if (pl.aimYaw === undefined && planeView === 'cockpit') setPlaneView('cockpit'); if (pl.aimYaw === undefined) { const e = new THREE.Euler().setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = e.y; pl.aimPitch = 0; } pl.aimYaw -= mx * 0.0021; pl.aimPitch = clamp((pl.aimPitch || 0) + my * 0.0021, -0.9, 0.9); { const ne = new THREE.Euler().setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = ne.y + clamp(wrapAngle(pl.aimYaw - ne.y), -0.65, 0.65); pl.aimPitch = clamp(pl.aimPitch, ne.x - 0.5, ne.x + 0.5); }   /* the aim never runs far ahead of the nose, so the plane stays connected to the mouse */ return; }   // like a flight stick: pull the mouse back (towards you) to climb
   if (player.vehicle) { camOrbit.yaw = clamp(camOrbit.yaw - mx * 0.003, -2.5, 2.5); camOrbit.pitch = clamp(camOrbit.pitch - my * 0.003, -0.6, 0.8); camOrbit.t = 2; return; }
   if (player.turret) { const t = player.turret; t.yaw -= mx * 0.0022; t.pitch = clamp(t.pitch - my * 0.0022, -0.35, 1.2); return; }
   if (player.gv && player.gv.T.heli && player.seat === 0) {   // helicopter pilot: mouse left/right turns, up/down aims
@@ -965,8 +972,8 @@ function updateHUD(dt) {
     $('pThr').textContent = Math.round(pl.throttle * 100) + '%' + (pl.ab ? ' AB' : pl.abFuel !== undefined && (isFighterJet(pl.kind)) ? ` (boost ${Math.round(pl.abFuel * 100)}%)` : ''); $('pBombs').textContent = pl.bombs; $('pHp').textContent = Math.max(0, Math.round(pl.hp / pl.maxHp * 100)) + '%';
     const ck = planeView === 'cockpit';
     $('pTip').textContent = IS_TOUCH ? (pl.onGround ? (pl.speed < 24 ? 'Hold THR + to speed up' : 'Pull the stick DOWN to lift off!') : 'Stick: pitch and roll   FIRE guns   BOMB   USE bails out')
-      : pl.onGround ? (pl.speed < 24 ? 'Hold Shift to speed up (C to slow down)' : ck ? 'Look up (or press S) to lift off!' : 'Press S to lift off!')
-      : pl.pullUp ? 'PULL UP! Ground ahead' : ck ? `Mouse: steer where you look   Shift/C throttle   Click guns   Right click ${isFighterJet(pl.kind) ? 'guided missile' : 'bomb'}   V views   F bail out` : `W/S pitch   A/D roll   Q/E rudder   Shift/C throttle   Space guns   X ${isFighterJet(pl.kind) ? 'missile' : 'bomb'}   V cockpit   F bail out`;
+      : pl.onGround ? (pl.speed < 24 ? 'Hold Shift to speed up (C to slow down)' : ck ? 'Look up (or press S) to lift off!' : mouseFly() ? 'Pull the mouse back (or press S) to lift off!' : 'Press S to lift off!')
+      : pl.pullUp ? 'PULL UP! Ground ahead' : (ck || mouseFly()) ? `Mouse: steer where you ${ck ? 'look' : 'point'}   Shift/C throttle   Click guns   Right click ${isFighterJet(pl.kind) ? 'guided missile' : 'bomb'}   V views   F bail out` : `W/S pitch   A/D roll   Q/E rudder   Shift/C throttle   Space guns   X ${isFighterJet(pl.kind) ? 'missile' : 'bomb'}   V cockpit   F bail out`;
     $('pTip').style.color = pl.pullUp ? '#ff6b5a' : '';
     if (!pl._tipT) pl._tipT = simTime;
     $('pTip').style.display = pl.pullUp || pl.onGround || simTime - pl._tipT < 8 ? '' : 'none';   // the long hint goes away once you are flying

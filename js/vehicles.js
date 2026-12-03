@@ -390,10 +390,13 @@ function togglePlaneView() {   // V: outside view, then the open cockpit, then t
   else if (!cockpitFull) cockpitFull = true;
   else { cockpitFull = false; setPlaneView('chase'); }
   cockpitModel().full.visible = planeView === 'cockpit' && cockpitFull; cockpitModel().visible = planeView === 'cockpit' && cockpitFull;
-  showMessage(planeView !== 'cockpit' ? 'Outside view: W/S pitch, A/D roll. V for the cockpit' : cockpitFull ? 'Full cockpit view. V for the outside view' : 'Open cockpit view: the plane flies where you look. V for the full cockpit', 3);
+  showMessage(planeView !== 'cockpit' ? (mouseFly() ? 'Outside view: the plane flies toward the mouse. V for the cockpit' : 'Outside view: W/S pitch, A/D roll. V for the cockpit') : cockpitFull ? 'Full cockpit view. V for the outside view' : 'Open cockpit view: the plane flies where you look. V for the full cockpit', 3);
 }
 try { if (localStorage.getItem('bf_planeView') === 'cockpit') planeView = 'cockpit'; } catch (e) { }
 const _eE = new THREE.Euler();
+// the plane flies toward where you point the mouse: in the cockpit, in every dogfight view, and (with a mouse) in the outside view too.
+// Touch screens keep the stick in the outside view.
+function mouseFly() { return planeView === 'cockpit' || DOGFIGHT || !IS_TOUCH; }
 function easyFly(pl, dt) {
   // keys nudge where you are aiming, so they work alongside the mouse
   const pitchIn = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0), turnIn = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 0.5;
@@ -469,11 +472,12 @@ function updatePlayerPlane(pl, dt) {
     if (pl.throttle < 0.05 || down) pl.speed = Math.max(0, pl.speed - 14 * dt);
     pl.groundYaw += (-pl.inR + pl.inY) * 0.9 * dt * clamp(pl.speed / 10, 0.3, 1);
     pl.quat.setFromEuler(new THREE.Euler(0, pl.groundYaw, 0, 'YXZ'));
+    if (mouseFly() && pl.pilot === player) pl.aimYaw = pl.groundYaw;   // on the runway the mouse steers the wheels; the aim only takes over once you are flying
     pl.pos.addScaledVector(planeFwd(pl), pl.speed * dt);
     pl.pos.y = planeGroundH(pl.pos.x, pl.pos.z) + 1.6;
-    if (pl.speed > 24 && (pitchIn > 0 || (planeView === 'cockpit' && pl.aimPitch > 0.12))) { pl.onGround = false; pl.aimPitch = Math.max(pl.aimPitch || 0, 0.25); pl.quat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0))); pl.pos.y += 0.5; }
+    if (pl.speed > 24 && (pitchIn > 0 || (mouseFly() && pl.aimPitch > 0.12))) { pl.onGround = false; pl.aimPitch = Math.max(pl.aimPitch || 0, 0.25); pl.quat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0))); pl.pos.y += 0.5; }
     for (const o of nearbyColliders(pl.pos.x, pl.pos.z)) if (o.kind === 'box' && pl.pos.x > o.minX - 1 && pl.pos.x < o.maxX + 1 && pl.pos.z > o.minZ - 1 && pl.pos.z < o.maxZ + 1 && pl.pos.y - 1.5 < o.maxY && (o.minY === undefined || pl.pos.y + 1.5 > o.minY)) { if (pl.speed > 15) { destroyPlane(pl, null); return; } pl.speed = 0; }
-  } else if (planeView === 'cockpit' || DOGFIGHT) {   // dogfights use the easy mouse flying in every view
+  } else if (mouseFly()) {   // point-where-you-want-to-go flying with the mouse
     easyFly(pl, dt);
     if (!planeGroundCheck(pl)) return;
   } else {
