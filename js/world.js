@@ -1038,13 +1038,23 @@ function matKey(a) {
 function mergeStatic() {
   scene.updateMatrixWorld(true);
   const groups = new Map(), solidSet = new Set(solidMeshes), cells = new Map();
+  const split = [];   // static meshes with a different material on some faces (a tower's walls and roof) are split face group by face group, so each part can join the others drawn with the same material
   for (const m of [...scene.children]) {
-    if (!m.isMesh || !m.userData.static || Array.isArray(m.material)) continue;
+    if (!m.isMesh || !m.userData.static) continue;
+    if (Array.isArray(m.material)) {
+      const g = m.geometry; if (!g.index || !g.groups.length || m.userData.noSplit) continue;
+      unseeded(() => { for (const gr of g.groups) { const sub = new THREE.BufferGeometry(); for (const n in g.attributes) sub.setAttribute(n, g.attributes[n]); sub.setIndex(Array.from(g.index.array.subarray(gr.start, gr.start + gr.count)));
+        const pm = new THREE.Mesh(sub, m.material[gr.materialIndex]); pm.matrix.copy(m.matrixWorld); pm.matrixWorld.copy(m.matrixWorld); pm.matrixAutoUpdate = false; pm.castShadow = m.castShadow; pm.userData.static = true; pm.userData.splitOf = m; split.push(pm); } });   // (unseeded: new objects take random ids, which must not shift the world's seeded random numbers)
+      scene.remove(m); continue;   // (the original stays in the list bullets test against, and is never disposed)
+    }
+    split.push(m);
+  }
+  for (const m of split) {
     const key = matKey(m.material);   // materials that look exactly alike count as one, so one-off copies (a new material per bush, per block) still combine
     let a = groups.get(key); if (!a) groups.set(key, a = []); a.push(m);
   }
   for (const list of groups.values()) {
-    if (list.length < 2) continue;
+    if (list.length < 2) { for (const m of list) if (m.userData.splitOf) scene.add(m); continue; }   // (a lone split piece goes back in as it is)
     const mat = list[0].material;
     const mm = new THREE.Mesh(mergeGeos(list.map(m => prepGeo(m))), mat);
     mm.castShadow = list.some(m => m.castShadow); mm.receiveShadow = true;
@@ -1056,7 +1066,7 @@ function mergeStatic() {
         const c = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld), k = Math.floor(c.x / 80) + ',' + Math.floor(c.z / 80) + (m.material.side === THREE.DoubleSide ? '|d' : '|f');   // keep each piece's one- or two-sided hits
         let l = cells.get(k); if (!l) cells.set(k, l = []); l.push(prepGeo(m));
       }
-      scene.remove(m); m.geometry.dispose();
+      scene.remove(m); if (!m.userData.splitOf) m.geometry.dispose();
     }
   }
   // the hidden copy: never drawn, only used by bullets, shells and lines of sight. One piece per square means a hit test checks

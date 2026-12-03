@@ -1,6 +1,10 @@
 // The built-in Math.hypot is slow and makes garbage on every call; the game calls it thousands of times
 // a frame, so use a plain version for 2 or 3 numbers (the clean-up pauses showed up as freezes).
 (() => { const slow = Math.hypot; Math.hypot = function (a, b, c) { return arguments.length > 3 ? slow.apply(Math, arguments) : Math.sqrt(a * a + (b === undefined ? 0 : b * b) + (c === undefined ? 0 : c * c)); }; })();
+// Writing the same text into an element again still makes the page re-measure it. The HUD rewrites a few dozen labels ten
+// times a second, nearly always with the same text, so a write that changes nothing is now skipped.
+(() => { const d = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'); if (!d || !d.set) return;
+  Object.defineProperty(Node.prototype, 'textContent', { configurable: true, enumerable: d.enumerable, get: d.get, set(v) { const s = v == null ? '' : String(v), f = this.firstChild; if ((f && f.nodeType === 3 && f === this.lastChild && f.data === s) || (!f && s === '')) return; d.set.call(this, s); } }); })();
 // ---------- which map and game mode this page builds ----------
 // The world is built once when the page loads, so changing the map or mode reloads the page.
 // A join that needs a different map stores what it needs in sessionStorage first ('bf_force').

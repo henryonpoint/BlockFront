@@ -778,8 +778,9 @@ function addKillfeed(att, vic, head) {
 }
 // minimap (local, north up) and full map (M)
 const mm = $('minimap'), mmg = mm.getContext('2d');
-const MMB = HALF;
+const MMB = Math.min(HALF, 900);   // (the 3.6 km maps would need a 1800 by 1800 picture: half that is plenty for a map this size on screen)
 let mmBg = null, bigOpen = false;
+setTimeout(() => { try { if (!mmBg && terrainMesh) buildMinimapBg(); } catch (e) { } }, 1200);   // drawn while you are still on the menu, not in the first second of the battle
 function buildMinimapBg() {
   const c = document.createElement('canvas'); c.width = c.height = MMB;
   const g = c.getContext('2d'), img = g.createImageData(MMB, MMB), cols = terrainMesh.geometry.attributes.color;
@@ -895,6 +896,7 @@ WEAPONS.forEach((w, i) => { const d = document.createElement('div'); d.innerHTML
 const pointsEl = $('points');
 POINTS_DEF.forEach(p => { const d = document.createElement('div'); d.className = 'pt'; d.innerHTML = `<div class="fill"></div><span>${p.n}</span>`; pointsEl.appendChild(d); });
 let hudT = 0;
+function setHTML(id, h) { const e = $(id); if (e && e.__ih !== h) { e.__ih = h; e.innerHTML = h; } }   // (only when it changes)
 function updateHUD(dt) {
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').style.opacity = 0; }
   if (hitT > 0) { hitT -= dt; if (hitT <= 0) $('hitmarker').style.opacity = 0; }
@@ -913,7 +915,7 @@ function updateHUD(dt) {
   $('ammo').style.display = onFoot && player.alive ? 'block' : 'none';
   $('slots').style.display = onFoot && player.alive ? 'flex' : 'none';
   $('wname').textContent = w.name + (reloadLeft > 0 ? '  (reloading)' : '');
-  $('wammo').innerHTML = `${a.mag}<small> / ${a.reserve === Infinity ? '∞' : a.reserve}</small>`;
+  setHTML('wammo', `${a.mag}<small> / ${a.reserve === Infinity ? '∞' : a.reserve}</small>`);
   const inv = BUILD_KEYS.filter(k => player.inventory[k] > 0).map(k => `${BUILDS[k].name} x${player.inventory[k]}`).join(', ');
   $('extras').textContent = `Grenades (G): ${player.grenades}   Sticky (X): ${player.stickies || 0}   Airstrikes (T): ${player.airstrikes}${player.nukes ? `   Nukes (Y): ${player.nukes}` : ''}` + (inv ? `   Build (V): ${inv}` : '');
   [...slotsEl.children].forEach((d, i) => { const own = player.owned[WEAPONS[i].id]; d.className = (i === player.cur ? 'on ' : '') + (own ? '' : 'locked'); d.style.display = own || i < 10 ? '' : 'none'; });   // the extra weapons only show once you have them (scroll wheel picks them)
@@ -941,9 +943,9 @@ function updateHUD(dt) {
   $('prompt').textContent = prompt;
   if (IS_TOUCH) document.body.dataset.mode = !player.alive ? 'dead' : player.vehicle ? 'plane' : player.gv ? 'gv' : player.turret ? 'turret' : placing ? 'place' : 'foot';
   const _ts = WORLD.mode === 'tdm' ? [teamKills.blue, `of ${tdmTarget()}`, teamKills.red] : WORLD.mode === 'koth' ? [Math.floor(holdScore.blue), `of ${KOTH_TIME} s`, Math.floor(holdScore.red)] : [points.filter(p => p.owner === 'blue').length, 'points', points.filter(p => p.owner === 'red').length];
-  if (FOUR) $('teamstat').innerHTML = TEAMS.map(t => `<span style="color:${TEAM_CSS[t]}">${teamName(t).toUpperCase()} ${points.filter(p => p.owner === t).length}</span>`).join(' &nbsp; ') + `<br><small>Points held. Takedowns ${TEAMS.map(t => teamKills[t] || 0).join(' : ')}</small>`;
-  else if (ZD30) $('teamstat').innerHTML = `<small>Takedowns ${teamKills.blue}</small>`;
-  else $('teamstat').innerHTML = `<span style="color:${TEAM_CSS.blue}">BLUE ${_ts[0]}</span> &nbsp; ${_ts[1]} &nbsp; <span style="color:${TEAM_CSS.red}">${_ts[2]} RED</span><br><small>Takedowns ${teamKills.blue} : ${teamKills.red}</small>`;
+  if (FOUR) setHTML('teamstat', TEAMS.map(t => `<span style="color:${TEAM_CSS[t]}">${teamName(t).toUpperCase()} ${points.filter(p => p.owner === t).length}</span>`).join(' &nbsp; ') + `<br><small>Points held. Takedowns ${TEAMS.map(t => teamKills[t] || 0).join(' : ')}</small>`);
+  else if (ZD30) setHTML('teamstat', `<small>Takedowns ${teamKills.blue}</small>`);
+  else setHTML('teamstat', `<span style="color:${TEAM_CSS.blue}">BLUE ${_ts[0]}</span> &nbsp; ${_ts[1]} &nbsp; <span style="color:${TEAM_CSS.red}">${_ts[2]} RED</span><br><small>Takedowns ${teamKills.blue} : ${teamKills.red}</small>`);
   const gvAim = player.gv && (player.gv.T.seats[player.seat].role === 'gun' || (player.gv.type === 'tank' && player.seat === 0) || (player.gv.T.heli && player.seat === 0));
   $('crosshair').style.display = (onFoot || player.turret || gvAim || player.planeGun) && !zoom && player.alive ? 'block' : 'none';
   const vh = $('vehHud');

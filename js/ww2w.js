@@ -149,7 +149,7 @@ function applyWW2Weapons(team) {
     const [name, build] = m[team]; w.name = name;
     if (!build) { if (w.model !== w._orig.model) { const vis = w.model.g.visible; w.model.g.visible = false; w.model = w._orig.model; w.model.g.visible = vis; } continue; }
     const key = team + w.id; let model = WW2W.cache[key];
-    if (!model) { model = WW2W.cache[key] = WW2_GUNS[build](team); model.g.visible = false; vmHolder.add(model.g); }
+    if (!model) { model = WW2W.cache[key] = vmMerge(WW2_GUNS[build](team)); model.g.visible = false; vmHolder.add(model.g); }
     const vis = w.model.g.visible; w.model.g.visible = false; w.model = model; model.g.visible = vis;
   }
 }

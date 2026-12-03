@@ -1159,7 +1159,7 @@ function zArmTeam() {
   const M = zGunMats(), set = (id, props, model) => {
     const w = WEAPONS.find(q => q.id === id); if (!w) return;
     const vis = w.model.g.visible; w.model.g.visible = false; vmHolder.remove(w.model.g);
-    Object.assign(w, props); w.model = model; model.g.visible = vis; vmHolder.add(model.g);
+    Object.assign(w, props); w.model = vmMerge(model); model.g.visible = vis; vmHolder.add(model.g);
   };
   set('rifle', { name: 'Suppressed Rifle', spread: 0.005, rate: 0.085, dmg: 34, recoil: 0.018, sfx: 'supp', tracer: 0x9affb0 }, zRifleModel(M));
   set('pistol', { name: 'Suppressed Pistol', spread: 0.004, rate: 0.16, dmg: 42, mag: 15, recoil: 0.035, sfx: 'supp' }, zPistolModel(M));

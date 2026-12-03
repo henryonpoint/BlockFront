@@ -273,7 +273,16 @@ const WEAPONS = [
 ];
 BUILD.missile = () => { const m = BUILD.rpg(), sand = new THREE.MeshLambertMaterial({ color: 0x9a9468 }); m.g.traverse(o => { if (o.isMesh && o.material === VM.olive) o.material = sand; }); return m; };   // a sand-coloured launcher tube
 const vmHolder = new THREE.Group(); vmHolder.scale.setScalar(0.8); vmScene.add(vmHolder);
-WEAPONS.forEach(w => { w.model = BUILD[w.build](); w.model.g.visible = false; vmHolder.add(w.model.g); });
+// a gun in your hands was built from 30 to 50 little pieces, each drawn on its own every frame. The pieces that never move
+// relative to each other are now welded into one per material; moving parts (pump, drum, muzzle flash...) stay separate
+function vmMerge(m) {
+  if (!m || !m.g || m.g.userData.vmMerged) return m;
+  const keep = new Set(Object.values(m).filter(v => v && v.isObject3D && v !== m.g));
+  const walk = o => { if (o.isMesh) return; mergeGroup(o, [...keep]); for (const c of [...o.children]) if (!c.isMesh && c.children.length) walk(c); };
+  try { unseeded(() => walk(m.g)); } catch (e) { }   // (unseeded: this can run while the world is being built)
+  m.g.userData.vmMerged = true; return m;
+}
+WEAPONS.forEach(w => { w.model = vmMerge(BUILD[w.build]()); w.model.g.visible = false; vmHolder.add(w.model.g); });
 
 // ---------- generic hitscan against the world ----------
 const raycaster = new THREE.Raycaster();

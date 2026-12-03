@@ -146,7 +146,7 @@ function buildPlanes() {
   if (DOGFIGHT) {   // the dogfight: each squadron starts parked on its runway, three rows of three, and takes off a row at a time
     DF_GROUND = true;   // (planes shot down later come back already flying, so the fight keeps going)
     for (const t of ['blue', 'red']) for (let i = 0; i < 9; i++) {
-      const R = RUNWAYS[t], row = Math.floor(i / 3), lane = (i % 3) - 1, kind = JETFIGHT ? (i === 4 ? 'f44' : (t === 'blue' ? ['f18', 'f14', 'f16', 'f22', 'f35'] : ['su35', 'su75', 'f22', 'f16', 'f14'])[i % 5]) : WWIFIGHT ? (t === 'red' ? 'triplane' : 'biplane') : 'prop';
+      const R = RUNWAYS[t], row = Math.floor(i / 3), lane = (i % 3) - 1, kind = JETFIGHT ? (i === 4 ? 'f44' : (t === 'blue' ? ['f18', 'f14', 'f16', 'f22', 'f35', 'f4', 'a10', 'sr71'] : ['su35', 'su75', 'f22', 'f16', 'f14', 'f4', 'a10', 'sr71'])[i % 8]) : WWIFIGHT ? (t === 'red' ? 'triplane' : 'biplane') : i % 3 === 1 ? (t === 'red' ? 'me262' : 'p38') : 'prop';
       const pl = makePlane(t, R.x - R.dir * (30 + row * 24), R.z + lane * 10, R.dir < 0 ? Math.PI / 2 : -Math.PI / 2, 3 + row * 7 + (lane + 1) * 1.5, kind);
       if (pl) pl.dfRow = row;
     }
@@ -154,8 +154,8 @@ function buildPlanes() {
     return;
   }
   const HK = { blue: ['f35', 'harrier', 'f22'], red: ['su35', 'harrier', 'su75'] };   /* Houston: modern jets, and a Harrier each */
-  [[30, 6], [52, 30], [70, 55]].forEach(([off, wait], i) => makePlane('blue', RUNWAYS.blue.x + off, RUNWAYS.blue.z, RUNWAYS.blue.carrier ? 0 : Math.PI / 2, wait, HOUSTON || REEF ? HK.blue[i] : AFGHAN || CANYON ? (i === 1 ? 'f16' : 'f18') : undefined));
-  [[-30, 6], [-52, 30], [-70, 55]].forEach(([off, wait], i) => makePlane('red', RUNWAYS.red.x + off, RUNWAYS.red.z, -Math.PI / 2, wait, HOUSTON || REEF ? HK.red[i] : AFGHAN || CANYON ? (i === 1 ? 'f16' : 'f18') : undefined));   /* Desert Combat: modern jets */
+  [[30, 6], [52, 30], [70, 55]].forEach(([off, wait], i) => makePlane('blue', RUNWAYS.blue.x + off, RUNWAYS.blue.z, RUNWAYS.blue.carrier ? 0 : Math.PI / 2, wait, HOUSTON || REEF ? HK.blue[i] : CANYON ? ['a10', 'f4', 'f16'][i] : AFGHAN ? (i === 1 ? 'f16' : 'f18') : undefined));
+  [[-30, 6], [-52, 30], [-70, 55]].forEach(([off, wait], i) => makePlane('red', RUNWAYS.red.x + off, RUNWAYS.red.z, -Math.PI / 2, wait, HOUSTON || REEF ? HK.red[i] : CANYON ? ['a10', 'f4', 'f16'][i] : AFGHAN ? (i === 1 ? 'f16' : 'f18') : undefined));   /* Desert Combat: modern jets */
   if ((GERMANY || PACIFIC) && RUNWAYS.blue && !RUNWAYS.blue.carrier) makePlane('blue', RUNWAYS.blue.x - 42, RUNWAYS.blue.z, Math.PI / 2, 20, 'b17');   /* a B-17 bomber on the WWII airfields */
   if (NORMANDY) {   // a big air battle over the beach: more fighters on both sides, up quickly
     [[8, 1], [-14, 12]].forEach(([off, wait]) => makePlane('blue', RUNWAYS.blue.x + off, RUNWAYS.blue.z, 0, wait));

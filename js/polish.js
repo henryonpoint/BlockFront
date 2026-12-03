@@ -135,10 +135,11 @@ function updatePolish(dt) {
   if (onFoot) {
     const w = curW(), proj = (innerHeight / 2) / Math.tan(camera.fov * Math.PI / 360);
     const spread = w.type === 'hit' ? w.spread * (ads ? 0.3 : 1) * (player.onGround ? 1 : 1.8) * (player.crouch ? 0.6 : 1) * (1 + bloom) : 0.02;
-    $('crosshair').style.setProperty('--gap', (3 + Math.tan(spread) * proj).toFixed(1) + 'px');
+    const gap = (3 + Math.tan(spread) * proj).toFixed(1) + 'px'; if (gap !== _xGap) { _xGap = gap; $('crosshair').style.setProperty('--gap', gap); }   // (only when it changes: a style change every frame made the page redo its styles every frame)
   }
   polishT -= dt; if (polishT > 0) return; polishT = 0.05;
-  if (cmp.offsetParent !== null || getComputedStyle(cmp).display !== 'none') drawCompass();
+  if ((_cmpChkT -= 0.05) <= 0) { _cmpChkT = 1; _cmpOn = cmp.offsetParent !== null || getComputedStyle(cmp).display !== 'none'; }   // asking the page whether the compass is showing makes it lay itself out on the spot, so ask once a second, not 20 times
+  if (_cmpOn) drawCompass();
   const low = player.hp < 35;
   $('hpNum').classList.toggle('low', low); $('hpFill').classList.toggle('low', low);
   $('arNum').style.display = player.armor > 0 ? '' : 'none';
@@ -147,5 +148,5 @@ function updatePolish(dt) {
   $('protect').style.display = player.alive && simTime < (player.protUntil || 0) ? 'block' : 'none';
   $('compass').style.visibility = player.alive && started ? 'visible' : 'hidden';
 }
-let _sndApplied = false;
+let _sndApplied = false, _xGap = '', _cmpChkT = 0, _cmpOn = true;
 function applySoundOnce() { if (!_sndApplied && master) { _sndApplied = true; applySound(); } }

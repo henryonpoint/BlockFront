@@ -57,8 +57,7 @@ function towerBox(x, z, w, h, d, skin, y0) {
   const base = y0 !== undefined ? y0 : groundMin(x, z, w / 2, d / 2) - 0.3;
   const m = addBlock(x, z, w, h, d, hMat(skin), { y: base });
   m.geometry.dispose(); m.geometry = towerGeo(w, h, d);
-  m.material = [hMat(skin), hMat(skin), hMat('roof'), hMat('roof'), hMat(skin), hMat(skin)];
-  m.userData.static = false;
+  m.material = [hMat(skin), hMat(skin), hMat('roof'), hMat('roof'), hMat(skin), hMat(skin)];   // (mergeStatic splits it into walls and roof, and joins each with the rest)
   if (base + h > 25) TALL.push({ x, z, hw: w / 2, hd: d / 2, top: base + h + 6 });
   return { top: base + h, base };
 }

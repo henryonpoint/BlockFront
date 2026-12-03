@@ -9,6 +9,8 @@ const MNC = { white: 0xe8eaee, shade: 0xc4c8d0, grey: 0x8f959e, dark: 0x3a3e46, 
   if (!MOON) return;
   let seed = 1969; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const keep = [...POINTS_DEF, BASES.blue, BASES.red];
+  // two great craters, in the open ground east and west of the middle: deep bowls with a peak standing in the centre, the way big craters on the real Moon look
+  MOONC.craters.push({ x: -245, z: -12, r: 92, d: 26, peak: 1 }, { x: 250, z: 14, r: 74, d: 20, peak: 1 });
   for (let i = 0; i < 900 && MOONC.craters.length < 130; i++) {
     const r = 4.5 + rnd() * rnd() * rnd() * 60, x = (rnd() * 2 - 1) * (HALF - 80), z = (rnd() * 2 - 1) * (HALF - 80);
     if (keep.some(p => Math.hypot(p.x - x, p.z - z) < r * 1.6 + 34)) continue;
@@ -24,10 +26,12 @@ function moonHeight(x, z) {
   h += dc < 120 ? lerp(-7, 4, smooth(58, 120, dc)) : 4 * smooth(180, 120, dc);   // the wide bowl in the middle, where the main base stands
   for (const c of MOONC.craters) {
     const dx = x - c.x, dz = z - c.z, R = c.r * 1.5; if (dx > R || dx < -R || dz > R || dz < -R) continue;
-    const d = Math.hypot(dx, dz) / c.r; if (d < 1) h -= c.d * (1 - d * d); else if (d < 1.5) h += c.d * 0.3 * Math.sin((d - 1) * 2 * Math.PI);
+    const d = Math.hypot(dx, dz) / c.r; if (d < 1) h -= c.d * (c.peak ? 1 - d * d * d : 1 - d * d);   // (the great craters: a flat floor and steep walls) else if (d < 1.5) h += c.d * 0.3 * Math.sin((d - 1) * 2 * Math.PI);
+    if (c.peak) { if (d < 0.32) h += c.d * 0.8 * Math.pow(1 - d / 0.32, 1.6) * (0.8 + 0.4 * vnoise(x * 0.06, z * 0.06)); if (d > 0.45 && d < 1) h += c.d * 0.14 * (vnoise(x * 0.045 + 3, z * 0.045 - 5) - 0.5) * Math.sin((d - 0.45) / 0.55 * Math.PI);   // the central peak, and rock slumped in heaps down the inner wall
+      if (d > 1 && d < 1.5) h += c.d * 0.18 * (vnoise(x * 0.04 + 7, z * 0.04) - 0.3); }
   }
   h += Math.pow(smooth(HALF - 85, HALF, Math.max(Math.abs(x), Math.abs(z))), 1.3) * 48 * (0.65 + 0.35 * vnoise(x * 0.02, z * 0.02));   // the wall of the great crater all this lies in
-  return Math.max(h, 1.2);
+  return Math.max(h, -40);
 }
 function terrainColorMoon(x, z, h, slope) {
   const n = vnoise(x * 0.012 + 5, z * 0.012 - 7), nf = vnoise(x * 0.11, z * 0.11), c = new THREE.Color();
@@ -280,7 +284,7 @@ function buildMoonVehicles() {
 if (MOON && typeof WEAPONS !== 'undefined') {
   const NAMES = { pistol: 'Laser Pistol', rifle: 'Pulse Rifle', smg: 'Pulse SMG', shotgun: 'Scatter Laser', sniper: 'Beam Rifle', minigun: 'Plasma Repeater', m16: 'Burst Laser', fifty: 'Heavy Beam Rifle' };
   for (const w of WEAPONS) if (w.type === 'hit' && NAMES[w.id]) { w.name = NAMES[w.id]; w.laser = true; }
-  const swap = (id, build) => { const w = WEAPONS.find(w => w.id === id); if (!w || !w.model || typeof BUILD === 'undefined' || !BUILD[build]) return; const m = BUILD[build](); m.g.visible = false; vmHolder.add(m.g); w.model.g.visible = false; w.model = m; };
+  const swap = (id, build) => { const w = WEAPONS.find(w => w.id === id); if (!w || !w.model || typeof BUILD === 'undefined' || !BUILD[build]) return; const m = vmMerge(BUILD[build]()); m.g.visible = false; vmHolder.add(m.g); w.model.g.visible = false; w.model = m; };
   swap('pistol', 'blaster'); swap('rifle', 'laser');   // the two you start with look the part in your hands
   if (typeof VM !== 'undefined') { VM.sleeve.color.setHex(0xe6e9ee); VM.glove.color.setHex(0x70777f); }   // your own arms are in a suit too
   for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;

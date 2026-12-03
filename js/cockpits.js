@@ -777,6 +777,7 @@ function ckDrawHud(c, pl, G, e, W, H, green) {
 // ---------- plugging into the game ----------
 {
   const oldStyle = cockpitStyle, oldBuild = buildCockpit;
+  Object.assign(CK.defs, { p38: CK.defs.prop, me262: CK.defs.prop, f4: CK.defs.f14, a10: CK.defs.f16, sr71: CK.defs.f14 });   // the newer planes borrow the closest cockpit (planes2.js)
   cockpitStyle = function (pl) { const k = pl && pl.kind; return CK.defs[k] ? k : oldStyle(pl); };
   buildCockpit = function (st) { return CK.defs[st] ? ckBuild(st) : oldBuild(st); };
 }
