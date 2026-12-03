@@ -211,6 +211,59 @@ function makeCharacter(team, role) {
   return m;
 }
 
+// ---- one draw call per soldier ----
+// A soldier is eleven separate pieces (torso, thighs, shins, arms, head, gun), which used to mean eleven draw calls each, plus seven
+// more for shadows. The pieces are now also welded into one skinned mesh that follows the same joints, so a soldier is one draw call.
+// The separate pieces stay in place but hidden: bullets are still tested against them exactly as before (head shots included).
+const SOLDIER_SKIN = new THREE.MeshLambertMaterial({ vertexColors: true, skinning: true });
+const _skinCache = new Map(), _skinI = new THREE.Matrix4();
+function skinCharacter(m) { return unseeded(() => skinCharacter0(m)); }
+function skinCharacter0(m) {
+  if (!m || m.skin || !m.shinL || !m.aim) return m;
+  const nodes = [m.body, m.legL, m.legR, m.shinL, m.shinR, m.armL, m.armR, m.foreL, m.foreR, m.head, m.gun], parts = [];
+  nodes.forEach((n, bi) => { for (const c of n.children) if (c.isMesh && c.material === SOLDIER_MAT && c.geometry.attributes.color) parts.push([c, bi]); });
+  if (!parts.length) return m;
+  const key = parts.map(q => q[0].geometry.uuid + ':' + q[1]).join('|');
+  let C = _skinCache.get(key);
+  if (!C) {
+    // the bind pose: every joint straight. (Which pose it is doesn't matter, only that the vertices and the joints are measured in the same one.)
+    const all = [m.root, m.aim, ...nodes], saved = all.map(n => [n.position.clone(), n.quaternion.clone()]);
+    for (const n of all) n.quaternion.identity(); m.root.position.set(0, 0, 0); m.body.position.set(0, 0, 0); m.aim.position.set(0, 0, 0);
+    m.root.updateMatrixWorld(true);
+    const rootInv = new THREE.Matrix4().copy(m.root.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), v = new THREE.Vector3();
+    let n = 0; for (const [c] of parts) n += c.geometry.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    let o = 0;
+    for (const [c, bi] of parts) {
+      const g = c.geometry, P = g.attributes.position, Nn = g.attributes.normal, Cc = g.attributes.color;
+      M.multiplyMatrices(rootInv, c.matrixWorld); N.getNormalMatrix(M);
+      for (let i = 0; i < P.count; i++, o++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(M); pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
+        v.fromBufferAttribute(Nn, i).applyMatrix3(N).normalize(); nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z;
+        col[o * 3] = Cc.getX(i); col[o * 3 + 1] = Cc.getY(i); col[o * 3 + 2] = Cc.getZ(i);
+        si[o * 4] = bi; sw[o * 4] = 1;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.0);
+    const inv = nodes.map(nd => new THREE.Matrix4().multiplyMatrices(rootInv, nd.matrixWorld).invert());
+    all.forEach((nd, i) => { nd.position.copy(saved[i][0]); nd.quaternion.copy(saved[i][1]); });
+    m.root.updateMatrixWorld(true);
+    _skinCache.set(key, C = { geo, inv });
+  }
+  const mesh = new THREE.SkinnedMesh(C.geo, SOLDIER_SKIN), skel = new THREE.Skeleton(nodes, C.inv);
+  mesh.castShadow = true; mesh.raycast = function () { };   // hits are tested on the hidden pieces
+  m.body.add(mesh); mesh.bind(skel, _skinI);
+  // hiding the gun (at a turret, at the wheel) folds its part of the mesh away to nothing
+  const gun = m.gun, GI = 10 * 16, upd = THREE.Skeleton.prototype.update;
+  skel.update = function () { upd.call(this); if (!gun.visible) { this.boneMatrices.fill(0, GI, GI + 16); if (this.boneTexture) this.boneTexture.needsUpdate = true; } };
+  for (const [c] of parts) c.visible = false;
+  m.skin = mesh;
+  return m;
+}
+
 // ---- posing ----
 const _ms = new THREE.Vector3(), _mt = new THREE.Vector3(), _md = new THREE.Vector3(), _mel = new THREE.Vector3(), _mpl = new THREE.Vector3(), _mq1 = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _MDOWN = new THREE.Vector3(0, -1, 0);
 function solveArm(arm, fore, tx, ty, tz, px, py, pz) {
@@ -408,3 +461,6 @@ function updateFarSoldiers() {
   }
   for (const t in FAR.meshes) { const im = FAR.meshes[t]; im.count = used[t] || 0; if (im.count) im.instanceMatrix.needsUpdate = true; }
 }
+
+// every soldier model, whatever army it is from, goes through the welding step
+{ const _mk = makeCharacter; makeCharacter = function (team, role) { return skinCharacter(_mk(team, role)); }; }

@@ -171,8 +171,8 @@ function setShadowRes(size) {
 }
 // the auto ladder, from best to lightest
 const AUTO_STEPS = [
-  { r: 1.5, s: 3072, e: 1 }, { r: 1.25, s: 2048, e: 1 }, { r: 1.0, s: 2048, e: 1 }, { r: 1.0, s: 1024, e: 2 },
-  { r: 0.85, s: 1024, e: 2 }, { r: 0.75, s: 1024, e: 3 }, { r: 0.62, s: 768, e: 4 },
+  { r: 1.5, s: 3072, e: 2 }, { r: 1.25, s: 2048, e: 2 }, { r: 1.0, s: 2048, e: 2 }, { r: 1.0, s: 1024, e: 2 },   // (e: shadows are redrawn every e-th frame; every 2nd is invisible to the eye and halves their cost)
+  { r: 0.85, s: 1024, e: 3 }, { r: 0.75, s: 1024, e: 3 }, { r: 0.62, s: 768, e: 4 },
 ];
 function applyAutoStep(i) {
   GFX.step = clamp(i, 0, AUTO_STEPS.length - 1);
@@ -188,7 +188,7 @@ function applyQuality() {
   else if (q === 'medium') { setRatio(1); setShadows(!LITE); }
   else if (q === 'high') { setRatio(GFX.maxRatio); setShadows(true); }
   else { setShadows(!LITE); GFX.ceil = 0; applyAutoStep(LITE ? 2 : (GFX.maxRatio > 1.2 ? 0 : 2)); }
-  if (q !== 'auto') { GFX.shadowEvery = q === 'low' ? 2 : 1; setShadowRes(q === 'high' ? 3072 : 2048); }
+  if (q !== 'auto') { GFX.shadowEvery = q === 'low' ? 3 : q === 'medium' ? 2 : 1; setShadowRes(q === 'high' ? 3072 : 2048); }
   renderer.domElement.style.filter = '';      // a CSS filter on the whole game is slow on many computers
   GFX.slowT = GFX.fastT = 0;
 }

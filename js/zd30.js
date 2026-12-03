@@ -1369,7 +1369,7 @@ function makeLocalFighter(role) {
   const m = { root, body, legL, legR, shinL, shinR, armL, armR, foreL, foreR, head, headMesh, gun, aim, muzzle, hold: H, role };
   poseGun(m, 0, 1, 0); return m;
 }
-if (ZD30) { const mc = makeCharacter; makeCharacter = function (team, role) { return team === 'red' ? makeLocalFighter(role) : mc(team, role); }; }
+if (ZD30) { const mc = makeCharacter; makeCharacter = function (team, role) { return team === 'red' ? skinCharacter(makeLocalFighter(role)) : mc(team, role); }; }
 
 // ---------- the families: women and children who live in the houses. They can't be hurt. ----------
 // Shooting at them (or near them, with the knife) costs you money and points; they crouch down and cover their heads.

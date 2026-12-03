@@ -305,6 +305,24 @@ function buildTerrain() {
   terrainMesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000, map: dtex }));
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
+  // The ground is one big sheet, and all of it used to be drawn every frame, even the part behind you. It is now drawn as a 4 by 4
+  // patchwork: each patch uses the very same points and colours (so craters, the map and everything else that reads or changes the
+  // ground still work on the one sheet), but only the patches in view are drawn.
+  if (geo.index && GRID % 4 === 0) unseeded(() => {
+    const NC = 4, Q = GRID / NC, idx = geo.index.array, P = geo.attributes.position, v = new THREE.Vector3();
+    for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
+      const sub = new (idx.constructor)(Q * Q * 6); let k = 0; const box = new THREE.Box3();
+      for (let iz = cz * Q; iz < (cz + 1) * Q; iz++) { const o = (iz * GRID + cx * Q) * 6; sub.set(idx.subarray(o, o + Q * 6), k); k += Q * 6; }
+      for (let iz = cz * Q; iz <= (cz + 1) * Q; iz += 2) for (let ix = cx * Q; ix <= (cx + 1) * Q; ix += 2) box.expandByPoint(v.fromBufferAttribute(P, iz * (GRID + 1) + ix));
+      const cg = new THREE.BufferGeometry(); for (const n in geo.attributes) cg.attributes[n] = geo.attributes[n];
+      cg.setIndex(new THREE.BufferAttribute(sub, 1));
+      cg.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); cg.boundingSphere.radius += 8;
+      const cm = new THREE.Mesh(cg, terrainMesh.material); cm.receiveShadow = true; cm.raycast = function () { };
+      cm.userData.kept = true; cm.userData.settleSkip = true; cm.userData.terrain = true; cm.userData.noFogCull = true;
+      scene.add(cm);
+    }
+    terrainMesh.visible = false;
+  });
 
   // outer ground ring so the edge of the world is never visible
   if (SNOW) {
@@ -719,15 +737,52 @@ function buildNature() {
   }
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  // Each kind of tree is several parts (trunk, branch, clumps of leaves). They used to be drawn as separate batches; now the parts
+  // of one kind are welded into a single shape, so a whole kind of tree is one batch. The colours are asked for in the same order as
+  // before, so every computer still builds exactly the same world.
+  const _pend = [], weldMat = unseeded(() => new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }));
   function inst(geo, mat, list, partY, colorFn, shadow = true) {
-    if (!list.length) return new THREE.Object3D();
-    const im = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach((t, i) => {
-      q.setFromAxisAngle(up, t.r); sc.set(t.s, t.s, t.s); p.set(t.x, t.y + partY * t.s, t.z);
-      m4.compose(p, q, sc); im.setMatrixAt(i, m4);
-      if (colorFn) im.setColorAt(i, colorFn(t));
-    });
-    im.castShadow = shadow; im.receiveShadow = true; scene.add(im); return im;
+    const stub = new THREE.Object3D();   // (made first, where the batch used to be made, so the seeded numbers fall exactly as before)
+    if (!list.length) return stub;
+    const cols = colorFn ? list.map(t => colorFn(t)) : null;
+    let e = _pend.find(o => o.list === list); if (!e) _pend.push(e = { list, parts: [] });
+    e.parts.push({ geo, mat, partY, cols, shadow });
+    return stub;
+  }
+  function flushInst() { unseeded(flushInst0); }
+  function flushInst0() {
+    const mean = cols => { const c = [0, 0, 0]; for (const k of cols) { c[0] += k.r; c[1] += k.g; c[2] += k.b; } return c.map(v => Math.max(0.02, v / cols.length)); };
+    const put = (geo, mat, list, cols, shadow, partY) => {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((t, i) => { q.setFromAxisAngle(up, t.r); sc.set(t.s, t.s, t.s); p.set(t.x, t.y + partY * t.s, t.z); m4.compose(p, q, sc); im.setMatrixAt(i, m4); if (cols) im.setColorAt(i, cols[i]); });
+      im.castShadow = shadow; im.receiveShadow = true; scene.add(im);
+    };
+    for (const e of _pend) {
+      const flat = e.parts.filter(o => o.mat.flatShading), smooth = e.parts.filter(o => !o.mat.flatShading);
+      for (const o of flat) put(o.geo, o.mat, e.list, o.cols, o.shadow, o.partY);
+      if (!smooth.length) continue;
+      const main = smooth.find(o => o.cols), mm = main ? mean(main.cols) : [1, 1, 1];
+      // very different colours from one to the next (flowers): a welded-on stem would take on the petal colour, so those stay apart
+      let spread = 0; if (main) { for (const k of main.cols) spread += Math.abs(k.r - mm[0]) + Math.abs(k.g - mm[1]) + Math.abs(k.b - mm[2]); spread /= main.cols.length * (mm[0] + mm[1] + mm[2]); }
+      const weld = smooth.length > 1 && spread < 0.3 ? smooth : [];
+      for (const o of smooth) if (!weld.includes(o)) put(o.geo, o.mat, e.list, o.cols, o.shadow, o.partY);
+      if (!weld.length) continue;
+      let n = 0; const gs = weld.map(o => { const g = o.geo.index ? o.geo.toNonIndexed() : o.geo.clone(); g.translate(0, o.partY, 0); n += g.attributes.position.count; return g; });
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let k = 0;
+      weld.forEach((o, gi) => {
+        const g = gs[gi], c = g.attributes.color, mc = o.mat.color, cnt = g.attributes.position.count;
+        // what this part must be multiplied by so that, once the tree's own tint is applied, it comes out its proper colour
+        const f = o === main ? [1, 1, 1] : o.cols ? mean(o.cols).map((v, j) => v / mm[j]) : [mc.r / mm[0], mc.g / mm[1], mc.b / mm[2]];
+        pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3);
+        for (let i = 0; i < cnt; i++) { const b = c ? [c.getX(i), c.getY(i), c.getZ(i)] : [1, 1, 1]; col[(k + i) * 3] = b[0] * f[0]; col[(k + i) * 3 + 1] = b[1] * f[1]; col[(k + i) * 3 + 2] = b[2] * f[2]; }
+        k += cnt; g.dispose();
+      });
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); mg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      mg.computeBoundingSphere();
+      put(mg, weldMat, e.list, main ? main.cols : null, weld.some(o => o.shadow), 0);
+    }
+    _pend.length = 0;
   }
   const leafCol = DESERT ? () => new THREE.Color().setHSL(rand(0.17, 0.22), rand(0.3, 0.42), rand(0.3, 0.38)) : SNOW ? () => new THREE.Color().setHSL(rand(0.55, 0.6), rand(0.05, 0.12), rand(0.8, 0.9)) : () => new THREE.Color().setHSL(rand(0.22, 0.32), rand(0.45, 0.62), rand(0.27, 0.38));
   const pineCol = DESERT ? () => new THREE.Color().setHSL(rand(0.2, 0.26), rand(0.25, 0.35), rand(0.24, 0.3)) : SNOW ? () => new THREE.Color().setHSL(rand(0.38, 0.44), rand(0.25, 0.4), rand(0.14, 0.2)) : () => new THREE.Color().setHSL(rand(0.36, 0.42), rand(0.35, 0.5), rand(0.2, 0.28));
@@ -758,7 +813,7 @@ function buildNature() {
   [[2.9, 3.0, 3.4], [2.3, 2.6, 4.9], [1.6, 2.2, 6.3], [0.9, 1.7, 7.5]].forEach(([r, h, y], i) => inst(pineGeo(r, h), softLeaf, pines, y, pineCol, i < 2));
   // snow lying on each layer of the pines
   if (SNOW) [[2.4, 1.3, 4.25], [1.9, 1.1, 5.75], [1.3, 0.95, 7.05], [0.7, 0.8, 8.0]].forEach(([r, h, y]) => inst(shadeY(new THREE.ConeGeometry(r, h, 10, 1), 0.85, 1.05), softLeaf, pines, y, () => new THREE.Color(0xf2f6fb), false));
-  treeTrunks = [t1, t2, t3];
+  treeTrunks = [];
   // rocks: more facets, mossy on top
   const rockMat = new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, shininess: 4, vertexColors: true });
   const rockGeo = blobGeo(1, 1, 0.24, [0.7, 1.08], true).scale(1.25, 0.78, 1.05);
@@ -769,7 +824,6 @@ function buildNature() {
   const bushCol = DESERT ? () => new THREE.Color().setHSL(rand(0.1, 0.15), 0.3, rand(0.38, 0.48)) : SNOW ? () => new THREE.Color().setHSL(0.58, 0.08, rand(0.86, 0.94)) : leafCol;   // on the snow map bushes are buried in snow
   inst(blobGeo(0.85, LITE ? 0 : 1, 0.22).scale(1.2, SNOW ? 0.6 : 0.8, 1.1), softLeaf, bushes, SNOW ? 0.3 : 0.5, bushCol, false);
   inst(blobGeo(0.6, 0, 0.22).translate(0.7, 0.1, 0.3), softLeaf, bushes, 0.4, leafCol, false);
-  solidMeshes.push(...treeTrunks);
 
   // grass tufts and flowers
   const tufts = [], flowers = [];
@@ -789,6 +843,7 @@ function buildNature() {
   inst(shadeY(new THREE.ConeGeometry(0.1, 0.55, 4).translate(0.18, -0.05, 0.1), 0.6, 1.15), softLeaf, tufts, 0.3, tuftCol, false);
   inst(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 3), new THREE.MeshLambertMaterial({ color: 0x3f7a2a }), flowers, 0.25, null, false);
   inst(blobGeo(0.14, 1, 0.1, [0.85, 1.1]), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), flowers, 0.52, () => new THREE.Color(pick([0xffeb3b, 0xffffff, 0xe53935, 0xab47bc, 0xff9800])), false);
+  flushInst();
 }
 
 // ---------- clouds ----------

@@ -49,6 +49,10 @@ const WATER_Y = -0.6;
 
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 // run a function with a fixed random seed so every player builds the same world
+// three.js names every object it makes with random numbers. While the world is being built those come out of the seeded stream, so
+// making extra objects there would shift everything built afterwards. Helpers that weld or split things run through this instead.
+const REAL_RANDOM = Math.random;
+function unseeded(fn) { const r = Math.random; Math.random = REAL_RANDOM; try { return fn(); } finally { Math.random = r; } }
 function seeded(seed, fn) { const mr = Math.random; Math.random = mulberry32(seed); try { return fn(); } finally { Math.random = mr; } }
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];

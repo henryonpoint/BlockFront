@@ -135,7 +135,7 @@ function makeVehicleModelOld(type, team) {
 }
 
 function makeGV(type, team, x, z, yaw, y) {
-  const T = VTYPES[type], m = makeVehicleModel(type, team);
+  const T = VTYPES[type], m = makeVehicleModel(type, team); if (typeof skinRigid === 'function') skinRigid(m);
   const v = { idx: gvehicles.length, type, T, team, model: m, pos: new THREE.Vector3(x, y !== undefined ? y : heightAt(x, z), z), yaw, speed: 0, vy: 0, pitch: 0, roll: 0,
     hp: T.hp, alive: true, seats: T.seats.map(() => null), turretYaw: 0, gunPitch: 0, mgYaw: yaw, mgPitch: 0, mg2Yaw: yaw, mg2Pitch: 0, mg2T: 0, fireT: 0, mgT: 0,
     spawn: { x, z, yaw, y }, respawnT: 0, remote: null, departT: 0, aiGoal: null, stuckT: 0, revT: 0, idleT: 0, steer: 0, lastGround: 0 };

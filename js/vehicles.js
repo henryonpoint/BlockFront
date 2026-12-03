@@ -116,6 +116,7 @@ function makePlaneModel(team) {
 function makePlane(team, x, z, yaw, wait, kind) {
   const K = (typeof PLANE_KINDS !== 'undefined' && PLANE_KINDS[kind]) || null;
   const m = K ? K.model(team) : makePlaneModel(team);
+  if (typeof skinRigid === 'function') skinRigid(m);
   const pl = { idx: planes.length, team, model: m, kind: kind || 'prop', spdMul: K ? K.spd : 1, maxBombs: K ? K.bombs : 1, bombRegenT: K ? K.regen : 25, bombBig: !!(K && K.bombBig), pos: new THREE.Vector3(), quat: new THREE.Quaternion(), speed: 0, throttle: 0, hp: K ? K.hp : 320, maxHp: K ? K.hp : 320, alive: true,
     pilot: null, remote: null, onGround: true, spawn: { x, z, yaw }, gunT: 0, bombs: 1, bombT: 0, bombRegen: 0, respawnT: 0, waitT: wait,
     aiYaw: yaw, aiPitch: 0, aiBank: 0, groundYaw: yaw, wp: null, wpT: 0, smokeT: 0, lastAttacker: null, inP: 0, inR: 0, inY: 0 };

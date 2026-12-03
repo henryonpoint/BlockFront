@@ -3,6 +3,58 @@
 // Front of every ground vehicle is -Z.
 const VEH_MAT = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 22, specular: 0x2a2a2a });
 const VEH_GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+// ---- one draw call for the painted parts of a vehicle ----
+// A jeep is a body, four wheels and a gun mount; a tank is seventeen pieces. Each piece was its own draw call, and another for its
+// shadow. The painted pieces are now also welded into one mesh in which every piece still follows its own moving part (wheels turn,
+// turrets swing). The separate pieces stay where they are, undrawn, so bullets are tested against them exactly as before.
+const VEH_SKIN = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 22, specular: 0x2a2a2a, skinning: true });
+const HIDDEN_MAT = new THREE.MeshBasicMaterial({ visible: false });
+const _rigCache = new Map(), _rigI = new THREE.Matrix4();
+function skinRigid(m) { return unseeded(() => skinRigid0(m)); }
+function skinRigid0(m) {
+  const g = m && m.g; if (!g || m.rig) return m;
+  const skip = new Set(); for (const k of ['bomb', 'canopy', 'fl', 'flame', 'gear', 'held', 'warhead', 'prop']) if (m[k] && m[k].isObject3D) skip.add(m[k]);
+  if (m.turrets) for (const k in m.turrets) if (m.turrets[k] && m.turrets[k].yaw) skip.add(m.turrets[k].yaw);   // (the B-17's turrets hide while you sit in them)
+  const sp = g.position.clone(), sq = g.quaternion.clone(); g.position.set(0, 0, 0); g.quaternion.identity(); g.updateMatrixWorld(true);
+  const parts = [];
+  g.traverse(o => {
+    if (!o.isMesh || o.isSkinnedMesh || o.material !== VEH_MAT || !o.geometry.attributes.color || !o.geometry.attributes.normal) return;
+    for (let q = o; q && q !== g.parent; q = q.parent) if (!q.visible || skip.has(q)) return;
+    parts.push(o);
+  });
+  if (parts.length >= 3 && parts.length <= 60) {
+    const gInv = new THREE.Matrix4().copy(g.matrixWorld).invert(), Ms = parts.map(o => new THREE.Matrix4().multiplyMatrices(gInv, o.matrixWorld));
+    const key = parts.map((o, i) => o.geometry.uuid + ':' + Ms[i].elements.map(v => Math.round(v * 500)).join(',')).join('|');
+    let C = _rigCache.get(key);
+    if (!C) {
+      let n = 0; const gs = parts.map(o => { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry; n += q.attributes.position.count; return q; });
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), v = new THREE.Vector3(), N = new THREE.Matrix3();
+      let k = 0;
+      parts.forEach((o, bi) => {
+        const q = gs[bi], P = q.attributes.position, Nn = q.attributes.normal, Cc = q.attributes.color; N.getNormalMatrix(Ms[bi]);
+        for (let i = 0; i < P.count; i++, k++) {
+          v.fromBufferAttribute(P, i).applyMatrix4(Ms[bi]); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z;
+          v.fromBufferAttribute(Nn, i).applyMatrix3(N).normalize(); nor[k * 3] = v.x; nor[k * 3 + 1] = v.y; nor[k * 3 + 2] = v.z;
+          col[k * 3] = Cc.getX(i); col[k * 3 + 1] = Cc.getY(i); col[k * 3 + 2] = Cc.getZ(i); si[k * 4] = bi; sw[k * 4] = 1;
+        }
+        if (q !== o.geometry) q.dispose();
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      geo.computeBoundingSphere(); geo.boundingSphere.radius *= 1.25;
+      _rigCache.set(key, C = { geo, inv: Ms.map(M => M.clone().invert()) });
+    }
+    const mesh = new THREE.SkinnedMesh(C.geo, VEH_SKIN);
+    mesh.castShadow = parts.some(o => o.castShadow); mesh.receiveShadow = true; mesh.raycast = function () { }; mesh.userData.isVehiclePart = true;
+    g.add(mesh); mesh.bind(new THREE.Skeleton(parts, C.inv), _rigI);
+    for (const o of parts) o.material = HIDDEN_MAT;
+    m.rig = mesh;
+  }
+  g.position.copy(sp); g.quaternion.copy(sq); g.updateMatrixWorld(true);
+  return m;
+}
 const VPAINT = {
   blue: { a: 0x53698a, b: 0x3c4e69, c: 0x6b83a6, team: 0x2f6fe0, acc: 0x9cc4ff },
   red: { a: 0x86563f, b: 0x633d2c, c: 0xa26e52, team: 0xd93a3a, acc: 0xffa598 },

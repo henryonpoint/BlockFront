@@ -1009,7 +1009,7 @@ function updateBerlinWar(dt) {
   if (!BW.tinted) {   // once everything is built: soot-darkened walls, grey smoke-stained clouds, tired trees
     BW.tinted = true; const done = new Set();
     scene.traverse(o => {
-      if (!o.isMesh || o === terrainMesh || o === sky || !o.material || Array.isArray(o.material) || done.has(o.material)) return;
+      if (!o.isMesh || o === terrainMesh || o.userData.terrain || o === sky || !o.material || Array.isArray(o.material) || done.has(o.material)) return;
       const m = o.material; if (!m.color || m.isShaderMaterial) return;
       if (typeof clouds !== 'undefined' && clouds.includes(o)) { done.add(m); m.color.set(0x74726e); if (m.emissive) m.emissive.set(0x202020); return; }
       if (m.transparent || m.isMeshBasicMaterial) return;
