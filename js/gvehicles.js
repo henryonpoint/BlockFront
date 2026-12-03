@@ -418,6 +418,7 @@ function damageVehicle(v, amt, attacker) {
 function destroyVehicle(v, attacker) {
   if (!v.alive) return;
   v.alive = false; v.respawnT = 35; v.model.g.visible = false;
+  if (v._rotorHidden) { v._rotorHidden = false; if (typeof heliCockpitOff === 'function') heliCockpitOff(v); for (const o of v.model.g.children) o.visible = true; }   // shot down while the pilot was in the cockpit view: put the machine back together
   const pos = v.pos.clone().add(new THREE.Vector3(0, 1, 0));
   explosion(pos, 9, 40, attacker && attacker.team !== v.team ? attacker : null, 150);
   burst(pos, 26, 0x3a3a3a, 14, 2.5, 0.35);

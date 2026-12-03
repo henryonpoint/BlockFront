@@ -7,8 +7,8 @@
 //   colour: a touch more contrast and richer colour on everything in the world, applied before the haze
 //   sky:    thin high wisps of cloud painted into the sky behind the solid clouds
 // Each can be switched off here.
-const LOOK = { edge: true, ground: !LITE, colour: true, sky: !LITE };
-try { if (localStorage.getItem('bf_look') === 'off') LOOK.edge = LOOK.ground = LOOK.colour = LOOK.sky = false; } catch (e) { }   // for comparing before and after
+const LOOK = { edge: true, ground: !LITE, bump: false, colour: true, sky: !LITE };   // bump: the speckle also catching the light. It looked only a little better and cost the most to draw, so it is off
+try { const o = localStorage.getItem('bf_look') || ''; if (o === 'off') LOOK.edge = LOOK.ground = LOOK.colour = LOOK.sky = false; if (o === 'noground') LOOK.ground = false; if (o === 'bump') LOOK.bump = true; } catch (e) { }   // for comparing before and after
 
 (function () {
   const chain = (mat, fn) => { const old = mat.onBeforeCompile; mat.onBeforeCompile = function (shader, r) { if (old) old.call(this, shader, r); fn(shader); }; mat.needsUpdate = true; };
@@ -22,7 +22,7 @@ try { if (localStorage.getItem('bf_look') === 'off') LOOK.edge = LOOK.ground = L
     if (!LITE) for (const m of [typeof VEH_MAT !== 'undefined' && VEH_MAT, typeof VEH_SKIN !== 'undefined' && VEH_SKIN]) if (m) { chain(m, edgeF); m.shininess = 36; m.specular.setHex(0x3e3e3e); }   // and the paint is a little glossier in the sun
   }
   if (LOOK.ground && typeof terrainMesh !== 'undefined' && terrainMesh && terrainMesh.material && terrainMesh.material.map) {
-    terrainMesh.material.bumpMap = terrainMesh.material.map; terrainMesh.material.bumpScale = 0.035;   // the speckle also catches the light, so the ground has a little relief
+    if (LOOK.bump) { terrainMesh.material.bumpMap = terrainMesh.material.map; terrainMesh.material.bumpScale = 0.035; }   // the speckle also catches the light, so the ground has a little relief
     chain(terrainMesh.material, sh => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 	{ float bfNear = 1.0 - smoothstep( 5.0, 30.0, length( vViewPosition ) );
