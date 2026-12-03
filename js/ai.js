@@ -524,15 +524,15 @@ function animateNPC(n, dt, speed, aiming) {
   const st = (1 - g) * (1 - rk) * up;                                                              // standing and aiming: the braced stance
   const B = -0.2 * (1 - rk) * (1 - 0.6 * g) * up, tw = (0.05 + 0.05 * run) * (0.35 + 0.65 * rk) * g * s;   // body turned side-on to aim; shoulders against the legs
   // legs: swing along the way they are going, knees folding as each leg comes through
-  const kq = Math.cos(phi - 0.6 * run), kf = (0.55 + 0.8 * run) * (1 - 0.45 * ck) * g, kb = (0.06 + 0.1 * run) * g + 0.1 * st + 0.85 * air;
+  const kq = Math.cos(phi - 0.6 * run), kf = (0.55 + 0.8 * run) * (1 - 0.45 * ck) * g, kb = (0.06 + 0.1 * run) * g + 0.07 * st + 0.85 * air;
   const hang = n.parachute || n.gliding ? 1 : 0, sx = A * s * gf, sz = A * 0.55 * s * gs, splay = 0.035 * (1 - 0.6 * g) * up, drive = (0.1 + 0.25 * A) * run * g * gf;   // a runner's knees come up in front more than the legs trail behind
-  m.legL.rotation.x = sx - lean * 0.9 - drive - 1.25 * kn - 1.17 * cw - 0.14 * st - 0.5 * air - hang * (0.25 - 0.08 * Math.sin(t * 1.3 + id));
-  m.legR.rotation.x = -sx - lean * 0.9 - drive + 0.45 * kn - 1.17 * cw + 0.1 * st - 0.35 * air - hang * (0.15 + 0.08 * Math.sin(t * 1.3 + id));
+  m.legL.rotation.x = sx - lean * 0.9 - drive - 1.25 * kn - 1.17 * cw - 0.1 * st - 0.5 * air - hang * (0.25 - 0.08 * Math.sin(t * 1.3 + id));
+  m.legR.rotation.x = -sx - lean * 0.9 - drive + 0.45 * kn - 1.17 * cw + 0.07 * st - 0.35 * air - hang * (0.15 + 0.08 * Math.sin(t * 1.3 + id));
   m.legL.rotation.z = -sz - splay; m.legR.rotation.z = sz + splay;
   m.shinL.rotation.x = kf * Math.max(0, -kq) + kb + 1.45 * kn + 1.45 * cw + hang * 0.4; m.shinR.rotation.x = kf * Math.max(0, kq) + kb + 1.35 * kn + 1.45 * cw + hang * 0.4;
   // body: up and down with the steps (highest over the standing leg when walking, in mid-air when running), over to the standing side, breathing when still
   const b = m.body, still = 1 - g, sw2 = Math.sin(t * 0.45 + id);
-  b.position.y = -0.5 * kn - 0.3 * cw + g * ((1 - run) * 0.03 * c * c + run * 0.055 * s * s - 0.012 - 0.02 * run) * (1 - 0.5 * ck) + still * 0.005 * Math.sin(t * 1.7 + id) - 0.015 * st - 0.03 * fl;
+  b.position.y = -0.5 * kn - 0.19 * cw + 0.02 * g * up + g * ((1 - run) * 0.03 * c * c + run * 0.055 * s * s - 0.012 - 0.02 * run) * (1 - 0.5 * ck) + still * 0.005 * Math.sin(t * 1.7 + id) + 0.02 * st - 0.03 * fl;
   b.position.x = -0.022 * c * g * (1 - run * 0.5) - still * 0.012 * sw2;
   b.rotation.x = lean - rec * 0.025 - fl * 0.16 + hang * 0.06;
   b.rotation.z = (0.03 * c * g * (1 - run * 0.4) + clamp(turn * 0.018 * (0.5 + speed * 0.15), -0.14, 0.14) + still * 0.016 * sw2) * up;

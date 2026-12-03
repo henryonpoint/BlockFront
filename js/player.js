@@ -900,7 +900,7 @@ function updateHUD(dt) {
   vignette = Math.max(0, vignette - dt * 0.8);
   if (hitDirT > 0) { hitDirT -= dt; $('hitdir').style.opacity = Math.max(0, hitDirT); }
   $('vignette').style.opacity = player.alive ? Math.max(vignette, player.hp < 35 ? 0.35 : 0) : 0;
-  if (player.vehicle && planeView === 'cockpit' && cockpitFull && typeof ckHudFrame === 'function' && hudT - dt > 0) drawFlightHud(player.vehicle);   // the symbols on the head-up display glass move with the cockpit, so they are drawn every frame
+  if (player.vehicle && planeView === 'cockpit' && cockpitFull && typeof ckHudFrame === 'function' && hudT - dt > 0 && _cockpit && _cockpit.userData.hud) drawFlightHud(player.vehicle);   // the symbols on the head-up display glass move with the cockpit, so they are drawn every frame
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
   const w = curW(), a = player.ammo[w.id];
   $('hpFill').style.width = Math.max(0, player.hp) + '%'; $('hpNum').textContent = Math.max(0, Math.ceil(player.hp));
