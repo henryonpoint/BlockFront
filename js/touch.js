@@ -96,6 +96,7 @@
   btn('tPos', () => { if (typeof b17NextPos === 'function') b17NextPos(); });   // B-17: step to the next crew position
   btn('tHook', () => { if (typeof grappleFire === 'function') grappleFire(); });   // the grappling hook: aim with the look side, tap to fire
   btn('tAir', () => press('KeyT'));
+  if (document.getElementById('tNuke')) btn('tNuke', () => press('KeyY'));   // the mini nuke (shown once you have bought one)
   btn('tShop', () => press('KeyB'));
   btn('tBuild', () => press('KeyV'));
   btn('tMap', () => press('KeyM'));

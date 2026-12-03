@@ -918,6 +918,7 @@ function updateHUD(dt) {
   { let vb = $('vestBadge'); if (!vb) { vb = document.createElement('span'); vb.id = 'vestBadge'; vb.style.cssText = 'margin-left:8px;padding:2px 8px;border-radius:6px;font:700 13px system-ui,sans-serif;color:#111;vertical-align:middle'; $('vitals').appendChild(vb); }
     const v = player.alive ? (player.vest || 0) : 0; vb.style.display = v ? 'inline-block' : 'none'; vb.textContent = v >= 4 ? 'SUPER ARMOR x4' : 'VEST x2'; vb.style.background = v >= 4 ? '#ffc43a' : '#9fd0ff'; }
   $('money').textContent = `$${player.money}`;
+  { const tn = document.getElementById('tNuke'); if (tn) { const want = (player.nukes || 0) > 0 ? '' : 'none'; if (tn.style.display !== want) tn.style.display = want; } }   // the touch NUKE button shows once you own one
   const onFoot = !player.vehicle && !player.turret && !player.gv && !player.planeGun;
   $('ammo').style.display = onFoot && player.alive ? 'block' : 'none';
   $('slots').style.display = onFoot && player.alive ? 'flex' : 'none';
