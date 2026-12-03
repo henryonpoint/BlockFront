@@ -375,10 +375,13 @@ function drawFlightHud(pl) {
   const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
   if (_fhud.width !== Math.round(W * dpr) || _fhud.height !== Math.round(H * dpr)) { _fhud.width = Math.round(W * dpr); _fhud.height = Math.round(H * dpr); }
   _fhud.style.display = 'block';
-  const c = _fhud.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const c = _fhud.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (_fhud._box) { const b = _fhud._box; c.clearRect(b[0], b[1], b[2], b[3]); _fhud._box = null; } else c.clearRect(0, 0, W, H);   // only the part that was drawn on
   const green = pl.pullUp ? '#ff6b5a' : 'rgba(120,255,150,0.9)', cx = W / 2, cy = H / 2;
   c.strokeStyle = green; c.fillStyle = green; c.lineWidth = 1.6; c.font = '600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'), pxr = H / (camera.fov * Math.PI / 180);
+  const G = planeView === 'cockpit' && cockpitFull && typeof ckHudFrame === 'function' ? ckHudFrame(pl, W, H) : null;   // full cockpit: the symbols belong on the head-up display glass
+  if (G) { if (!G.off) { ckDrawHud(c, pl, G, e, W, H, green); const R = Math.hypot(G.hw, G.hh) + 8; _fhud._box = [G.x - R, G.y - R, R * 2, R * 2]; } else _fhud._box = [0, 0, 1, 1]; return; }
   // horizon and pitch ladder (every 10 degrees), turning with the camera's roll
   c.save(); c.beginPath(); c.rect(cx - 220, cy - 190, 440, 380); c.clip(); c.translate(cx, cy); c.rotate(e.z);
   for (let d = -80; d <= 80; d += 10) {
@@ -413,6 +416,7 @@ function drawFlightHud(pl) {
 function cockpitCamera(pl) {
   if (cockpitModel().parent !== pl.model.g) setPlaneView('cockpit');
   cockpitModel().visible = cockpitFull;   /* the open view has nothing 3D in front of you: only a soft frame round the screen edges */
+  if (cockpitFull && typeof ckTick === 'function' && cockpitModel().userData.lives) ckTick(pl, cockpitModel());   // live instruments, stick and throttle
   pl.model.g.position.copy(pl.pos); pl.model.g.quaternion.copy(pl.quat);
   camera.position.copy(new THREE.Vector3(0, 1.6, -0.3).applyQuaternion(pl.quat).add(pl.pos));
   if (pl.model.canopy) pl.model.canopy.visible = false;
@@ -887,6 +891,7 @@ function updateHUD(dt) {
   vignette = Math.max(0, vignette - dt * 0.8);
   if (hitDirT > 0) { hitDirT -= dt; $('hitdir').style.opacity = Math.max(0, hitDirT); }
   $('vignette').style.opacity = player.alive ? Math.max(vignette, player.hp < 35 ? 0.35 : 0) : 0;
+  if (player.vehicle && planeView === 'cockpit' && cockpitFull && typeof ckHudFrame === 'function' && hudT - dt > 0) drawFlightHud(player.vehicle);   // the symbols on the head-up display glass move with the cockpit, so they are drawn every frame
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
   const w = curW(), a = player.ammo[w.id];
   $('hpFill').style.width = Math.max(0, player.hp) + '%'; $('hpNum').textContent = Math.max(0, Math.ceil(player.hp));
@@ -1160,8 +1165,10 @@ function updatePlayerInVehicle(dt) {
     if (v.T.heli && S.role === 'drive' && heliView === 'cockpit') {
       // in the pilot's seat: looking out through the big nose window, mouse up and down aims the guns
       camera.position.copy(new THREE.Vector3(0, 1.95, -2.0).applyQuaternion(vehicleQuat(v)).add(v.pos));
-      if (heliFull) { if (v._rotorHidden) { for (const o of v.model.g.children) o.visible = true; v._rotorHidden = false; } }   // full cockpit: the helicopter around you
-      else if (!v._rotorHidden) { for (const o of v.model.g.children) o.visible = false; v._rotorHidden = true; }   // open view: nothing of the helicopter in the way
+      const hck = heliFull && typeof heliCockpit === 'function' ? heliCockpit(v) : null;   // full cockpit: a real one round you, with live instruments
+      if (hck) { for (const o of v.model.g.children) o.visible = o === hck; v._rotorHidden = true; }
+      else if (heliFull) { if (v._rotorHidden) { for (const o of v.model.g.children) o.visible = !o.userData.cockpit; v._rotorHidden = false; } }   // craft with no cockpit of their own: the machine around you
+      else { if (typeof heliCockpitOff === 'function') heliCockpitOff(v); if (!v._rotorHidden) { for (const o of v.model.g.children) o.visible = false; v._rotorHidden = true; } }   // open view: nothing of the helicopter in the way
       camera.rotation.set(-cp * 0.9 + v.pitch * 0.5, v.yaw, -v.roll * 0.4, 'YXZ');
       const fov = (SET.fov || 75) + 10; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
       if (player.body3p) player.body3p.root.visible = false;
