@@ -302,14 +302,11 @@ if (typeof makeVehicleModel === 'function') {
   makeVehicleModel = function (type, team) {
     if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
     const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    // shaped like a sport motorbike: a glowing hover ring where each wheel would be, forks, a tank, a seat, an engine
-    // between the rings, exhausts that end in blue thrusters, and the laser cannon under the headlight
-    const geo = vcached('spacebike2' + team, () => {
+    // shaped like a sport motorbike with no wheels, floating: a tank, a seat, an engine, exhausts that end in blue thrusters, and the laser cannon under the headlight
+    const geo = vcached('spacebike4' + team, () => {
       const p = new Part(), W = 0xe6e9ee, D = 0x26292e, S = 0x8d949e, C = 0x4a4e55, T = P.team;
-      const ring = (z, r) => { const g2 = new THREE.TorusGeometry(r, 0.085, 8, 28); g2.rotateY(Math.PI / 2); p.add(g2, D, 0, r + 0.05, z); p.cyl(r * 0.35, r * 0.35, 0.22, S, 0, r + 0.05, z, 0, 0, Math.PI / 2, 1, 12); };   // a hover ring and its hub
-      ring(-0.95, 0.36); ring(0.88, 0.4);
-      for (const sx of [-1, 1]) { const a = new THREE.Vector3(sx * 0.13, 0.42, -0.95), b = new THREE.Vector3(sx * 0.13, 1.12, -0.68); const g2 = new THREE.CylinderGeometry(0.035, 0.035, a.distanceTo(b), 8); g2.rotateX(Math.atan2(b.z - a.z, b.y - a.y)); p.add(g2, S, a.x, (a.y + b.y) / 2, (a.z + b.z) / 2); }   // the front forks
-      for (const sx of [-1, 1]) p.box(0.05, 0.07, 0.95, D, sx * 0.16, 0.5, 0.42, 0.18, 0, 0);   // the swingarm to the back ring
+      // no wheels at all: it just floats, with a belly pan under the engine and hover emitters that glow underneath
+      p.box(0.32, 0.06, 1.2, D, 0, 0.42, 0.1); p.box(0.2, 0.08, 0.3, D, 0, 0.7, -0.85);
       p.box(0.36, 0.38, 0.6, C, 0, 0.6, -0.1); for (let k = 0; k < 4; k++) p.box(0.42, 0.025, 0.5, S, 0, 0.47 + k * 0.08, -0.1);   // the engine, with cooling fins
       p.add(new THREE.SphereGeometry(0.3, 12, 8), T, 0, 0.98, -0.32, 0, 0, 0, 0.85, 0.62, 1.35);   // the fuel tank in the team colour
       p.box(0.3, 0.1, 0.62, D, 0, 1.0, 0.2, -0.06, 0, 0); p.box(0.28, 0.16, 0.4, T, 0, 1.03, 0.62, -0.2, 0, 0); p.box(0.14, 0.05, 0.03, 0xff3a2a, 0, 1.08, 0.83, -0.2);   // seat, tail and its red light
@@ -322,7 +319,7 @@ if (typeof makeVehicleModel === 'function') {
       return p;
     });
     const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
-    const gl = new Part(); for (const [z, r] of [[-0.95, 0.36], [0.88, 0.4]]) gl.cyl(r * 0.85, r * 0.85, 0.03, 0x58c8ff, 0, r + 0.05, z, 0, 0, Math.PI / 2, 1, 20); for (const sx of [-1, 1]) gl.cyl(0.06, 0.06, 0.02, 0x8fd0ff, sx * 0.22, 0.47, 1.09, Math.PI / 2, 0, 0, 1, 10);   // the rings glow inside, and the thrusters
+    const gl = new Part(); for (const [z, y, w, l] of [[-0.85, 0.655, 0.16, 0.24], [-0.25, 0.385, 0.26, 0.5], [0.45, 0.385, 0.26, 0.5]]) gl.box(w, 0.02, l, 0x58c8ff, 0, y, z);   // the hover emitters glowing underneath for (const sx of [-1, 1]) gl.cyl(0.06, 0.06, 0.02, 0x8fd0ff, sx * 0.22, 0.47, 1.09, Math.PI / 2, 0, 0, 1, 10);   // the rings glow inside, and the thrusters
     body.add(new THREE.Mesh(gl.build(), typeof VEH_GLOW !== 'undefined' ? VEH_GLOW : new THREE.MeshBasicMaterial({ vertexColors: true })));
     const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [new THREE.Object3D(), new THREE.Object3D()] };
     body.add(out.rotor, out.tail, ...out.pods); out.pods[0].position.set(-0.3, 0.75, -1.2); out.pods[1].position.set(0.3, 0.75, -1.2);
@@ -444,7 +441,7 @@ function updateMoon(dt) {
   }
   // the space bikes bob as they hover and lean into turns
   for (const b of gvehicles) if (b.type === 'spacebike' && b.alive && b.model.body) {
-    b.model.body.position.y = Math.sin(t * 2.6 + b.idx) * 0.06;
+    b.model.body.position.y = 0.1 + Math.sin(t * 2.6 + b.idx) * 0.07;
     const yr = dt > 0 ? wrapAngle(b.yaw - (b._ly === undefined ? b.yaw : b._ly)) / dt : 0; b._ly = b.yaw; b.lean = lerp(b.lean || 0, clamp(yr * 0.35, -0.6, 0.6), Math.min(1, dt * 4)); b.model.body.rotation.z = b.lean;
   }
   // a note when you reach one of the old visitors

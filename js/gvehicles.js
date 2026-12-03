@@ -328,8 +328,17 @@ function simVehicle(v, dt, inp) {
   const g2 = GH(v.pos.x, v.pos.z);
   if (!v.airborne) { v.vy = clamp((g2 - v.lastGround) / Math.max(dt, 0.001), -30, 9); v.pos.y = g2; }
   else { v.vy -= GRAV * dt; v.pos.y += v.vy * dt; }
-  if (v.airborne && v.pos.y <= g2) { if (v.vy < -14) damageVehicle(v, (-v.vy - 14) * 12, null); v.airborne = false; v.pos.y = g2; v.vy = 0; }
-  else if (!v.airborne && v.lastGround - g2 > Math.abs(v.speed) * dt * 0.7 + 0.08 && Math.abs(v.speed) > 14) { v.airborne = true; v.pos.y = v.lastGround; v.vy = Math.max(v.vy, 0); }
+  const moonHop = MOON && (v.type === 'buggy' || v.type === 'bike' || v.type === 'quad' || v.type === 'jeep');   // on the Moon the light vehicles bounce: they fly off every bump and bounce when they land
+  if (v.airborne && v.pos.y <= g2) {
+    if (moonHop && v.vy < -3.5) { v.pos.y = g2; v.vy = -v.vy * 0.5; }   // a bounce
+    else { if (v.vy < (moonHop ? -24 : -14)) damageVehicle(v, (-v.vy - (moonHop ? 24 : 14)) * 12, null); v.airborne = false; v.pos.y = g2; v.vy = 0; }
+  }
+  else if (!v.airborne && v.lastGround - g2 > Math.abs(v.speed) * dt * 0.7 + 0.08 && Math.abs(v.speed) > (moonHop ? 6 : 14)) { v.airborne = true; v.pos.y = v.lastGround; v.vy = Math.max(v.vy, 0) * (moonHop ? 1.5 : 1); }
+  else if (moonHop && !v.airborne && Math.abs(v.speed) > 7) {
+    if ((v._pvy || 0) > 1.5 && v.vy < v._pvy - 1.5) { v.airborne = true; v.vy = v._pvy * 1.6 + 2.5; v.pos.y = g2 + 0.05; }   // over the top of a rise: off it goes
+    else if (Math.random() < dt * 0.8 * Math.min(1, Math.abs(v.speed) / 20)) { v.airborne = true; v.vy = rand(2.5, 5); v.pos.y = g2 + 0.05; }   // and a hop now and then off the rough ground
+  }
+  v._pvy = v.airborne ? 0 : v.vy;
   v.lastGround = g2;
   if (!v.airborne) {
     const lx = Math.cos(v.yaw), lz = -Math.sin(v.yaw), hw = T.wid / 2;
