@@ -177,7 +177,7 @@ function nearestInteract() {
     if (d >= 7 || d >= bd) continue;
     const gunFree = !pl.gunner && !pl.gunnerRemote && pl.team === player.team;
     if (pl.pilot || pl.remote) { if (gunFree) { bd = d; best = { kind: 'planeGun', pl, text: 'Press E to ride as the gunner and bomber' }; } continue; }
-    bd = d; best = { kind: 'plane', pl, text: gunFree ? 'Press E to fly the plane   F to ride as the gunner' : 'Press E to fly the plane' };
+    bd = d; best = { kind: 'plane', pl, text: MOON ? 'Press E to fly the starfighter' : gunFree ? 'Press E to fly the plane   F to ride as the gunner' : 'Press E to fly the plane' };
   }
   return best;
 }
@@ -700,7 +700,7 @@ const GEAR = [
   { id: 'ammo', name: 'Ammo Crate', desc: 'Refill all your ammo', price: 100, buy: () => { WEAPONS.forEach(w => { player.ammo[w.id].reserve = w.reserve; }); } },
   { id: 'nades', name: 'Grenades x3', desc: 'Throw with G', price: 200, buy: () => { player.grenades += 3; } },
   { id: 'squad', name: 'Recruit Soldier', desc: 'A new soldier joins your team', price: 400, buy: () => { if (net.active && !net.isHost) netRequest(['rec', player.team]); else recruitNPC(player.team); } },
-  { id: 'sticky', name: 'Sticky Bombs x2', desc: 'Throw with X. They stick to tanks and blow up hard', price: 300, buy: () => { player.stickies = (player.stickies || 0) + 2; } },
+  { id: 'sticky', name: MOON ? 'Crater Bombs x2' : 'Sticky Bombs x2', desc: MOON ? 'Throw with X. They blast a crater and dig up moon crystals' : 'Throw with X. They stick to tanks and blow up hard', price: 300, buy: () => { player.stickies = (player.stickies || 0) + 2; } },
   { id: 'nuke', name: 'Mini Nuke', desc: 'Press Y, pick a spot from above. Huge blast with a mushroom cloud', price: 3000, buy: () => { player.nukes = (player.nukes || 0) + 1; } },
   { id: 'glider', name: 'Glider', desc: 'Jump off a tower, roof or cliff, then press Space in the air to glide. Yours until you go down', price: 700, buy: () => { player.glider = true; showMessage('Glider ready! Jump off something high, then press Space in the air', 3); } },
   { id: 'air', name: 'Airstrike', desc: 'Press T, then pick the exact spot on the map', price: 1500, buy: () => { player.airstrikes++; } },
@@ -925,7 +925,7 @@ function updateHUD(dt) {
   $('wname').textContent = w.name + (reloadLeft > 0 ? '  (reloading)' : '');
   setHTML('wammo', `${a.mag}<small> / ${a.reserve === Infinity ? '∞' : a.reserve}</small>`);
   const inv = BUILD_KEYS.filter(k => player.inventory[k] > 0).map(k => `${BUILDS[k].name} x${player.inventory[k]}`).join(', ');
-  $('extras').textContent = `Grenades (G): ${player.grenades}   Sticky (X): ${player.stickies || 0}   Airstrikes (T): ${player.airstrikes}${player.nukes ? `   Nukes (Y): ${player.nukes}` : ''}` + (inv ? `   Build (V): ${inv}` : '');
+  $('extras').textContent = `Grenades (G): ${player.grenades}   ${MOON ? 'Crater bombs' : 'Sticky'} (X): ${player.stickies || 0}   Airstrikes (T): ${player.airstrikes}${player.nukes ? `   Nukes (Y): ${player.nukes}` : ''}` + (inv ? `   Build (V): ${inv}` : '');
   [...slotsEl.children].forEach((d, i) => { const own = player.owned[WEAPONS[i].id]; d.className = (i === player.cur ? 'on ' : '') + (own ? '' : 'locked'); d.style.display = own || i < 10 ? '' : 'none'; });   // the extra weapons only show once you have them (scroll wheel picks them)
   points.forEach((p, i) => {
     const d = pointsEl.children[i];
@@ -996,7 +996,7 @@ function renderSpawnChoices() {
   const box = $('spawnPick'); box.innerHTML = '';
   if (!player.spawnPref) player.spawnPref = 'auto';
   const free = readyPlanes().length;
-  const opts = [['auto', 'Best spot'], ['base', 'Base'], ['plane', free ? `Plane (${free} ready)` : 'Plane (none ready)']];
+  const opts = [['auto', 'Best spot'], ['base', 'Base'], ['plane', (MOON ? 'Starfighter' : 'Plane') + (free ? ` (${free} ready)` : ' (none ready)')]];
   for (const p of points) if (p.owner === player.team) opts.push([p.name, 'Point ' + p.name]);
   if (!opts.some(o => o[0] === player.spawnPref)) player.spawnPref = 'auto';
   for (const [k, label] of opts) {
@@ -1011,6 +1011,7 @@ function boardPlane(pl) {
   player.vehicle = pl; pl.pilot = player; pl.throttle = pl.onGround ? 0 : 1; pl.waitT = 999;
   if (DOGFIGHT) pl.hp = pl.maxHp * 2.5;   /* your plane takes a lot more hits in a dogfight */ zoom = false; ads = false; cancelPlace();
   player.pos.copy(pl.pos); player.pos.y -= 1.6;
+  if (pl.kind === 'starfighter') { pl.sv = null; showMessage(IS_TOUCH ? 'Starfighter: THR + lifts straight up. It floats: no runway needed. THR - stops it in mid air, then lets it down' : 'Starfighter: Shift lifts straight off and speeds up, C slows down to a stop in mid air; keep holding C to sink down and land. Q/E slide sideways', 5); return; }
   showMessage(IS_TOUCH ? 'Hold THR + to speed up, then pull the stick down to lift off' : 'Hold Shift to speed up, then press S to lift off', 4);
 }
 function deployPlayer() {
@@ -1027,7 +1028,7 @@ function deployPlayer() {
       showMessage('Dogfight! Take off from the runway, then shoot down the enemy planes. First team to ' + tdmTarget() + ' wins', 4);
       setTimeout(() => { if (player.vehicle === pl && pl.onGround) showMessage(IS_TOUCH ? 'Hold THR + to speed up, then pull the stick down to lift off' : 'Hold Shift to speed up, then press S to lift off', 4); }, 4200);
     }
-    else showMessage('Every plane is in the air. Wait for one to come back', 3);
+    else showMessage(MOON ? 'Every starfighter is out. Wait for one to come back' : 'Every plane is in the air. Wait for one to come back', 3);
     playing = true; lockPointer(); return;
   }
   const wantPlane = player.spawnPref === 'plane';

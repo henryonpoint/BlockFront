@@ -154,8 +154,20 @@ function buildGermany() {
         a += w + 0.4;
         if (!lvFree(hx, hz, 3) && pathDist(hx, hz) < 6) continue;
         let near = false; for (const p of POINTS_DEF) if (Math.hypot(hx - p.x, hz - p.z) < 24) near = true; if (near) continue;
-        if (Math.random() < 0.55) ruinedHouse(hx, hz, alongX ? w : 9, alongX ? 9 : w);
-        else house(hx, hz, alongX ? w : 9, alongX ? 9 : w, rand(7, 12.5), { face: alongX ? (az < cz ? -1 : 1) : 0 });
+        if (Math.random() < 0.62) ruinedHouse(hx, hz, alongX ? w : 9, alongX ? 9 : w);
+        else house(hx, hz, alongX ? w : 9, alongX ? 9 : w, rand(8, 13.5), { face: alongX ? (az < cz ? -1 : 1) : 0 });
+      }
+    }
+    // the back houses: a second row standing in the middle of the block, with lanes round it, so the old town is packed
+    // tight. Most of these are bombed out too
+    if (x1 - x0 >= 50 && z1 - z0 >= 50) {
+      const len = x1 - x0 - 30; let a = -len / 2;
+      while (a < len / 2 - 6) {
+        const w = Math.min(rand(9, 12), len / 2 - a); if (w < 6) break;
+        const hx = cx + a + w / 2, hz = cz + rand(-1.5, 1.5); a += w + rand(0.4, 3);
+        if (!lvFree(hx, hz, 6.5) || pathDist(hx, hz) < 7) continue;
+        let near = false; for (const p of POINTS_DEF) if (Math.hypot(hx - p.x, hz - p.z) < 26) near = true; if (near) continue;
+        if (Math.random() < 0.65) ruinedHouse(hx, hz, w, 11); else house(hx, hz, w, 11, rand(9, 14), { face: 0 });
       }
     }
   }
@@ -1441,13 +1453,15 @@ function buildBerlinCity() {
   let made = 0;
   for (let cx = -480; cx <= 480; cx += 60) for (let cz = -480; cz <= 480; cz += 60) {
     if (Math.hypot(cx, cz) < TOWN_R + 24) continue;                                    // the old town is already built
-    if (vnoise(cx * 0.006 + 3, cz * 0.006 - 7) > 0.68) continue;                          // a park, or a square: open ground
+    const inner = Math.hypot(cx, cz) < 330;                                              // the inner city round the old town: packed tight, badly bombed
+    if (!inner && vnoise(cx * 0.006 + 3, cz * 0.006 - 7) > 0.68) continue;               // a park, or a square: open ground
     const B = 21, sx = 10.5, sz = 12.5;   // the block's half size, and how deep its north/south and east/west buildings are
     // up to four buildings round the block, with a gap at each corner (a courtyard in the middle)
-    if (berlinBuilding(cx, cz - B + sz / 2, 2 * B - 4, sz, 0.45)) made++;
-    if (berlinBuilding(cx, cz + B - sz / 2, 2 * B - 4, sz, 0.45)) made++;
-    if (berlinBuilding(cx - B + sx / 2, cz, sx, 2 * B - 2 * sz - 8, 0.45)) made++;
-    if (berlinBuilding(cx + B - sx / 2, cz, sx, 2 * B - 2 * sz - 8, 0.45)) made++;
+    const rc = inner ? 0.62 : 0.5;
+    if (berlinBuilding(cx, cz - B + sz / 2, 2 * B - 4, sz, rc)) made++;
+    if (berlinBuilding(cx, cz + B - sz / 2, 2 * B - 4, sz, rc)) made++;
+    if (berlinBuilding(cx - B + sx / 2, cz, sx, 2 * B - 2 * sz - 8, rc)) made++;
+    if (berlinBuilding(cx + B - sx / 2, cz, sx, 2 * B - 2 * sz - 8, rc)) made++;
   }
   BERLIN_CITY.made = made;
 }

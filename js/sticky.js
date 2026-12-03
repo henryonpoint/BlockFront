@@ -15,15 +15,15 @@ function stickyGeo() {
 }
 SFX.beep = (v = 1) => tn('square', 1900, 1900, 0.05, 0.08 * v);
 function makeSticky(origin, vel, owner, ghost) {
-  const g = new THREE.Group(), m = new THREE.Mesh(stickyGeo(), VEH_MAT); m.castShadow = true; g.add(m);
+  const g = new THREE.Group(), m = new THREE.Mesh(MOON && typeof craterBombGeo === 'function' ? craterBombGeo() : stickyGeo(), VEH_MAT); m.castShadow = true; g.add(m);
   const lmat = new THREE.MeshBasicMaterial({ color: 0x441111 }), light = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), lmat); light.position.set(0.06, 0.12, 0); g.add(light);
   g.position.copy(origin); scene.add(g);
-  stickies.push({ g, lmat, vel: vel.clone(), owner, ghost, stuck: null, local: null, fuse: 3, beepT: 0, life: 8, spin: new THREE.Vector3(rand(-8, 8), rand(-8, 8), rand(-8, 8)) });
+  stickies.push({ g, lmat, crater: MOON, vel: vel.clone(), owner, ghost, stuck: null, local: null, fuse: 3, beepT: 0, life: 8, spin: new THREE.Vector3(rand(-8, 8), rand(-8, 8), rand(-8, 8)) });
   if (!ghost) netFx(['sk', teamIdx(owner.team), +origin.x.toFixed(2), +origin.y.toFixed(2), +origin.z.toFixed(2), +vel.x.toFixed(2), +vel.y.toFixed(2), +vel.z.toFixed(2)]);
 }
 function throwSticky() {
   if (!player.alive || player.vehicle || player.gv || player.turret) return;
-  if ((player.stickies || 0) <= 0) { showMessage('No sticky bombs. Buy them in the shop (B)', 1.4); return; }
+  if ((player.stickies || 0) <= 0) { showMessage(MOON ? 'No crater bombs. Buy them in the shop (B)' : 'No sticky bombs. Buy them in the shop (B)', 1.4); return; }
   player.stickies--;
   const dir = aimDir(0);
   makeSticky(camera.position.clone().addScaledVector(dir, 0.7), dir.multiplyScalar(21).add(new THREE.Vector3(player.vel.x, 3.5 + player.vel.y * 0.3, player.vel.z)), player, false);
@@ -61,6 +61,13 @@ function updateStickies(dt) {
     if (s.fuse <= 0) {
       const at = s.g.position.clone(), onV = s.stuck.gv && s.stuck.gv.alive ? s.stuck.gv : null;
       scene.remove(s.g); stickies.splice(i, 1);
+      if (s.crater) {   // the Moon's crater bomb: a wide blast that digs a deep crater and turns up crystals
+        if (!onV && !s.stuck.char && typeof makeCrater === 'function') { const gy = heightAt(at.x, at.z); if (at.y < gy + 3) makeCrater(new THREE.Vector3(at.x, gy, at.z), 0, { r: 10, d: 4.2 }); if (at.y < gy + 3 && typeof moonResources === 'function') moonResources(at.x, at.z); }   // dig first, so the blast's marks sit in the new crater, not floating where the ground was
+        explosion(at, 11, 90, s.owner, 230, s.ghost);
+        if (onV && !s.ghost) damageVehicle(onV, 500, s.owner);
+        camShake = Math.max(camShake, 0.12 * Math.max(0, 1 - player.pos.distanceTo(at) / 60));
+        continue;
+      }
       explosion(at, 9, 70, s.owner, 230, s.ghost);
       if (onV && !s.ghost) damageVehicle(onV, 700, s.owner);       // right on the armour: the big hit
       if (typeof makeCrater === 'function' && !onV && !s.stuck.char) makeCrater(at, 9);

@@ -152,7 +152,7 @@ function buildWorld2() {
 }
 
 // ---------- connecting ----------
-const GAME_BUILD = 115;   // bump when vehicles or the world change, so mismatched versions never mix
+const GAME_BUILD = 116;   // bump when vehicles or the world change, so mismatched versions never mix
 // the version number on the start screen and pause menu, so everyone can check they are on the same one
 const GAME_DATE = 'Dec 3, 2026';
 setTimeout(() => { const v = document.getElementById('verTag'); if (v) v.textContent = `Version ${GAME_BUILD}  \u00b7  ${GAME_DATE}`; const p = document.getElementById('verPause'); if (p) p.textContent = `Version ${GAME_BUILD}`; }, 0);
@@ -472,6 +472,8 @@ function applyFx(e, src) {
     playAt('yell', new THREE.Vector3(e[2], heightAt(e[2], e[3]) + 1, e[3]), 0.7);
   } else if (k === 'sk') {
     makeSticky(new THREE.Vector3(e[3], e[4], e[5]), new THREE.Vector3(e[6], e[7], e[8]), ghostOwner(e[2], src), true);
+  } else if (k === 'mr') {
+    if (typeof moonResGone === 'function') moonResGone(e[2]);
   } else if (k === 'w') {
     throwBalloon(new THREE.Vector3(e[2], e[3], e[4]), new THREE.Vector3(e[5], e[6], e[7]), e[8], BALLOON_COLS[e[9]] || 0x3fc4ff, true);
   } else if (k === 'cl' && net.isHost) {

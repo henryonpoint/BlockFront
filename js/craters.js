@@ -14,12 +14,13 @@ const _crScorch = (() => {
 const _crMat = new THREE.MeshBasicMaterial({ map: _crScorch, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
 
 function makeCrater(at, blast, huge) {
+  let size = null; if (huge && typeof huge === 'object') { size = huge; huge = false; }   // a set size, e.g. { r: 10, d: 4 } (the Moon's crater bombs)
   if (!terrainMesh || !isFinite(at.x) || REEF) return;   // (Iron Reef: the decks are steel and the rest is sea, so nothing craters)
   const ground = heightAt(at.x, at.z);
   if (at.y > ground + (huge ? 12 : 3)) return;                                   // went off in the air
   if (waterDepth(at.x, at.z) > 0 || (typeof undergroundAt === 'function' && undergroundAt(at.x, at.z, at.y - 1))) return;
   if (SNOW && at.y < ICE_Y + 0.4 && LAKES.some(L => Math.hypot(at.x - L.x, at.z - L.z) < L.r)) return;   // frozen lakes stay flat
-  const r = huge === 'mega' ? 140 : huge ? 22 : clamp(blast * 0.42, 4, 9), depth = huge === 'mega' ? 24 : huge ? 5 : clamp(blast * 0.12, 1, 2.4);   // the mega nuke leaves a giant bowl
+  const r = size ? size.r : huge === 'mega' ? 140 : huge ? 22 : clamp(blast * 0.42, 4, 9), depth = size ? size.d : huge === 'mega' ? 24 : huge ? 5 : clamp(blast * 0.12, 1, 2.4);   // the mega nuke leaves a giant bowl
   const geo = terrainMesh.geometry, pos = geo.attributes.position, col = geo.attributes.color, nor = geo.attributes.normal;
   const i0 = Math.max(1, Math.floor((at.x - r * 1.5 + HALF) / CELL)), i1 = Math.min(GRID - 1, Math.ceil((at.x + r * 1.5 + HALF) / CELL));
   const j0 = Math.max(1, Math.floor((at.z - r * 1.5 + HALF) / CELL)), j1 = Math.min(GRID - 1, Math.ceil((at.z + r * 1.5 + HALF) / CELL));
@@ -62,8 +63,8 @@ function makeCrater(at, blast, huge) {
   // floating layer once later blasts dug the ground out from under it
   clearAround(at, huge === 'mega' ? 230 : huge ? 34 : 0, huge === 'mega' ? 320 : huge ? 46 : r * 1.1);
   const sc = null;
-  const dirt = SNOW ? 0xd8dde2 : DESERT ? 0xb08a5a : 0x5a4630;
-  burst(new THREE.Vector3(at.x, ground + 0.5, at.z), 30, dirt, 14, 1.4, 0.3);
+  const dirt = MOON ? 0xa8a8a4 : SNOW ? 0xd8dde2 : DESERT ? 0xb08a5a : 0x5a4630;
+  burst(new THREE.Vector3(at.x, ground + 0.5, at.z), size ? 60 : 30, dirt, size ? 22 : 14, 1.4, 0.3);
   craters.push({ x: at.x, z: at.z, y: heightAt(at.x, at.z), r, t: 0, mesh: sc });
   if (craters.length > 40) craters.shift();
 }

@@ -208,6 +208,7 @@ function buildMoonBase(team) {
 }
 function buildMoonExtras() {
   moonLook();
+  player.stickies = Math.max(player.stickies || 0, 4);   // everyone starts with crater bombs here (X)
   // the main base, in the bowl in the middle: a big hub dome with three smaller ones round it, a tall mast, tanks and a pad
   moonSite(K => {
     const hub = moonSpot(-36, -44, 15); if (!hub) return; hub.r = 15; moonDome(K, hub.x, hub.z, 15, MNC.orange, [0, 1]);
@@ -276,19 +277,21 @@ function buildMoonVehicles() {
     const B = BASES[t], s = teamSide(t), yaw = s > 0 ? 0 : Math.PI;
     makeGV('buggy', t, B.x - 21, B.z - s * 38, yaw); makeGV('apc', t, B.x - 8, B.z - s * 38, yaw);
     makeGV('tank', t, B.x + 8, B.z - s * 38, yaw); makeGV('buggy', t, B.x + 21, B.z - s * 38, yaw);
-    makeGV('bike', t, B.x - 30, B.z - s * 32, yaw); makeGV('bike', t, B.x + 30, B.z - s * 32, yaw);
-    if (VTYPES.hoverboard) { makeGV('hoverboard', t, B.x - 14, B.z - s * 30, yaw); makeGV('hoverboard', t, B.x + 14, B.z - s * 30, yaw); }   // jet sleds
+    makeGV('spacebike', t, B.x - 30, B.z - s * 32, yaw); makeGV('spacebike', t, B.x + 30, B.z - s * 32, yaw);   // the Moon's bikes float: no wheels (jet sleds only come from the cheat menu)
     for (const dx of [-42, -48, 42, 48]) makeGV('spacebike', t, B.x + dx, B.z - s * 22, yaw);   // space bikes with laser cannons
   }
 }
 // ---------- lasers and suit sleeves ----------
 // Every bullet gun becomes a laser here: same slots and strength, new name, a beam in the team's colour and a laser sound.
+const MOON_BUGGY_LIFT = 0.42;   // how far the moon buggy's body sits up on its big tyres
 if (MOON && typeof WEAPONS !== 'undefined') {
   const NAMES = { pistol: 'Laser Pistol', rifle: 'Pulse Rifle', smg: 'Pulse SMG', shotgun: 'Scatter Laser', sniper: 'Beam Rifle', minigun: 'Plasma Repeater', m16: 'Burst Laser', fifty: 'Heavy Beam Rifle' };
   for (const w of WEAPONS) if (w.type === 'hit' && NAMES[w.id]) { w.name = NAMES[w.id]; w.laser = true; }
   const swap = (id, build) => { const w = WEAPONS.find(w => w.id === id); if (!w || !w.model || typeof BUILD === 'undefined' || !BUILD[build]) return; const m = vmMerge(BUILD[build]()); m.g.visible = false; vmHolder.add(m.g); w.model.g.visible = false; w.model = m; };
   swap('pistol', 'blaster'); swap('rifle', 'laser');   // the two you start with look the part in your hands
   if (typeof VM !== 'undefined') { VM.sleeve.color.setHex(0xe6e9ee); VM.glove.color.setHex(0x70777f); }   // your own arms are in a suit too
+  // moon buggies sit up on big balloon tyres: the seats and the gun go up with the body
+  if (VTYPES.buggy) { for (const S of VTYPES.buggy.seats) S.p = [S.p[0], S.p[1] + MOON_BUGGY_LIFT, S.p[2]]; VTYPES.buggy.camDist = 9; }
   for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank'], ['spacebike', 'Space bike']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
 }
 // ===================== more for the Moon: space bikes, starfighters, gas vents, and old visitors =====================
@@ -300,6 +303,14 @@ if (typeof VTYPES !== 'undefined') VTYPES.spacebike = {
 if (typeof makeVehicleModel === 'function') {
   const makeVehicleModelPreMoon = makeVehicleModel;
   makeVehicleModel = function (type, team) {
+    if (type === 'buggy' && MOON) {   // big fat tyres, the body lifted up between them
+      const o = makeVehicleModelPreMoon(type, team), L = MOON_BUGGY_LIFT, K = 1.85;
+      o.body.position.y = 0; o.g.children.forEach(c => { if (c !== o.body) c.position.y += L; });
+      for (const c of o.body.children) if (o.wheels.indexOf(c) < 0) c.position.y += L;
+      for (const w of o.wheels) { const r = w.position.y; w.scale.setScalar(K); w.position.y = r * K; w.position.x += Math.sign(w.position.x) * 0.38; }
+      if (o.mgBase) o.mgBase += L;
+      return o;
+    }
     if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
     const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     // shaped like a sport motorbike with no wheels, floating: a tank, a seat, an engine, exhausts that end in blue thrusters, and the laser cannon under the headlight
@@ -423,6 +434,7 @@ function buildMoonVents() {
   });
 }
 function updateMoon(dt) {
+  updateMoonRes(dt);
   const t = simTime;
   for (const v of MOON_VENTS) {
     const c = ((t + v.phase) % v.period), on = c < 2.6, warn = c > v.period - 1.2;
@@ -446,4 +458,108 @@ function updateMoon(dt) {
   }
   // a note when you reach one of the old visitors
   if (player.alive) for (const s of MOON_SITES) { if (!s.told && Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < s.r) { s.told = true; showMessage(s.msg, 6); } }
+}
+// ---- how a starfighter flies on the Moon: it floats. No wings needed, no stalling, no runway: Shift lifts it straight
+// off and speeds it up, C slows it right down to a stop in mid air, the mouse (or W/S A/D) points it, Q/E slide it
+// sideways, and it drifts on a little after you turn, like a ship in space. Set it down gently anywhere to land.
+const _sfE = new THREE.Euler(), _sfR = new THREE.Vector3(), _sfT = new THREE.Vector3();
+function starfighterFly(pl, dt) {
+  const up = keys.ShiftLeft || keys.ShiftRight || keys.ArrowUp, down = keys.KeyC || keys.ArrowDown;
+  const pitchIn = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0), turnIn = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), side = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  pl.throttle = clamp(pl.throttle + ((up ? 1 : 0) - (down ? 1 : 0)) * dt * 0.8, 0, 1);
+  if (!pl.sv) pl.sv = new THREE.Vector3();
+  const gh = planeGroundH(pl.pos.x, pl.pos.z) + 1.6;
+  if (pl.onGround) {   // sitting on the ground: turn on the spot, and Shift (or pulling up) lifts it straight off
+    if (pl.groundYaw === undefined) { _sfE.setFromQuaternion(pl.quat, 'YXZ'); pl.groundYaw = _sfE.y; }
+    pl.groundYaw -= turnIn * 1.2 * dt; pl.aimYaw = pl.groundYaw;
+    pl.quat.setFromEuler(new THREE.Euler(0, pl.groundYaw, 0, 'YXZ'));
+    pl.sv.set(0, 0, 0); pl.speed = 0; pl.pos.y = gh;
+    if (up || pitchIn > 0 || (mouseFly() && (pl.aimPitch || 0) > 0.12)) { pl.onGround = false; pl.liftT = 1.4; pl.sv.y = 5; pl.aimPitch = Math.max(0, Math.min(pl.aimPitch || 0, 0.3)); pl.pos.y += 0.3; }
+    return true;
+  }
+  if (pl.aimYaw === undefined) { _sfE.setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = _sfE.y; pl.aimPitch = _sfE.x; }
+  pl.aimYaw -= turnIn * 1.5 * dt; pl.aimPitch = clamp((pl.aimPitch || 0) + pitchIn * 1.1 * dt, -1.35, 1.35);
+  _sfE.setFromQuaternion(pl.quat, 'YXZ');
+  const k = Math.min(1, dt * 3.5), dy = wrapAngle(pl.aimYaw - _sfE.y) * k, yaw = _sfE.y + dy, pitch = _sfE.x + (pl.aimPitch - _sfE.x) * k;
+  pl.bank = lerp(pl.bank || 0, clamp(-dy / Math.max(dt, 1e-3) * 0.3 - side * 0.35, -0.8, 0.8), Math.min(1, dt * 4));
+  pl.quat.setFromEuler(new THREE.Euler(pitch, yaw, pl.bank, 'YXZ'));
+  const f = planeFwd(pl); _sfR.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  const max = 78 * (pl.spdMul || 1);
+  _sfT.copy(f).multiplyScalar(pl.throttle * max).addScaledVector(_sfR, side * 16);
+  if (pl.liftT > 0) { pl.liftT -= dt; _sfT.y += 7; }
+  if (down && pl.throttle < 0.02) _sfT.y -= clamp((pl.pos.y - gh) * 0.3, 6, 22);   // stopped and still holding C: it sinks straight down to land
+  pl.sv.lerp(_sfT, Math.min(1, dt * 0.9));   // it drifts: the push changes your speed, it doesn't snap it
+  pl.pos.addScaledVector(pl.sv, dt);
+  pl.speed = pl.sv.length();
+  // the ground: touch down gently and you land; slam into it and you don't
+  if (pl.pos.y < gh) {
+    if (pl.sv.y < -24 || pl.speed > 55) { destroyPlane(pl, pl.lastAttacker); return false; }
+    pl.pos.y = gh; pl.sv.y = Math.max(0, pl.sv.y);
+    if (pl.speed < 9 && pl.throttle < 0.2) { pl.onGround = true; pl.groundYaw = yaw; pl.throttle = 0; pl.aimPitch = 0; }
+  }
+  for (const o of nearbyColliders(pl.pos.x, pl.pos.z)) {
+    if (o.kind === 'box') {
+      if (!(pl.pos.x > o.minX - 1 && pl.pos.x < o.maxX + 1 && pl.pos.z > o.minZ - 1 && pl.pos.z < o.maxZ + 1 && pl.pos.y - 1.5 < o.maxY && (o.minY === undefined || pl.pos.y + 1.5 > o.minY))) continue;
+      if (pl.speed > 40) { destroyPlane(pl, pl.lastAttacker); return false; }
+      if (pl.pos.y - 1.5 > o.maxY - 1.2) { pl.pos.y = o.maxY + 1.6; pl.sv.y = Math.max(0, pl.sv.y); }   // on top of it: rest there
+      else { pl.pos.addScaledVector(pl.sv, -dt * 1.5); pl.sv.multiplyScalar(-0.3); }   // bump off the side
+    } else if (Math.hypot(pl.pos.x - o.x, pl.pos.z - o.z) < o.r + 1.5 && pl.pos.y - 1 < o.top) { if (pl.speed > 40) { destroyPlane(pl, pl.lastAttacker); return false; } pl.pos.addScaledVector(pl.sv, -dt * 1.5); pl.sv.multiplyScalar(-0.3); }
+  }
+  if (pl.pos.y > 260) { pl.pos.y = 260; pl.sv.y = Math.min(0, pl.sv.y); }
+  if (Math.max(Math.abs(pl.pos.x), Math.abs(pl.pos.z)) > HALF + 40) { pl.aimYaw = Math.atan2(pl.pos.x, pl.pos.z); showMessage('Return to the battlefield!', 0.5); }
+  return true;
+}
+// ===================== crater bombs and the crystals they dig up =====================
+// On the Moon, X throws a crater bomb instead of a sticky bomb. It blasts a deep crater, and the bottom of every crater
+// is full of crystals: blue helium-3 (+$120 and a little health) and now and then a gold moonstone (+$400 and another
+// crater bomb). Walk over them to pick them up. Every computer sees the bomb land, so every computer digs the same
+// crater and the same crystals (their places come from where it landed), and a pickup tells everyone it is gone.
+let _cbGeo = null;
+function craterBombGeo() {
+  if (_cbGeo) return _cbGeo;
+  const p = new Part();
+  p.cyl(0.17, 0.17, 0.2, 0x5a6068, 0, 0, 0, 0, 0, 0, 1, 12); p.cyl(0.18, 0.18, 0.05, 0xf0b020, 0, 0.06, 0, 0, 0, 0, 1, 12); p.cyl(0.18, 0.18, 0.05, 0xf0b020, 0, -0.06, 0, 0, 0, 0, 1, 12);   // a squat drum with hazard bands
+  p.cyl(0.05, 0.07, 0.12, 0x2a2d32, 0, 0.15, 0, 0, 0, 0, 1, 8); for (let i = 0; i < 3; i++) p.box(0.04, 0.1, 0.06, 0x2a2d32, Math.cos(i * 2.09) * 0.15, -0.14, Math.sin(i * 2.09) * 0.15);   // the detonator and three spikes
+  _cbGeo = p.build(); return _cbGeo;
+}
+const MOON_RES = [];
+let _mrGeo = null, _mrMat = null, _mrGold = null;
+function moonResGeo() {
+  if (_mrGeo) return _mrGeo;
+  const p = new Part();
+  for (const [x, z, h, r, tx, tz] of [[0, 0, 0.9, 0.16, 0, 0], [0.18, 0.06, 0.6, 0.12, 0, -0.4], [-0.15, 0.1, 0.55, 0.11, 0.35, 0.2], [0.02, -0.17, 0.45, 0.1, -0.35, 0]]) {
+    const g = new THREE.OctahedronGeometry(r, 0); g.scale(1, h / r / 2, 1); p.add(g, 0xffffff, x, h * 0.42, z, tx, 0, tz);   // a cluster of crystal spikes
+  }
+  _mrGeo = p.build(); return _mrGeo;
+}
+function moonResources(x, z) {
+  if (!MOON) return;
+  let sd = (Math.round(x * 10) * 73856093 ^ Math.round(z * 10) * 19349663) >>> 0;
+  const R = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  if (!_mrMat) { _mrMat = new THREE.MeshBasicMaterial({ color: 0x6fe8ff }); _mrGold = new THREE.MeshBasicMaterial({ color: 0xffc83a }); }
+  const n = 4 + Math.floor(R() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = R() * 6.283, d = Math.sqrt(R()) * 5.5, cx = x + Math.cos(a) * d, cz = z + Math.sin(a) * d, gold = R() < 0.18;
+    const id = Math.round(cx * 10) + ':' + Math.round(cz * 10);
+    if (MOON_RES.some(r => r.id === id)) continue;
+    const m = new THREE.Mesh(moonResGeo(), gold ? _mrGold : _mrMat); m.position.set(cx, heightAt(cx, cz) - 0.05, cz); m.rotation.y = R() * 6.283; m.scale.setScalar(gold ? 1.7 : 1.3 + R() * 0.6);
+    m.userData.settleSkip = true; scene.add(m);
+    MOON_RES.push({ id, x: cx, z: cz, m, gold, t: R() * 6 });
+  }
+  if (MOON_RES.length > 90) { const o = MOON_RES.shift(); scene.remove(o.m); }
+}
+function moonResGone(id) { const i = MOON_RES.findIndex(r => r.id === id); if (i >= 0) { scene.remove(MOON_RES[i].m); MOON_RES.splice(i, 1); } }
+function updateMoonRes(dt) {
+  for (let i = MOON_RES.length - 1; i >= 0; i--) {
+    const r = MOON_RES[i]; r.t += dt;
+    r.m.position.y = heightAt(r.x, r.z) - 0.05 + Math.sin(r.t * 2) * 0.04;   // (and it follows the ground if another blast moves it)
+    if (!player.alive || player.vehicle || player.turret) continue;
+    const dx = player.pos.x - r.x, dz = player.pos.z - r.z, gv = player.gv;
+    if (dx * dx + dz * dz > (gv ? 9 : 3.2) || Math.abs(player.pos.y - r.m.position.y) > (gv ? 5 : 3)) continue;
+    scene.remove(r.m); MOON_RES.splice(i, 1);
+    if (typeof netFx === 'function') netFx(['mr', r.id]);
+    if (r.gold) { addMoney(400, 'moonstone'); player.stickies = (player.stickies || 0) + 1; showMessage('Gold moonstone! +$400 and a crater bomb', 2); }
+    else { addMoney(120, 'helium-3'); player.hp = Math.min(100, player.hp + 15); }
+    if (typeof tn === 'function' && typeof actx !== 'undefined' && actx) { tn('sine', r.gold ? 1320 : 990, r.gold ? 1760 : 1320, 0.12, 0.12); }
+  }
 }

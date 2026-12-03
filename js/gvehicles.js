@@ -274,6 +274,7 @@ function simVehicle(v, dt, inp) {
   if (!v.airborne && !(inp.brake && v.speed === 0) && inp.thr === 0) v.speed -= clamp((hF - hB) / T.len, -0.5, 0.5) * 3 * dt;
   v.steer = lerp(v.steer, inp.steer, Math.min(1, dt * 6));
   if (!v.airborne) v.yaw += v.steer * T.turn * dt * clamp(Math.abs(v.speed) / 6, 0, 1) * Math.sign(v.speed || 1);
+  else if (MOON) v.yaw += v.steer * T.turn * 0.6 * dt;   // on the Moon you can steer a little in the air
   const px = v.pos.x, pz = v.pos.z;
   const railed = v.type === 'cart' && under && typeof railStep === 'function' && railStep(v, dt, inp);   // tunnel carts ride the rails
   if (!railed) { if (v.type === 'cart') v.rail = null; if (v.type === 'cart' && under) cartRail(v, dt, inp); v.pos.x += fx * v.speed * dt; v.pos.z += fz * v.speed * dt; }
@@ -328,7 +329,7 @@ function simVehicle(v, dt, inp) {
   const g2 = GH(v.pos.x, v.pos.z);
   if (!v.airborne) { v.vy = clamp((g2 - v.lastGround) / Math.max(dt, 0.001), -30, 9); v.pos.y = g2; }
   else { v.vy -= GRAV * dt; v.pos.y += v.vy * dt; }
-  const moonHop = MOON && (v.type === 'buggy' || v.type === 'bike' || v.type === 'quad' || v.type === 'jeep');   // on the Moon the light vehicles bounce: they fly off every bump and bounce when they land
+  const moonHop = MOON && (v.type === 'buggy' || v.type === 'quad' || v.type === 'jeep');   // on the Moon the light vehicles bounce: they fly off every bump and bounce when they land
   if (v.airborne && v.pos.y <= g2) {
     if (moonHop && v.vy < -3.5) { v.pos.y = g2; v.vy = -v.vy * 0.5; }   // a bounce
     else { if (v.vy < (moonHop ? -24 : -14)) damageVehicle(v, (-v.vy - (moonHop ? 24 : 14)) * 12, null); v.airborne = false; v.pos.y = g2; v.vy = 0; }

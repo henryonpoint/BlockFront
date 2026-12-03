@@ -183,8 +183,9 @@ function installShipHooks() {
         const a = u - (w.u0 - r), b = (w.u1 + r) - u, c = v - (w.v0 - r), d = (w.v1 + r) - v, mn = Math.min(a, b, c, d);
         if (mn === a) u = w.u0 - r; else if (mn === b) u = w.u1 + r; else if (mn === c) v = w.v0 - r; else v = w.v1 + r; moved = true;
       }
-      // railings: on a deck you don't fall off the side by accident (the boarding ramp side is open)
-      if (fy > s.mainY - 1 && Math.abs(u) < s.L / 2 && Math.abs(v) > s.halfW(u) - r - 0.3 && !(u > -42 && u < -6 && v < 0)) { v = Math.sign(v) * (s.halfW(u) - r - 0.3); moved = true; }
+      // railings: on a deck you don't walk off the side by accident (the boarding ramp side is open), but you can jump
+      // over them into the sea. A submarine has no railings at all: step off its deck whenever you like
+      if (s.kind !== 'sub' && fy > s.mainY - 1 && fy < s.mainY + 0.45 && Math.abs(u) < s.L / 2 && Math.abs(v) > s.halfW(u) - r - 0.3 && !(u > -42 && u < -6 && v < 0)) { v = Math.sign(v) * (s.halfW(u) - r - 0.3); moved = true; }
       if (moved) { const wp = shipWorld(s, u, v); pos.x = wp.x; pos.z = wp.z; }
       const h = shipUnder(pos.x, pos.z, feetY); if (h) floor = Math.max(floor, h.f);
     }
@@ -718,6 +719,10 @@ function updateShipPrompt() {
   let near = null;
   if (player.alive && !player.gv && !player.vehicle) for (const s of SHIPS2) { const hw = shipWorld(s, s.helm.u, s.helm.v); if (Math.hypot(player.pos.x - hw.x, player.pos.z - hw.z) < 3 && Math.abs(player.pos.y - (s.helm.y + WATER_Y)) < 2) near = s; }
   SH.near = near;
+  if (!near && !player.ship && player.alive && !player.gv && !player.vehicle && player.onGround) {   // first time standing on a ship's deck: say where the wheel is
+    const h = shipUnder(player.pos.x, player.pos.z, player.pos.y + 0.5);
+    if (h && !h.s.toldHelm) { h.s.toldHelm = true; const where = { sub: 'on the deck just behind the conning tower', destroyer: 'at the back of the deckhouse', battleship: 'up on the bridge', carrier: 'beside the island' }[h.s.kind] || 'on deck'; showMessage(`To drive the ${h.s.name.toLowerCase()}, walk to the wheel ${where} and press E`, 4); }
+  }
   // swimming (or standing on a pier) beside a hull, below its deck: you can climb the ladder up to the wheel
   let climb = null;
   if (!near && !player.ship && player.alive && !player.gv && !player.vehicle) for (const s of SHIPS2) {

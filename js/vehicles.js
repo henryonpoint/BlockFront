@@ -191,7 +191,7 @@ function destroyPlane(pl, attacker) {
   if (crash) { const g = new THREE.Vector3(pos.x, heightAt(pos.x, pos.z), pos.z); if (typeof makeCrater === 'function') makeCrater(g, 16); if (typeof addFire === 'function') addFire(g); camShake = Math.max(camShake, clamp(0.3 - camera.position.distanceTo(g) / 400, 0, 0.3)); }
   if (attacker === player && attacker.team !== pl.team) addMoney(300, 'Plane destroyed');
   netPlaneDown(pl, attacker);
-  if (!net.active || net.isHost) addKillfeed(attacker && attacker !== pl.pilot ? attacker : null, { name: teamName(pl.team) + ' plane', team: pl.team }, false);
+  if (!net.active || net.isHost) addKillfeed(attacker && attacker !== pl.pilot ? attacker : null, { name: teamName(pl.team) + (MOON ? ' starfighter' : ' plane'), team: pl.team }, false);
   if (DOGFIGHT && !pl.pilot && attacker && attacker.team && attacker.team !== pl.team && (!net.active || net.isHost)) { teamKills[attacker.team]++; if (attacker.kills !== undefined) attacker.kills++; }   // computer planes count in a dogfight
   if (pl.pilot) { const p = pl.pilot; pl.pilot = null; p.vehicle = null; if (p.alive) kill(p, attacker && attacker !== p ? attacker : null, new THREE.Vector3(0, 1, 0), 10); }
   if (pl.gunner) { const g = pl.gunner; pl.gunner = null; g.planeGun = null; if (g.alive) kill(g, attacker && attacker !== g ? attacker : null, new THREE.Vector3(0, 1, 0), 10); }
@@ -394,7 +394,7 @@ function togglePlaneView() {   // V: outside view, then the open cockpit, then t
   else if (!cockpitFull) cockpitFull = true;
   else { cockpitFull = false; setPlaneView('chase'); }
   cockpitModel().full.visible = planeView === 'cockpit' && cockpitFull; cockpitModel().visible = planeView === 'cockpit' && cockpitFull;
-  showMessage(planeView !== 'cockpit' ? (mouseFly() ? 'Outside view: the plane flies toward the mouse. V for the cockpit' : 'Outside view: W/S pitch, A/D roll. V for the cockpit') : cockpitFull ? 'Full cockpit view. V for the outside view' : 'Open cockpit view: the plane flies where you look. V for the full cockpit', 3);
+  showMessage(planeView !== 'cockpit' ? (MOON ? 'Outside view: the starfighter flies where you point. V for the cockpit' : mouseFly() ? 'Outside view: the plane flies toward the mouse. V for the cockpit' : 'Outside view: W/S pitch, A/D roll. V for the cockpit') : cockpitFull ? 'Full cockpit view. V for the outside view' : 'Open cockpit view: the plane flies where you look. V for the full cockpit', 3);
 }
 try { if (localStorage.getItem('bf_planeView') === 'cockpit') planeView = 'cockpit'; } catch (e) { }
 const _eE = new THREE.Euler();
@@ -468,7 +468,8 @@ function updatePlayerPlane(pl, dt) {
     if (g && g.t !== had && typeof tn === 'function' && actx) { tn('square', 1300, 1300, 0.07, 0.15); tn('square', 1700, 1700, 0.07, 0.15, 0.09); }
   }
   if (pl.kind === 'harrier' && !pl.vtolHint) { pl.vtolHint = true; showMessage('AV-8B Harrier: press J to hover (take off straight up, land anywhere)', 4); }
-  if (pl.hover) harrierHover(pl, dt); else {
+  if (pl.kind === 'starfighter' && typeof starfighterFly === 'function') { if (!starfighterFly(pl, dt)) return; }   // on the Moon: floats and drifts, no wings needed
+  else if (pl.hover) harrierHover(pl, dt); else {
   pl.speed += (pl.throttle * 52 * (pl.spdMul || 1) * (pl.ab ? 1.6 : 1) - pl.speed) * dt * (pl.ab ? 0.8 : 0.4);
   if (!pl.onGround) pl.speed -= fwd.y * 10 * dt;
   pl.speed = clamp(pl.speed, 0, 70 * (pl.spdMul || 1) * (pl.ab ? 1.6 : 1));
