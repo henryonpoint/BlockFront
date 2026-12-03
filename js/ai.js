@@ -252,14 +252,14 @@ function steerAngle(n, ang) {
 
 // on the mountain map, walking straight at a far point runs into cliffs, so soldiers follow the roads through the passes
 function footGoal(n) {
-  if (!(SNOW || PACIFIC) || !n.goalPoint || !n.goal) return n.goal;   // on these maps soldiers follow the roads (or the reefs) between points
+  if (!(SNOW || PACIFIC || REEF) || !n.goalPoint || !n.goal) return n.goal;   // on these maps soldiers follow the roads (or the reefs) between points
   const gp = n.goalPoint;
   if (Math.hypot(gp.x - n.pos.x, gp.z - n.pos.z) < 70) { n.froute = null; return n.goal; }
   if (n.frouteFor !== gp || !n.froute) { n.froute = routeBetween(n.pos, gp); n.frouteFor = gp; n.fri = 0; }
   while (n.fri < n.froute.length - 1) {
     const w = n.froute[n.fri], nx = n.froute[n.fri + 1];
     // reached this junction, or already further along the road than it: aim for the next one
-    if (Math.hypot(w.x - n.pos.x, w.z - n.pos.z) < 22 || Math.hypot(nx.x - n.pos.x, nx.z - n.pos.z) < Math.hypot(nx.x - w.x, nx.z - w.z)) n.fri++;
+    if (REEF ? Math.hypot(w.x - n.pos.x, w.z - n.pos.z) < 5 : (Math.hypot(w.x - n.pos.x, w.z - n.pos.z) < 22 || Math.hypot(nx.x - n.pos.x, nx.z - n.pos.z) < Math.hypot(nx.x - w.x, nx.z - w.z))) n.fri++;   // (on the piers a corner has to be walked right up to before turning)
     else break;
   }
   const w = n.froute[Math.min(n.fri, n.froute.length - 1)];
@@ -338,8 +338,10 @@ function updateNPC(n, dt) {
     if (hill) { const g = heightAt(n.pos.x + mx * 1.2, n.pos.z + mz * 1.2) - heightAt(n.pos.x, n.pos.z); if (g > 0.5) speed *= clamp(1.25 - g * 0.5, 0.45, 1); }
     const nx = n.pos.x + mx * speed * dt, nz = n.pos.z + mz * speed * dt;
     // soldiers don't wade out into deep water: they find a boat, or pick somewhere they can walk to
-    const intoSea = waterDepth(n.pos.x, n.pos.z) < 1.0 && waterDepth(nx, nz) >= 1.0 && !(n.vehTarget && n.vehTarget.pos.distanceTo(n.pos) < 12);   // also stops them walking off a deck edge
-    if (intoSea) {
+    const edge = REEF && n.pos.y > REEF_Y - 1 && heightAt(n.pos.x + mx * 1.3, n.pos.z + mz * 1.3) < REEF_Y - 2;   // Iron Reef: the edge of a deck or pier, with a long drop to the sea
+    const intoSea = edge || (waterDepth(n.pos.x, n.pos.z) < 1.0 && waterDepth(nx, nz) >= 1.0 && !(n.vehTarget && n.vehTarget.pos.distanceTo(n.pos) < 12));   // also stops them walking off a deck edge
+    if (edge) { if (strafing) n.strafeDir *= -1; else if (simTime > (n.boatLookT || 0)) { n.boatLookT = simTime + 1.5; n.froute = null; n.detour = null; if (!n.target) { n.goalT = 0; n.goal = null; } } }   // turn back and find another way along the piers
+    else if (intoSea) {
       if (simTime > (n.boatLookT || 0)) {
         n.boatLookT = simTime + 2; let best = null, bd = 220;
         for (const v of gvehicles) { if (!v.alive || !v.T.boat || v.team !== n.team || v.remote || Math.abs(v.speed) > 2 || freeSeat(v) < 0) continue; const d = v.pos.distanceTo(n.pos); if (d < bd) { bd = d; best = v; } }

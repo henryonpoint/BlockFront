@@ -209,6 +209,7 @@ function terrainColorWake(x, z, h, slope) {
 function terrainColor(x, z, h, slope) {
   if (MOON) return terrainColorMoon(x, z, h, slope);
   if (CANYON) return terrainColorCanyon(x, z, h, slope);
+  if (REEF) return terrainColorReef(x, z, h, slope);
   if (WAKE || PACIFIC) return terrainColorWake(x, z, h, slope);
   if (HOUSTON) return terrainColorHouston(x, z, h, slope);
   if (SNOW) return terrainColorSnow(x, z, h, slope);
@@ -263,24 +264,24 @@ function shadeY(g, lo = 0.65, hi = 1.1) {
 function townDist(x, z) { return TOWN_AT ? Math.hypot(x - TOWN_AT.x, z - TOWN_AT.z) : Infinity; }   // how far from the middle of the map's town
 function buildTerrain() {
   // flatten important places
-  for (const p of POINTS_DEF) if (!(DAM && p.n === 'C')) addFlatCircle(p.x, p.z, DAM && p.n === 'D' ? 12 : 17, 18);   // the dam's middle point stays on the crest
+  if (!REEF) for (const p of POINTS_DEF) if (!(DAM && p.n === 'C')) addFlatCircle(p.x, p.z, DAM && p.n === 'D' ? 12 : 17, 18);   // the dam's middle point stays on the crest
   if (SNOW) {
     // big level sites for the Russian landmarks
     addFlatCircle(0, 0, 60, 26, Math.max(rawHeight(0, 0), 1) + 4);           // the Kremlin sits a little above the passes
     for (const [n, r] of [['A', 58], ['E', 58], ['B', 52], ['D', 52], ['G', 54], ['F', 34]]) addFlatCircle(PD[n].x, PD[n].z, r, 22);
   } else if (DAM || NORMANDY) {
     // no big centre square here
-  } else if (!WAKE && !PACIFIC) {
+  } else if (!WAKE && !PACIFIC && !REEF) {
   if (TOWN_AT) addFlatCircle(TOWN_AT.x, TOWN_AT.z, 58, 25);
   if (!DESERT && !GERMANY) for (const p of [PD.F, PD.G, PD.A]) addFlatCircle(p.x, p.z, 36, 20);
   }
   for (const t of TEAMS) {
-    if (WAKE && t === 'blue') continue;   // the carrier deck is already flat
+    if ((WAKE && t === 'blue') || REEF) continue;   // the carrier deck is already flat
     addFlatCircle(BASES[t].x, BASES[t].z, 34, 22);
     const r = RUNWAYS[t]; if (r && !r.carrier) addFlatRect(r.x, r.z, r.len / 2 + (SNOW ? 140 : 8), r.wid / 2 + (SNOW ? 24 : 6), SNOW ? 40 : 22);
   }
-  if (!WAKE && !PACIFIC && !DAM && !MOON && !CANYON) chooseBunkerSites();
-  if (typeof chooseNestSites === 'function' && !ZD30 && !MOON) chooseNestSites();
+  if (!WAKE && !PACIFIC && !DAM && !MOON && !CANYON && !REEF) chooseBunkerSites();
+  if (typeof chooseNestSites === 'function' && !ZD30 && !MOON && !REEF) chooseNestSites();
   buildHeights();
 
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID, GRID);
@@ -331,7 +332,7 @@ function buildTerrain() {
     // far below the mountain top: a pale snowfield lost in the haze
     const outer = new THREE.Mesh(new THREE.RingGeometry(HALF * 0.95, 1400, 48, 1), new THREE.MeshBasicMaterial({ color: 0xd9e0e8 }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -95; scene.add(outer);
-  } else if (WAKE || PACIFIC || NORMANDY) {
+  } else if (WAKE || PACIFIC || NORMANDY || REEF) {
     // nothing: the ocean runs to the horizon
   } else {
     const outer = new THREE.Mesh(new THREE.RingGeometry(DOGFIGHT ? HALF * 0.99 : HALF * 1.35, Math.max(1400, HALF * 2.2), 48, 1), new THREE.MeshLambertMaterial({ color: DESERT ? 0xc9a46c : 0x8f9a86 }));
@@ -353,7 +354,7 @@ function buildTerrain() {
   // lake
   waterMesh = new THREE.Group(); scene.add(waterMesh);
   if (SNOW) { const ice = new THREE.MeshPhongMaterial({ color: 0xbfd8ea, shininess: 110, specular: 0xffffff, transparent: true, opacity: 0.85 }); for (const L of LAKES) { const im = new THREE.Mesh(new THREE.CircleGeometry(L.r + 2, 48), ice); im.rotation.x = -Math.PI / 2; im.position.set(L.x, ICE_Y + 0.06, L.z); im.receiveShadow = true; scene.add(im); } return; }
-  if (WAKE || PACIFIC) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200, 1, 1), waterMat); sea.rotation.x = -Math.PI / 2; sea.position.y = WATER_Y; waterMesh.add(sea); }
+  if (WAKE || PACIFIC || REEF) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200, 1, 1), waterMat); sea.rotation.x = -Math.PI / 2; sea.position.y = WATER_Y; waterMesh.add(sea); }
   if (NORMANDY) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(3200, 1500, 1, 1), waterMat); sea.rotation.x = -Math.PI / 2; sea.position.set(0, WATER_Y, 300 + 750); waterMesh.add(sea); }
   if (CANYON) { const riv = new THREE.Mesh(new THREE.PlaneGeometry(620, HALF * 2, 1, 1), waterMat); riv.rotation.x = -Math.PI / 2; riv.position.set(150, WATER_Y, 0); waterMesh.add(riv); }   /* the river: only the bed lies below it */
   if (DAM) { const res = new THREE.Mesh(new THREE.PlaneGeometry(560, 340, 1, 1), waterMat); res.rotation.x = -Math.PI / 2; res.position.set(0, WATER_Y, -230); waterMesh.add(res); }
@@ -1070,21 +1071,23 @@ const HIT_MAT = new THREE.MeshBasicMaterial(), HIT_MAT2 = new THREE.MeshBasicMat
 
 function buildWorld() {
   buildTerrain();
-  if (!WAKE && !PACIFIC && !DAM && !ZD30 && !MOON && !CANYON) buildBunkers();
-  if (!MOON && typeof buildNests === 'function') buildNests();
-  if (!SNOW && !HOUSTON && !WAKE && !PACIFIC && !DAM && !ZD30 && !MOON && !CANYON) { if (TOWN_AT && !AFGHAN) buildTown(); if (!NORMANDY && !AFGHAN) buildFarm(); }   /* Desert Combat builds its own Iraqi town */
-  if (MOON) TEAMS.forEach(t => buildMoonBase(t));   /* landing pads and domes instead of tents and a hangar */
+  if (!WAKE && !PACIFIC && !DAM && !ZD30 && !MOON && !CANYON && !REEF) buildBunkers();
+  if (!MOON && !REEF && typeof buildNests === 'function') buildNests();
+  if (!SNOW && !HOUSTON && !WAKE && !PACIFIC && !DAM && !ZD30 && !MOON && !CANYON && !REEF) { if (TOWN_AT && !AFGHAN) buildTown(); if (!NORMANDY && !AFGHAN) buildFarm(); }   /* Desert Combat builds its own Iraqi town */
+  if (REEF) TEAMS.forEach(t => buildReefBase(t));   /* each base is a carrier */
+  else if (MOON) TEAMS.forEach(t => buildMoonBase(t));   /* landing pads and domes instead of tents and a hangar */
   else if (!ZD30) TEAMS.forEach(t => { if (!(WAKE && t === 'blue')) buildBase(t); });   /* the raid has no bases: the team starts by the crashed helicopter */
   buildPoints();
   if (ZD30 && typeof buildZD30 === 'function') buildZD30();
   if (COOP && typeof installCoopHooks === 'function') installCoopHooks();
   if (!NO_TUNNELS) buildTunnels();
-  if (!WAKE && !PACIFIC && !MOON) buildNature();
-  if (!ZD30 && !MOON) buildClouds();   /* a clear, moonless night over Abbottabad */
+  if (!WAKE && !PACIFIC && !MOON && !REEF) buildNature();
+  if (!ZD30 && !MOON && !REEF) buildClouds();   /* a clear, moonless night over Abbottabad */
   if (MOON && typeof buildMoonExtras === 'function') buildMoonExtras();
   if (SNOW && typeof buildSnowExtras === 'function') buildSnowExtras();
   if (DESERT && !AFGHAN && !CANYON && typeof buildDesertExtras === 'function') buildDesertExtras();
   if (CANYON && typeof buildCanyonExtras === 'function') buildCanyonExtras();
+  if (REEF && typeof buildReefExtras === 'function') buildReefExtras();
   if (HOUSTON && typeof buildHoustonExtras === 'function') buildHoustonExtras();
   if (WAKE && typeof buildWakeExtras === 'function') buildWakeExtras();
   if (PACIFIC && typeof buildPacificExtras === 'function') buildPacificExtras();

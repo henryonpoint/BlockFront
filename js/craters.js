@@ -14,7 +14,7 @@ const _crScorch = (() => {
 const _crMat = new THREE.MeshBasicMaterial({ map: _crScorch, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
 
 function makeCrater(at, blast, huge) {
-  if (!terrainMesh || !isFinite(at.x)) return;
+  if (!terrainMesh || !isFinite(at.x) || REEF) return;   // (Iron Reef: the decks are steel and the rest is sea, so nothing craters)
   const ground = heightAt(at.x, at.z);
   if (at.y > ground + (huge ? 12 : 3)) return;                                   // went off in the air
   if (waterDepth(at.x, at.z) > 0 || (typeof undergroundAt === 'function' && undergroundAt(at.x, at.z, at.y - 1))) return;

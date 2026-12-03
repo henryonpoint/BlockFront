@@ -25,6 +25,12 @@ function buildPlaneHangars() {
       if (cv) PH.list.push({ team: t, ship: cv, u: 30, v: 13, runway: r });
       continue;
     }
+    if (REEF) {   // Iron Reef: both runways are carrier decks: a shop booth on the inner edge of each, by where the crew comes up
+      const sd = teamSide(t), x = sd * 38, z = sd * 309.5;
+      const g = buildTerminal(sd > 0 ? 0 : Math.PI); g.position.set(x, REEF_Y, z); scene.add(g);
+      PH.list.push({ team: t, x, z, y: REEF_Y, runway: r });
+      continue;
+    }
     if (WAKE && t === 'blue') {   // Wake's carrier deck is the runway: a shop booth at its edge, out of the way of take-offs
       const C = CARRIER, x = C.x + 40, z = C.z - C.hw + 2.5;
       const g = buildTerminal(0); g.position.set(x, C.deck, z); scene.add(g);

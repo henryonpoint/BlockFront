@@ -375,7 +375,7 @@ function shipHit(s, by, what = 'Hit') {
 // ---------- building them on the maps ----------
 function buildShips() {
   SH.built = true;
-  if (!NORMANDY && !WAKE && !PACIFIC) return;
+  if (!NORMANDY && !WAKE && !PACIFIC && !REEF) return;
   installShipHooks();
   if (NORMANDY) { buildBattleship(-420, 470, -Math.PI / 2, 'blue'); buildCarrier(410, 475, Math.PI / 2, 'blue'); buildDestroyer(330, 410, -Math.PI / 2, 'blue', 96); buildSub(-420, 512, -Math.PI / 2, 'blue'); buildSub(-330, 522, -Math.PI / 2, 'blue'); buildSub(470, 515, Math.PI / 2, 'blue'); }
   if (PACIFIC) {   // a fleet for each side, offshore from its home island
@@ -384,6 +384,7 @@ function buildShips() {
     buildCarrier(-330, -470, -Math.PI / 2, 'red'); buildBattleship(330, -468, Math.PI / 2, 'red'); buildDestroyer(200, -518, Math.PI / 2, 'red', 96); buildDestroyer(-200, -520, -Math.PI / 2, 'red', 92);
     buildSub(95, -301, 0, 'red'); buildSub(-460, -350, -Math.PI / 2, 'red');
   }
+  if (REEF) { buildDestroyer(-330, 430, -Math.PI / 2, 'blue', 96); buildSub(330, 440, -Math.PI / 2, 'blue'); buildDestroyer(330, -430, Math.PI / 2, 'red', 96); buildSub(-330, -440, Math.PI / 2, 'red'); }   // Iron Reef: a destroyer and a submarine for each side, out beyond its carrier
   if (WAKE) { buildBattleship(-410, 470, -Math.PI / 2, 'blue'); buildDestroyer(-215, 425, -Math.PI / 2, 'blue', 92); buildDestroyer(225, 515, -Math.PI / 2, 'blue', 104); buildDestroyer(345, 420, -Math.PI / 2, 'blue', 84); buildSub(-60, 515, -Math.PI / 2, 'blue'); buildSub(-230, 480, -Math.PI / 2, 'blue'); buildSub(140, 395, Math.PI / 2, 'blue'); buildSub(40, -440, Math.PI / 2, 'red'); }
 }
 

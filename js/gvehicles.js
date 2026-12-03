@@ -147,6 +147,7 @@ function makeGV(type, team, x, z, yaw, y) {
 function buildGroundVehicles() {
   if (ZD30) return;   // the raid is on foot
   if (MOON && typeof buildMoonVehicles === 'function') { buildMoonVehicles(); return; }
+  if (REEF && typeof buildReefVehicles === 'function') { buildReefVehicles(); return; }
   if (WAKE && typeof buildWakeVehicles === 'function') { buildWakeVehicles(); return; }
   if (PACIFIC && typeof buildPacificVehicles === 'function') { buildPacificVehicles(); return; }
   for (const t of TEAMS) {
@@ -509,7 +510,7 @@ function aiDrive(v, n, dt) {
   return inp;
 }
 // roads: drive along the dirt roads between bases and points (there are no trees on them)
-const RNODES = [BASES.blue, BASES.red, ...POINTS_DEF];
+const RNODES = [BASES.blue, BASES.red, ...POINTS_DEF, ...(REEF ? Object.values(REEF_N) : [])];   // (Iron Reef: the places where piers meet are junctions too)
 function planRoute(v, gp) {
   v.route = routeBetween(v.pos, gp); v.seg = 0; v.routeGoal = gp.name;
 }
