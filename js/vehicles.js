@@ -5,7 +5,7 @@ function isFighterJet(k) { return k === 'f18' || k === 'f22' || k === 'f35' || k
 function makeTurret(x, z, type, yaw) {
   const y = heightAt(x, z);
   const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
-  const sb = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.8, 10), MATS.sandbagShort); sb.position.y = 0.4; g.add(sb);
+  const sb = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 0.8, 10), MOON ? (MATS.moonRing || (MATS.moonRing = new THREE.MeshLambertMaterial({ color: 0x8f959e }))) : MATS.sandbagShort);   /* on the Moon: a steel ring, not sandbags */ sb.position.y = 0.4; g.add(sb);
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.2, 8), MATS.steel); ped.position.y = 1.2; g.add(ped);
   const yawG = new THREE.Group(); yawG.position.y = 1.65; g.add(yawG);
   const pitchG = new THREE.Group(); yawG.add(pitchG);
@@ -41,7 +41,7 @@ function turretFire(t, dir, shooter) {
     const d = dir.clone().add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(0.012)).normalize();
     const hit = rayHit(origin, d, 300, shooter.team, { player: shooter.team !== player.team });
     const end = hit ? hit.point : origin.clone().addScaledVector(d, 300);
-    shootTracer(origin, end, 0xffd27a, 320, 0.05, () => applyHit(hit, d, { dmg: 19, force: 6 }, shooter));
+    shootTracer(origin, end, MOON && shooter && LASERC[shooter.team] ? LASERC[shooter.team] : 0xffd27a, 320, 0.05, () => applyHit(hit, d, { dmg: 19, force: 6 }, shooter));
     netShot(origin, end, 1);
     playAt('mg', origin);
     flashLight.position.copy(origin); flashLight.intensity = Math.max(flashLight.intensity, 1.2);
@@ -142,7 +142,7 @@ function resetPlane(pl, wait = 6) {
 }
 let DF_GROUND = false;   // true while the dogfight squadrons are being parked on their runways
 function buildPlanes() {
-  if (ZD30) return;   // no airfield
+  if (ZD30 || MOON) return;   // no airfield (and on the Moon, no air)
   if (DOGFIGHT) {   // the dogfight: each squadron starts parked on its runway, three rows of three, and takes off a row at a time
     DF_GROUND = true;   // (planes shot down later come back already flying, so the fight keeps going)
     for (const t of ['blue', 'red']) for (let i = 0; i < 9; i++) {

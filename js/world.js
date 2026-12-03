@@ -207,6 +207,7 @@ function terrainColorWake(x, z, h, slope) {
   return c;
 }
 function terrainColor(x, z, h, slope) {
+  if (MOON) return terrainColorMoon(x, z, h, slope);
   if (WAKE || PACIFIC) return terrainColorWake(x, z, h, slope);
   if (HOUSTON) return terrainColorHouston(x, z, h, slope);
   if (SNOW) return terrainColorSnow(x, z, h, slope);
@@ -277,8 +278,8 @@ function buildTerrain() {
     addFlatCircle(BASES[t].x, BASES[t].z, 34, 22);
     const r = RUNWAYS[t]; if (r && !r.carrier) addFlatRect(r.x, r.z, r.len / 2 + (SNOW ? 140 : 8), r.wid / 2 + (SNOW ? 24 : 6), SNOW ? 40 : 22);
   }
-  if (!WAKE && !PACIFIC && !DAM) chooseBunkerSites();
-  if (typeof chooseNestSites === 'function' && !ZD30) chooseNestSites();
+  if (!WAKE && !PACIFIC && !DAM && !MOON) chooseBunkerSites();
+  if (typeof chooseNestSites === 'function' && !ZD30 && !MOON) chooseNestSites();
   buildHeights();
 
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, GRID, GRID);
@@ -1067,16 +1068,18 @@ const HIT_MAT = new THREE.MeshBasicMaterial(), HIT_MAT2 = new THREE.MeshBasicMat
 
 function buildWorld() {
   buildTerrain();
-  if (!WAKE && !PACIFIC && !DAM && !ZD30) buildBunkers();
-  if (typeof buildNests === 'function') buildNests();
-  if (!SNOW && !HOUSTON && !WAKE && !PACIFIC && !DAM && !ZD30) { if (TOWN_AT && !AFGHAN) buildTown(); if (!NORMANDY && !AFGHAN) buildFarm(); }   /* Desert Combat builds its own Iraqi town */
-  if (!ZD30) TEAMS.forEach(t => { if (!(WAKE && t === 'blue')) buildBase(t); });   /* the raid has no bases: the team starts by the crashed helicopter */
+  if (!WAKE && !PACIFIC && !DAM && !ZD30 && !MOON) buildBunkers();
+  if (!MOON && typeof buildNests === 'function') buildNests();
+  if (!SNOW && !HOUSTON && !WAKE && !PACIFIC && !DAM && !ZD30 && !MOON) { if (TOWN_AT && !AFGHAN) buildTown(); if (!NORMANDY && !AFGHAN) buildFarm(); }   /* Desert Combat builds its own Iraqi town */
+  if (MOON) TEAMS.forEach(t => buildMoonBase(t));   /* landing pads and domes instead of tents and a hangar */
+  else if (!ZD30) TEAMS.forEach(t => { if (!(WAKE && t === 'blue')) buildBase(t); });   /* the raid has no bases: the team starts by the crashed helicopter */
   buildPoints();
   if (ZD30 && typeof buildZD30 === 'function') buildZD30();
   if (COOP && typeof installCoopHooks === 'function') installCoopHooks();
   if (!NO_TUNNELS) buildTunnels();
-  if (!WAKE && !PACIFIC) buildNature();
-  if (!ZD30) buildClouds();   /* a clear, moonless night over Abbottabad */
+  if (!WAKE && !PACIFIC && !MOON) buildNature();
+  if (!ZD30 && !MOON) buildClouds();   /* a clear, moonless night over Abbottabad */
+  if (MOON && typeof buildMoonExtras === 'function') buildMoonExtras();
   if (SNOW && typeof buildSnowExtras === 'function') buildSnowExtras();
   if (DESERT && !AFGHAN && typeof buildDesertExtras === 'function') buildDesertExtras();
   if (HOUSTON && typeof buildHoustonExtras === 'function') buildHoustonExtras();

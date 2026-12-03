@@ -387,7 +387,7 @@ function applyHit(hit, dir, w, shooter) {
     damageBuild(hit.build, w.dmg * 0.5, shooter);
     burst(hit.point, 4, 0xc2ad7e, 3, 0.4, 0.06);
   } else {
-    burst(hit.point, 4, hit.terrain ? 0x6b5a3e : 0xbbbbbb, 3.5, 0.4, 0.06);
+    burst(hit.point, 4, MOON ? (hit.terrain ? 0x9a9a9e : 0xcff4ff) : hit.terrain ? 0x6b5a3e : 0xbbbbbb, 3.5, 0.4, 0.06);   /* grey moon dust, or sparks */
     if (!w.laser) { smokePuff(hit.point, hit.terrain ? 0x9a8460 : 0xaaaaaa, 0.12, 0.6, 0.4); if (!hit.terrain) decal(hit.point, hit.normal); }
   }
   return hitEnemy;

@@ -12,6 +12,10 @@ if (typeof AFGHAN !== 'undefined' && AFGHAN) {   // Desert Combat: US troops in 
   Object.assign(TEAM_LOOK.blue, { uni: 0xb8a27a, uni2: 0x9a855e, armor: 0xa88e62, armorD: 0x7e6a48, accent: 0x7db4ff });
   Object.assign(TEAM_LOOK.red, { uni: 0x5c6240, uni2: 0x474c31, armor: 0x50563a, armorD: 0x3c412a, accent: 0xff8a7a });
 }
+if (typeof MOON !== 'undefined' && MOON) {   // the Moon: white pressure suits, with the team colour on the chest unit, the bands and the helmet stripe
+  Object.assign(TEAM_LOOK.blue, { uni: 0xe6e9ee, uni2: 0xbcc3cd, armor: 0x2a6ae0, armorD: 0x1c4aa6, accent: 0x7db4ff });
+  Object.assign(TEAM_LOOK.red, { uni: 0xebe7e4, uni2: 0xcdc4bf, armor: 0xd63a32, armorD: 0x9c2622, accent: 0xff8a7a });
+}
 if (typeof ZD30 !== 'undefined' && ZD30) {   // Zero Dark 30: the team in dark green-grey with coyote plate carriers; the guards in local clothes and dark waistcoats
   Object.assign(TEAM_LOOK.blue, { uni: 0x4c5642, uni2: 0x3b4334, armor: 0x6c6250, armorD: 0x4c4538, accent: 0x7db4ff });
   Object.assign(TEAM_LOOK.red, { uni: 0x8a8270, uni2: 0x6c6556, armor: 0x48443a, armorD: 0x36332c, accent: 0xff8a7a });
@@ -181,7 +185,101 @@ const GUN_HOLD = {   // where the hands grip and where the muzzle is, in gun spa
 };
 const ARM_L1 = 0.38, ARM_L2 = 0.46, SHOULDER_X = 0.4, SHOULDER_Y = 1.74;
 
+// ---- space suits (the Moon) ----
+// A hard white pressure suit: a bulky chest with a control unit in the team colour, a neck ring, a life-support pack with
+// two tanks and thruster nozzles, ribbed joints at the knees and elbows, heavy grey boots and gloves, and a round helmet
+// with a gold visor and a team stripe over the top. The same joints as every other soldier, so they move the same way.
+const SUITC = { steel: 0x8d949e, boot: 0x767d87, visor: 0xd8a436, visor2: 0x2e58a8, visor3: 0x3fd0d8, lamp: 0xfff2b0, dark: 0x30343a };
+function geoTorsoMoon(T, role, v) {
+  const p = new Part(), heavy = role === 'rocket', S = SUITC;
+  p.box(0.52, 0.22, 0.33, T.uni2, 0, 1.02, 0); p.cyl(0.335, 0.335, 0.05, S.steel, 0, 1.14, 0, 0, 0, 0, 0.66, 10);          // hips and the waist ring
+  p.cyl(0.32, 0.3, 0.3, T.uni, 0, 1.28, 0, 0, 0, 0, 0.66, 10); p.cyl(0.41, 0.33, 0.44, T.uni, 0, 1.6, 0, 0, 0, 0, 0.68, 10);   // waist and the hard chest
+  p.box(0.66, 0.09, 0.34, T.uni2, 0, 1.8, 0); p.cyl(0.2, 0.22, 0.08, S.steel, 0, 1.86, 0, 0, 0, 0, 1, 10);                 // shoulder yoke and the neck ring
+  p.box(0.32, 0.22, 0.08, T.armor, 0, 1.56, 0.27); p.box(0.34, 0.03, 0.085, T.armorD, 0, 1.44, 0.27);                    // chest control unit in the team colour
+  for (const [x, c] of [[-0.1, 0x58e0ff], [0, 0x7dff8a], [0.1, 0xffc040]]) p.box(0.05, 0.05, 0.02, c, x, 1.6, 0.315);      // its lights
+  p.box(0.2, 0.05, 0.02, S.dark, 0, 1.51, 0.315); p.box(0.16, 0.08, 0.02, T.accent, -0.14, 1.73, 0.262);                   // a read-out, and the name patch
+  for (const s of [-1, 1]) { p.cyl(0.022, 0.022, 0.34, S.dark, 0.25 * s, 1.62, 0.08, 1.1, 0, 0.2 * s); p.box(0.11, 0.15, 0.13, T.uni2, 0.31 * s, 1.1, 0); }   // air hoses to the pack, hip pouches
+  // the life-support pack
+  p.box(0.52, heavy ? 0.72 : 0.62, 0.25, T.uni, 0, 1.52, -0.36); p.box(0.46, 0.08, 0.21, T.armor, 0, heavy ? 1.9 : 1.85, -0.36); p.box(0.22, 0.22, 0.02, T.armor, 0, 1.62, -0.49);
+  for (const s of [-1, 1]) { p.cyl(0.075, 0.075, 0.52, S.steel, 0.15 * s, 1.46, -0.5); p.cyl(0.035, 0.055, 0.09, S.dark, 0.21 * s, 1.2, -0.42); p.ball(0.075, S.steel, 0.15 * s, 1.72, -0.5); }
+  if (v === 1 || role === 'sniper') p.cyl(0.008, 0.008, 0.62, S.dark, -0.2, 2.1, -0.42);                                  // long aerial
+  if (heavy) for (const s of [-1, 1]) p.cyl(0.06, 0.06, 0.5, T.armorD, 0.33 * s, 1.56, -0.4);                             // spare rockets on the pack
+  return p;
+}
+function geoHeadMoon(T, role, v) {
+  const p = new Part(), S = SUITC, vc = role === 'sniper' ? S.visor3 : v === 2 ? S.visor2 : S.visor;
+  p.add(new THREE.SphereGeometry(0.29, 14, 10), T.uni, 0, 0.27, 0, 0, 0, 0, 1, 1, 1.06);                                   // the helmet
+  p.add(new THREE.SphereGeometry(0.297, 12, 6, Math.PI / 2 - 1.0, 2.0, 0.92, 0.98), vc, 0, 0.27, 0.012, 0, 0, 0, 1, 1, 1.06);   // the visor: a wide band of mirrored glass
+  p.add(new THREE.SphereGeometry(0.301, 12, 2, Math.PI / 2 - 1.05, 2.1, 0.84, 0.09), S.steel, 0, 0.27, 0.012, 0, 0, 0, 1, 1, 1.06);   // its brow
+  p.cyl(0.299, 0.299, 0.085, T.armor, 0, 0.27, -0.01, 0, 0, Math.PI / 2, 1.06, 14);                                       // team stripe over the top
+  p.box(0.2, 0.08, 0.09, S.steel, 0, 0.07, 0.23); for (const s of [-1, 1]) p.cyl(0.015, 0.015, 0.05, S.dark, 0.05 * s, 0.07, 0.28, Math.PI / 2);   // the chin vent
+  for (const s of [-1, 1]) { p.box(0.06, 0.09, 0.12, S.steel, 0.29 * s, 0.3, 0.02); p.box(0.045, 0.045, 0.03, S.lamp, 0.29 * s, 0.3, 0.09); }   // side lamps
+  p.box(0.16, 0.1, 0.08, S.steel, 0, 0.16, -0.29);                                                                          // the air coupling at the back
+  if (role === 'rocket') p.box(0.1, 0.06, 0.14, T.armorD, 0, 0.58, 0.02);
+  return p;
+}
+function geoThighMoon(T, side) {
+  const p = new Part();
+  p.cyl(0.2, 0.165, 0.5, T.uni, 0, -0.23, 0); p.cyl(0.2, 0.2, 0.05, SUITC.steel, 0, -0.01, 0); p.cyl(0.19, 0.185, 0.07, T.armor, 0, -0.16, 0);   // thigh, hip ring, team band
+  p.box(0.17, 0.2, 0.1, T.uni2, 0.15 * side, -0.26, 0);
+  return p;
+}
+function geoShinMoon(T) {
+  const p = new Part(), S = SUITC;
+  for (const y of [0.04, 0, -0.04]) p.cyl(0.165, 0.165, 0.03, T.uni2, 0, y, 0);                                              // the ribbed knee joint
+  p.box(0.2, 0.14, 0.08, T.armorD, 0, 0.0, 0.14);
+  p.cyl(0.16, 0.135, 0.36, T.uni, 0, -0.2, 0); p.cyl(0.15, 0.15, 0.04, S.steel, 0, -0.33, 0);
+  p.cyl(0.14, 0.15, 0.14, S.boot, 0, -0.38, 0); p.box(0.27, 0.15, 0.43, S.boot, 0, -0.43, 0.07); p.box(0.28, 0.045, 0.45, S.dark, 0, -0.485, 0.07);   // the boot
+  return p;
+}
+function geoUpperArmMoon(T, side) {
+  const p = new Part();
+  p.ball(0.15, T.uni, 0.02 * side, -0.02, 0, 1, 0.9, 1.1); p.cyl(0.135, 0.118, 0.38, T.uni, 0, -0.19, 0); p.cyl(0.137, 0.132, 0.075, T.armor, 0, -0.2, 0);
+  return p;
+}
+function geoForearmMoon(T) {
+  const p = new Part(), S = SUITC;
+  for (const y of [0.03, -0.01, -0.05]) p.cyl(0.128, 0.128, 0.028, T.uni2, 0, y, 0);                                          // the ribbed elbow
+  p.cyl(0.115, 0.1, 0.32, T.uni, 0, -0.21, 0); p.cyl(0.107, 0.107, 0.05, S.steel, 0, -0.37, 0);
+  p.box(0.13, 0.15, 0.14, S.boot, 0, -0.44, 0); p.box(0.07, 0.02, 0.09, 0x58e0ff, 0, -0.27, 0.1);                           // the glove, and a wrist display
+  return p;
+}
+// laser weapons: the same shapes to hold, with a glowing emitter at the muzzle and a power cell in place of the magazine
+function geoGunMoon(role) {
+  const p = geoGun(role), H = GUN_HOLD[role] || GUN_HOLD.rifle, z = H.muzzle[2] / 1.08, y = H.muzzle[1] / 1.3, R = Math.PI / 2;
+  if (role === 'rocket') return p;
+  p.cyl(0.03, 0.03, 0.2, 0x8a929c, 0, y, z - 0.12, R); for (const o of [0.02, 0.09, 0.16]) p.cyl(0.036, 0.036, 0.022, 0x7af0ff, 0, y, z - o, R);
+  p.ball(0.028, 0xc8ffff, 0, y, z + 0.005); p.box(0.05, 0.11, 0.1, 0x58e0ff, 0, -0.09, 0.3); p.box(0.056, 0.03, 0.106, 0x30343a, 0, -0.05, 0.3);
+  return p;
+}
+function makeCharacterMoon(team, role) {
+  const T = TEAM_LOOK[team], v = Math.floor(Math.random() * 3), key = 'M' + team + role;
+  const mesh = (geo, parent, shadow) => { const m = new THREE.Mesh(geo, SOLDIER_MAT); m.castShadow = !!shadow; parent.add(m); return m; };
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  mesh(cached('torso' + key + v, () => geoTorsoMoon(T, role, v)), body, true);
+  const legL = new THREE.Group(), legR = new THREE.Group(), shinL = new THREE.Group(), shinR = new THREE.Group();
+  legL.position.set(-0.17, 0.97, 0); legR.position.set(0.17, 0.97, 0); body.add(legL, legR);
+  mesh(cached('MthighL' + team, () => geoThighMoon(T, -1)), legL, true); mesh(cached('MthighR' + team, () => geoThighMoon(T, 1)), legR, true);
+  shinL.position.y = shinR.position.y = -0.47; legL.add(shinL); legR.add(shinR);
+  mesh(cached('Mshin' + team, () => geoShinMoon(T)), shinL, true); mesh(cached('Mshin' + team, () => geoShinMoon(T)), shinR, true);
+  const armL = new THREE.Group(), armR = new THREE.Group(), foreL = new THREE.Group(), foreR = new THREE.Group();
+  armL.position.set(-SHOULDER_X, SHOULDER_Y, 0); armR.position.set(SHOULDER_X, SHOULDER_Y, 0); body.add(armL, armR);
+  mesh(cached('MuarmL' + team, () => geoUpperArmMoon(T, -1)), armL); mesh(cached('MuarmR' + team, () => geoUpperArmMoon(T, 1)), armR);
+  foreL.position.y = foreR.position.y = -ARM_L1; armL.add(foreL); armR.add(foreR);
+  mesh(cached('Mfore' + team, () => geoForearmMoon(T)), foreL); mesh(cached('Mfore' + team, () => geoForearmMoon(T)), foreR);
+  const head = new THREE.Group(); head.position.y = 1.83; body.add(head);
+  const headMesh = mesh(cached('head' + key + v, () => geoHeadMoon(T, role, v)), head, true); headMesh.userData.head = true;
+  const aim = new THREE.Group(); body.add(aim);
+  const gun = new THREE.Group(); aim.add(gun);
+  mesh(cached('Mgun' + role, () => geoGunMoon(role)), gun, true).scale.set(1.35, 1.3, 1.08);
+  const H = GUN_HOLD[role] || GUN_HOLD.rifle;
+  const muzzle = new THREE.Object3D(); muzzle.position.set(...H.muzzle); gun.add(muzzle);
+  const m = { root, body, legL, legR, shinL, shinR, armL, armR, foreL, foreR, head, headMesh, gun, aim, muzzle, hold: H, role };
+  poseGun(m, 0, 1, 0);
+  return m;
+}
 function makeCharacter(team, role) {
+  if (typeof MOON !== 'undefined' && MOON && TEAM_LOOK[team]) return makeCharacterMoon(team, role);
   if (WW2S && TEAM_LOOK_WW2[team]) return makeCharacterWW2(team, role);
   const T = TEAM_LOOK[team], skin = pick(SKINS), v = Math.floor(Math.random() * 3), key = team + role;
   const mesh = (geo, parent, shadow) => { const m = new THREE.Mesh(geo, SOLDIER_MAT); m.castShadow = !!shadow; parent.add(m); return m; };

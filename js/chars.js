@@ -113,9 +113,10 @@ function shootTracer(from, to, color, speed, width, onArrive) {
   if (dist < 0.5) { if (onArrive) onArrive(); return; }
   dir.normalize();
   const mat = bulletMats[color] || (bulletMats[color] = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const m = new THREE.Mesh(bulletGeo, mat), len = Math.min(3.2, dist * 0.35);
+  if (MOON) { speed = Math.max(speed * 2, 700); width = Math.max(width * 1.25, 0.045); }   // a laser: a long fast beam
+  const m = new THREE.Mesh(bulletGeo, mat), len = MOON ? Math.min(12, dist * 0.6) : Math.min(3.2, dist * 0.35);
   m.scale.set(width, width, len); m.position.copy(from); m.lookAt(to); scene.add(m);
-  if (color !== 0x22e6ff && from.distanceToSquared(camera.position) > 2.2) fxMuzzle(from, dir, width > 0.045 ? 1.8 : 1);
+  if (!MOON && color !== 0x22e6ff && from.distanceToSquared(camera.position) > 2.2) fxMuzzle(from, dir, width > 0.045 ? 1.8 : 1);
   bullets.push({ m, from: from.clone(), dir, dist, t: 0, speed, onArrive, len, nearPlayer: false });
 }
 function updateBullets(dt) {

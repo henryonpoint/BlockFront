@@ -445,7 +445,7 @@ function npcShoot(n, S, dt) {
     const gh = heightAt(end.x, end.z); if (end.y < gh) end.y = gh;
     onHit = () => burst(end, 2, 0x6b5a3e, 3, 0.3, 0.05);
   }
-  shootTracer(from, end, n.role === 'sniper' ? 0xffffff : 0xffd98a, n.role === 'sniper' ? 500 : 260, n.role === 'sniper' ? 0.04 : 0.03, onHit);
+  shootTracer(from, end, MOON ? LASERC[n.team] : n.role === 'sniper' ? 0xffffff : 0xffd98a, n.role === 'sniper' ? 500 : 260, n.role === 'sniper' ? 0.04 : 0.03, onHit);
   playAt(n.role === 'sniper' ? 'sniper' : 'rifle', from, 0.8);
 }
 

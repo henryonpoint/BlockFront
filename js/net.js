@@ -152,7 +152,7 @@ function buildWorld2() {
 }
 
 // ---------- connecting ----------
-const GAME_BUILD = 105;   // bump when vehicles or the world change, so mismatched versions never mix
+const GAME_BUILD = 106;   // bump when vehicles or the world change, so mismatched versions never mix
 // the version number on the start screen and pause menu, so everyone can check they are on the same one
 const GAME_DATE = 'Nov 15, 2026';
 setTimeout(() => { const v = document.getElementById('verTag'); if (v) v.textContent = `Version ${GAME_BUILD}  \u00b7  ${GAME_DATE}`; const p = document.getElementById('verPause'); if (p) p.textContent = `Version ${GAME_BUILD}`; }, 0);
@@ -456,8 +456,8 @@ function applyFx(e, src) {
   const k = e[1];
   if (k === 's') {
     const from = v10(e, 2), to = v10(e, 5);
-    shootTracer(from, to, e[8] === 3 ? 0x22e6ff : 0xffd98a, e[8] === 3 ? 900 : 420, e[8] === 3 ? 0.035 : 0.03, () => burst(to, 2, 0xbbbbbb, 3, 0.3, 0.05));
-    playAt(e[8] === 1 ? 'mg' : e[8] === 3 ? 'laser' : 'rifle', from, 0.8);
+    shootTracer(from, to, e[8] === 4 ? LASERC.red : e[8] === 5 ? LASERC.blue : e[8] === 3 ? 0x22e6ff : 0xffd98a, e[8] >= 3 ? 900 : 420, e[8] >= 3 ? 0.035 : 0.03, () => burst(to, 2, 0xbbbbbb, 3, 0.3, 0.05));
+    playAt(e[8] === 1 ? 'mg' : e[8] === 3 ? 'laser' : 'rifle', from, 0.8);   // (on the Moon 'rifle' and 'mg' are laser sounds too)
   } else if (k === 'r') {
     spawnRocket(new THREE.Vector3(e[3], e[4], e[5]), new THREE.Vector3(e[6], e[7], e[8]).normalize(), ghostOwner(e[2], src), { ghost: true, speed: e[9], homing: !!e[10], radius: e[11], shell: !!e[12] });
     playAt('rocket', new THREE.Vector3(e[3], e[4], e[5]));
@@ -539,7 +539,7 @@ function applyNpcSnap(d, i) {
       n.model.muzzle.getWorldPosition(_tmpV);
       const from = _tmpV.clone(), dir = new THREE.Vector3(Math.sin(n.heading), rand(-0.05, 0.05), Math.cos(n.heading));
       if (n.role === 'rocket') { } else {
-        shootTracer(from, from.clone().addScaledVector(dir.add(new THREE.Vector3(rand(-0.04, 0.04), 0, rand(-0.04, 0.04))).normalize(), 45), n.role === 'sniper' ? 0xffffff : 0xffd98a, 260, 0.03, null);
+        shootTracer(from, from.clone().addScaledVector(dir.add(new THREE.Vector3(rand(-0.04, 0.04), 0, rand(-0.04, 0.04))).normalize(), 45), MOON ? LASERC[n.team] : n.role === 'sniper' ? 0xffffff : 0xffd98a, 260, 0.03, null);
         playAt(n.role === 'sniper' ? 'sniper' : 'rifle', from, 0.8);
       }
     }

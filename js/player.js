@@ -58,8 +58,8 @@ function fireWeapon(burstShot) {
       const dir = lock ? lock.clone().sub(camera.position).normalize() : aimDir(spread);
       const hit = rayHit(camera.position, dir, 400, player.team);
       const end = hit ? hit.point : camera.position.clone().addScaledVector(dir, 400);
-      shootTracer(origin, end, w.tracer, speed, w.laser ? 0.035 : w.pellets > 1 ? 0.018 : 0.026, () => { if (applyHit(hit, dir, w, player)) { showHitmarker(false); SFX.hit(); } });
-      if (i === 0 || Math.random() < 0.3) netShot(origin, end, w.laser ? 3 : 0);
+      shootTracer(origin, end, MOON ? LASERC[player.team] : w.tracer, speed, w.laser ? 0.035 : w.pellets > 1 ? 0.018 : 0.026, () => { if (applyHit(hit, dir, w, player)) { showHitmarker(false); SFX.hit(); } });
+      if (i === 0 || Math.random() < 0.3) netShot(origin, end, MOON ? (player.team === 'red' ? 4 : 5) : w.laser ? 3 : 0);
     }
     if (typeof scareAnimals === 'function') scareAnimals(player.pos.x, player.pos.z, w.laser ? 25 : 50);
     bloom = Math.min(1.6, bloom + w.recoil * (ads ? 2 : 4));
@@ -299,7 +299,7 @@ function updatePlayer(dt) {
   player.push.multiplyScalar(player.onGround ? Math.exp(-dt * 8) : Math.exp(-dt * 1.2));
   if (moving && player.onGround) bobT += dt * speed * 1.4;
   if (keys.Space && player.onGround) { if (player.crouch) { toggleCrouch(false); keys.Space = false; } else { player.velY = 7.5; player.onGround = false; } }
-  player.velY -= 20 * dt;
+  player.velY -= GRAV * dt;
   if (player.parachute) player.velY = Math.max(player.velY, -6);
   if (player.gliding) player.velY = keys.KeyW ? -5.5 : keys.KeyS ? -1.2 : -2.4;
   player.pos.y += player.velY * dt;
@@ -1101,7 +1101,7 @@ function heliPilotWeapons(v, dt) {
     const d = aim.point.clone().sub(_hFrom).normalize().add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(0.012)).normalize();
     const hit = rayHit(_hFrom, d, 400, player.team, { ignoreGV: v });
     const end = hit ? hit.point : _hFrom.clone().addScaledVector(d, 400);
-    shootTracer(_hFrom.clone(), end, 0xffc860, 420, 0.06, () => { if (applyHit(hit, d, { dmg: 22, force: 6 }, player)) { showHitmarker(false); SFX.hit(); } });
+    shootTracer(_hFrom.clone(), end, MOON ? LASERC[player.team] : 0xffc860, 420, 0.06, () => { if (applyHit(hit, d, { dmg: 22, force: 6 }, player)) { showHitmarker(false); SFX.hit(); } });
     if (typeof fxMuzzle === 'function') fxMuzzle(_hFrom, d, 1.4);
     netShot(_hFrom.clone(), end, 1); playAt('mg', _hFrom, 0.9); camShake = Math.max(camShake, 0.012);
   }

@@ -20,6 +20,7 @@ if (typeof buildWonders === 'function') unseeded(buildWonders);   // the landmar
     houston: { H: [4, 9, 14], low: C(0x6a9a48), mid: C(0x62904a), rock: C(0x66785f), clear: 0.6, city: 'towers', flat: true },
     wake: { open: true },   // the real Wake is alone in the ocean: nothing on the horizon but water
     pacific: { H: [0, 120, 210], low: C(0xe8dca6), mid: C(0x4f8a3c), rock: C(0x5a5f58), clear: 0.7, isles: true, cone: { a: -0.6, s: 1000, r: 460, h: 360 } },
+    moon: { H: [30, 300, 560], low: C(0x77787c), mid: C(0x8a8b90), rock: C(0x9a9ba0), clear: 1 },   // the far wall of the great crater: bare grey rock, sharp against the black (no air, no haze)
     zd30: { H: [60, 240, 480], low: C(0x0b1017), mid: C(0x0e141d), rock: C(0x121a26), snow: C(0x1d2836), snowAt: 0.7, clear: 0.75 },
   };
   const T = TH[WORLD.map] || ALP; if (T.open) return;

@@ -49,6 +49,15 @@ Object.assign(SFX, {
   click: (v = 1) => { tn('square', 1500, 1100, 0.025, 0.06 * v); },
   reload: (v = 1) => { nz('bandpass', 2200, 0.05, 0.25 * v, 3); nz('bandpass', 1500, 0.06, 0.3 * v, 3, 0.28); tn('square', 520, 380, 0.05, 0.05 * v, 0.55); nz('bandpass', 3000, 0.04, 0.3 * v, 4, 0.6); },
 });
+if (typeof MOON !== 'undefined' && MOON) Object.assign(SFX, {   // the Moon: every gun is a laser, so every shot is a falling whine, not a bang
+  pistol: (v = 1) => { tn('square', 2100, 520, 0.09, 0.06 * v); tn('sine', 1200, 300, 0.1, 0.1 * v); },
+  rifle: (v = 1) => { tn('sawtooth', 1700, 330, 0.085, 0.07 * v); tn('sine', 900, 240, 0.09, 0.08 * v); },
+  smg: (v = 1) => { tn('square', 2500, 800, 0.05, 0.045 * v); tn('sine', 1400, 600, 0.05, 0.05 * v); },
+  shotgun: (v = 1) => { for (let i = 0; i < 3; i++) tn('sawtooth', 1300 - i * 250, 200, 0.16, 0.06 * v, i * 0.012); nz('bandpass', 1800, 0.12, 0.2 * v, 1.5); },
+  sniper: (v = 1) => { tn('sawtooth', 900, 110, 0.4, 0.1 * v); tn('sine', 2600, 500, 0.3, 0.09 * v); nz('highpass', 5000, 0.2, 0.1 * v); },
+  minigun: (v = 1) => { tn('square', 1500, 700, 0.04, 0.04 * v); },
+  mg: (v = 1) => { tn('sawtooth', 800, 220, 0.09, 0.08 * v); tn('square', 1600, 400, 0.06, 0.035 * v); },
+});
 function sfxLadder() { for (let i = 0; i < 4; i++) { tn('triangle', 900 + Math.random() * 200, 700, 0.12, 0.12, i * 0.16); nz('bandpass', 2500, 0.05, 0.15, 6, i * 0.16); } }
 function sfxGrenade() { nz('bandpass', 4000, 0.04, 0.25, 5); tn('triangle', 2400, 2300, 0.08, 0.06, 0.05); nz('bandpass', 600, 0.3, 0.2, 0.8, 0.12); }
 function sfxBombDrop() { tn('sine', 1900, 500, 1.8, 0.12); }
@@ -188,7 +197,7 @@ function updateSound(dt) {
   // wind gets stronger up high and in fast planes; hum underground
   const alt = clamp((cam.y - heightAt(cam.x, cam.z)) / 80, 0, 1), pspeed = player.vehicle ? player.vehicle.speed : 0;
   const wind = under ? 0 : (0.035 + alt * 0.05 + pspeed * 0.0018) * (0.75 + 0.25 * Math.sin(simTime * 0.37) * Math.sin(simTime * 0.13));
-  windGain.gain.setTargetAtTime(playing ? wind : 0, t, 0.3);
+  windGain.gain.setTargetAtTime(playing && !MOON ? wind : 0, t, 0.3);   // no wind on the Moon
   windFilter.frequency.setTargetAtTime(380 + alt * 250 + pspeed * 6 + Math.sin(simTime * 0.5) * 60, t, 0.3);
   humGain.gain.setTargetAtTime(under && playing ? 0.03 : 0, t, 0.5);
   if (!playing) { engineVoices.forEach(ev => ev.g.gain.setTargetAtTime(0, t, 0.1)); return; }

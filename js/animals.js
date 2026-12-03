@@ -203,4 +203,4 @@ function animalRay(origin, dir, maxD) {
 const _anC = new THREE.Vector3();
 
 // this file loads after the world is built, so let the animals out now
-buildAnimals();
+if (!MOON) buildAnimals();   // nothing lives on the Moon

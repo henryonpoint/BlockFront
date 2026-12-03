@@ -146,6 +146,7 @@ function makeGV(type, team, x, z, yaw, y) {
 }
 function buildGroundVehicles() {
   if (ZD30) return;   // the raid is on foot
+  if (MOON && typeof buildMoonVehicles === 'function') { buildMoonVehicles(); return; }
   if (WAKE && typeof buildWakeVehicles === 'function') { buildWakeVehicles(); return; }
   if (PACIFIC && typeof buildPacificVehicles === 'function') { buildPacificVehicles(); return; }
   for (const t of TEAMS) {
@@ -324,7 +325,7 @@ function simVehicle(v, dt, inp) {
   // ground, jumps and tilt
   const g2 = GH(v.pos.x, v.pos.z);
   if (!v.airborne) { v.vy = clamp((g2 - v.lastGround) / Math.max(dt, 0.001), -30, 9); v.pos.y = g2; }
-  else { v.vy -= 20 * dt; v.pos.y += v.vy * dt; }
+  else { v.vy -= GRAV * dt; v.pos.y += v.vy * dt; }
   if (v.airborne && v.pos.y <= g2) { if (v.vy < -14) damageVehicle(v, (-v.vy - 14) * 12, null); v.airborne = false; v.pos.y = g2; v.vy = 0; }
   else if (!v.airborne && v.lastGround - g2 > Math.abs(v.speed) * dt * 0.7 + 0.08 && Math.abs(v.speed) > 14) { v.airborne = true; v.pos.y = v.lastGround; v.vy = Math.max(v.vy, 0); }
   v.lastGround = g2;
@@ -368,7 +369,7 @@ function vehicleMG(v, dir, shooter) {
   const d = dir.clone().add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shooter === player ? 0.01 : 0.03)).normalize();
   const hit = rayHit(from, d, 260, v.team, { player: v.team !== player.team, ignoreGV: v });
   const end = hit ? hit.point : from.clone().addScaledVector(d, 260);
-  shootTracer(from, end, 0xffc860, 360, fifty ? 0.09 : 0.07, () => applyHit(hit, d, fifty ? { dmg: 42, force: 14 } : { dmg: 26, force: 9 }, shooter));
+  shootTracer(from, end, MOON && shooter && LASERC[shooter.team] ? LASERC[shooter.team] : 0xffc860, 360, fifty ? 0.09 : 0.07, () => applyHit(hit, d, fifty ? { dmg: 42, force: 14 } : { dmg: 26, force: 9 }, shooter));
   netShot(from, end, 1); playAt('mg', from, fifty ? 1.25 : 1.0);
   if (fifty && shooter === player) camShake = Math.max(camShake, 0.04);
 }
