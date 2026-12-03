@@ -224,7 +224,7 @@ function leaveSeat(c, switching) {
   const v = c.gv; if (!v) return;
   if (v.seats[c.seat] === c) v.seats[c.seat] = null;
   c.gv = null; c.seat = -1; c.exposed = false;
-  { const m = c.isPlayer ? player.body3p : c.model; if (m && m.head) m.head.rotation.set(0, 0, 0); if (m && m.body) { m.body.position.y = 0; m.body.rotation.x = 0; } if (m && m.legL) { m.legL.rotation.order = m.legR.rotation.order = 'XYZ'; m.legL.rotation.set(0, 0, 0); m.legR.rotation.set(0, 0, 0); } }
+  { const m = c.isPlayer ? player.body3p : c.model; if (m && m.head) m.head.rotation.set(0, 0, 0); if (m && m.body) { m.body.position.y = 0; m.body.rotation.x = 0; poseBase(m); } if (m && m.legL) { m.legL.rotation.order = m.legR.rotation.order = 'XYZ'; m.legL.rotation.set(0, 0, 0); m.legR.rotation.set(0, 0, 0); } }
   c.noVehT = simTime + 25; c.vehTarget = null;
   if (switching) return;
   const right = new THREE.Vector3(Math.cos(v.yaw), 0, -Math.sin(v.yaw));
@@ -663,7 +663,7 @@ function updateOccupants() {
     const m = c.isPlayer ? player.body3p : c.model; if (!m) continue;
     m.root.visible = c.alive && S.pose !== 'hide' && !(c.isPlayer && S.role === 'gun') && !(c.isPlayer && v.T.heli && S.role === 'drive' && typeof heliView !== 'undefined' && heliView === 'cockpit');
     m.root.position.copy(c.pos);
-    limbsStraight(m); m.body.rotation.x = 0; m.body.position.y = 0; m.head.rotation.set(0, 0, 0); if (S.pose !== 'surf') m.legL.rotation.order = m.legR.rotation.order = 'XYZ';
+    limbsStraight(m); poseBase(m); m.body.rotation.x = 0; m.body.position.y = 0; m.head.rotation.set(0, 0, 0); if (S.pose !== 'surf') m.legL.rotation.order = m.legR.rotation.order = 'XYZ';
     if (S.role === 'gun') { const gy = S.gun ? v.mg2Yaw : v.mgYaw, gp = S.gun ? v.mg2Pitch : v.mgPitch; m.root.rotation.set(0, gy + Math.PI, 0); m.armR.rotation.set(-Math.PI / 2 - gp, 0, 0); m.armL.rotation.set(-Math.PI / 2 - gp, 0.3, 0); m.legL.rotation.x = 0; m.legR.rotation.x = 0; m.gun.visible = false; }
     else if (S.pose === 'surf') {   // sideways on the board like a snowboarder: feet planted on the deck, knees bent, the whole body tilting into the turn
       const lean = v.lean || 0, k = Math.abs(lean);

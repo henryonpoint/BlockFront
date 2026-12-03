@@ -120,7 +120,7 @@ animateNPC = function (n, dt, speed, aiming) {
   m.root.position.copy(n.pos); m.root.rotation.y = n.heading;
   n.walkPhase = (isFinite(n.walkPhase) ? n.walkPhase : 0) + speed * dt * 1.7;
   const ph = n.walkPhase, sw = speed > 0.2 ? Math.sin(ph) : 0;
-  limbsStraight(m);
+  limbsStraight(m); poseBase(m);
   m.body.rotation.x = 0.38 + Math.sin(ph * 0.5) * 0.05; m.body.rotation.z = Math.sin(ph) * 0.08;
   m.legL.rotation.x = sw * 0.55; m.legR.rotation.x = -sw * 0.35; m.shinL.rotation.x = Math.max(0, -sw) * 0.6; m.shinR.rotation.x = 0.25;   // one leg drags
   m.armL.rotation.set(-1.45 + Math.sin(ph * 1.3) * 0.12, 0, 0.1); m.armR.rotation.set(-1.35 + Math.cos(ph * 1.1) * 0.15, 0, -0.12);

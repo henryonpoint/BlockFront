@@ -482,29 +482,65 @@ function npcTurret(n, dt) {
   updateTurretVisual(t);
   const m = n.model;
   m.root.position.copy(n.pos); m.root.rotation.y = n.heading;
-  m.legL.rotation.x = 0; m.legR.rotation.x = 0; limbsStraight(m); m.body.rotation.x = 0;
+  m.legL.rotation.x = 0; m.legR.rotation.x = 0; limbsStraight(m); poseBase(m); m.body.rotation.x = 0;
   m.armR.rotation.set(-1.3, 0, 0); m.armL.rotation.set(-1.3, 0, 0);
   m.gun.visible = false;
 }
 
+// ---- how a soldier moves ----
+// Short quick steps when walking, long strides with a forward lean when running; the hips rise and fall with each
+// step and sway over the standing leg, the shoulders turn a little against the legs, knees lift as a leg swings
+// through. Soldiers step sideways or backwards when they move one way and face another, lean into turns and into
+// a sprint, ease in and out of a stop, breathe and shift their weight when standing, take a braced stance to aim,
+// rock with the recoil when they fire and jerk when they are hit.
 function animateNPC(n, dt, speed, aiming) {
   const m = n.model;
   m.gun.visible = true;
   m.root.position.copy(n.pos); m.root.rotation.y = n.heading;
-  n.walkPhase = (isFinite(n.walkPhase) ? n.walkPhase : 0) + (isFinite(speed) ? speed : 0) * dt * 2.1;   // soldiers shown from the host's data start without one
+  speed = isFinite(speed) ? speed : 0;
+  n.walkPhase = (isFinite(n.walkPhase) ? n.walkPhase : 0) + speed * dt * Math.PI / (0.62 + 0.19 * speed);   // soldiers shown from the host's data start without one
   n.walkSpeed = speed;
-  if (!m.body.visible) { n.crouchK = n.crouch ? 1 : 0; return; }   // drawn as the simple distant figure: its arms and legs aren't shown, so don't pose them
-  const sw = speed > 0.2 ? Math.sin(n.walkPhase) * (n.crouch ? 0.35 : 0.75) : 0;
-  n.crouchK = (n.crouchK || 0) + ((n.crouch ? 1 : 0) - (n.crouchK || 0)) * Math.min(1, dt * 10);
-  const ck = n.crouchK;
-  const walking = speed > 0.2, cph = Math.cos(n.walkPhase), kb = n.crouch ? 0.5 : 0.95;
-  m.body.position.y = -0.5 * ck + (walking ? Math.abs(cph) * 0.035 : 0);
-  m.body.rotation.x = (speed > 5 ? 0.1 : walking ? 0.04 : 0) * (1 - ck);
-  m.legL.rotation.x = sw - 1.25 * ck; m.legR.rotation.x = -sw + 0.45 * ck;
-  // knees bend as each leg swings forward, and fold when kneeling
-  m.shinL.rotation.x = (walking ? Math.max(0, -cph) * kb : 0) + 1.45 * ck; m.shinR.rotation.x = (walking ? Math.max(0, cph) * kb : 0) + 1.35 * ck;
-  n.readyK = (n.readyK === undefined ? 1 : n.readyK) + ((aiming ? 0 : 1) - (n.readyK === undefined ? 1 : n.readyK)) * Math.min(1, dt * 9);
+  const px = n._apx, pz = n._apz, ph = n._ah; n._apx = n.pos.x; n._apz = n.pos.z; n._ah = n.heading;
+  if (!m.body.visible) { n.crouchK = n.crouch ? 1 : 0; n.gaitK = speed > 0.2 ? 1 : 0; return; }   // drawn as the simple distant figure: its arms and legs aren't shown, so don't pose them
+  const k10 = Math.min(1, dt * 10), walking = speed > 0.2;
+  // which way they are going compared with the way they face: 1 forward, -1 backward; and sideways
+  let gf = n.gf === undefined ? 1 : n.gf, gs = n.gs || 0;
+  if (walking && px !== undefined) { const dx = n.pos.x - px, dz = n.pos.z - pz, d = Math.hypot(dx, dz); if (d > 1e-4 && d < 2.5) { const sh = Math.sin(n.heading), ch = Math.cos(n.heading); gf += ((dx * sh + dz * ch) / d - gf) * k10; gs += ((dx * ch - dz * sh) / d - gs) * k10; } }
+  else if (!walking) { gf += (1 - gf) * k10; gs -= gs * k10; }
+  n.gf = gf; n.gs = gs;
+  const g = n.gaitK = (n.gaitK || 0) + ((walking ? 1 : 0) - (n.gaitK || 0)) * Math.min(1, dt * 9);                                   // 0 standing .. 1 moving, eased
+  const run = n.runK = (n.runK || 0) + (clamp((speed - 3.2) / 2.6, 0, 1) - (n.runK || 0)) * Math.min(1, dt * 6);                  // 0 walking .. 1 sprinting
+  const ck = n.crouchK = (n.crouchK || 0) + ((n.crouch ? 1 : 0) - (n.crouchK || 0)) * k10;
+  const r0 = n.readyK === undefined ? 1 : n.readyK, rk = n.readyK = r0 + ((aiming ? 0 : 1) - r0) * Math.min(1, dt * 9);                // 1 gun carried low .. 0 aiming
+  const turn = n.turnK = (n.turnK || 0) + ((ph === undefined ? 0 : clamp(wrapAngle(n.heading - ph) / Math.max(dt, 0.008), -6, 6)) - (n.turnK || 0)) * Math.min(1, dt * 6);
+  const acc = n.accK = (n.accK || 0) + (clamp((speed - (n._ps || 0)) / Math.max(dt, 0.008), -12, 12) - (n.accK || 0)) * Math.min(1, dt * 5); n._ps = speed;
+  if (aiming && n.fireT > (n._pft || 0) + 0.02) n.recK = 1; n._pft = n.fireT || 0;                                                  // the shot timer just jumped: they fired
+  const rec = n.recK = (n.recK || 0) * Math.exp(-dt * 13), fl = n.flinch = (n.flinch || 0) * Math.exp(-dt * 8);
+  const air = n.airK = (n.airK || 0) + ((n.isRemote && !n.parachute && !n.gliding && n.vel && Math.abs(n.vel.y) > 4 ? 1 : 0) - (n.airK || 0)) * Math.min(1, dt * 8);
+  const t = simTime, id = (n.npcIdx || 0) * 1.7, phi = n.walkPhase, s = Math.sin(phi), c = Math.cos(phi), up = 1 - ck;
+  const A = clamp(0.3 + 0.1 * speed, 0, 0.8) * (1 - 0.5 * ck) * g;                                   // how far the legs swing
+  const kn = ck * (1 - g), cw = ck * g;                                                            // crouched: kneeling when still, a low crouched walk when moving
+  const lean = ((0.03 + 0.16 * run) * g * gf + clamp(acc * 0.012, -0.06, 0.09)) * up + 0.2 * cw;   // forward lean: more the faster, and into speeding up
+  const st = (1 - g) * (1 - rk) * up;                                                              // standing and aiming: the braced stance
+  const B = -0.2 * (1 - rk) * (1 - 0.6 * g) * up, tw = (0.05 + 0.05 * run) * (0.35 + 0.65 * rk) * g * s;   // body turned side-on to aim; shoulders against the legs
+  // legs: swing along the way they are going, knees folding as each leg comes through
+  const kq = Math.cos(phi - 0.6 * run), kf = (0.55 + 0.8 * run) * (1 - 0.45 * ck) * g, kb = (0.06 + 0.1 * run) * g + 0.1 * st + 0.85 * air;
+  const hang = n.parachute || n.gliding ? 1 : 0, sx = A * s * gf, sz = A * 0.55 * s * gs, splay = 0.035 * (1 - 0.6 * g) * up, drive = (0.1 + 0.25 * A) * run * g * gf;   // a runner's knees come up in front more than the legs trail behind
+  m.legL.rotation.x = sx - lean * 0.9 - drive - 1.25 * kn - 1.17 * cw - 0.14 * st - 0.5 * air - hang * (0.25 - 0.08 * Math.sin(t * 1.3 + id));
+  m.legR.rotation.x = -sx - lean * 0.9 - drive + 0.45 * kn - 1.17 * cw + 0.1 * st - 0.35 * air - hang * (0.15 + 0.08 * Math.sin(t * 1.3 + id));
+  m.legL.rotation.z = -sz - splay; m.legR.rotation.z = sz + splay;
+  m.shinL.rotation.x = kf * Math.max(0, -kq) + kb + 1.45 * kn + 1.45 * cw + hang * 0.4; m.shinR.rotation.x = kf * Math.max(0, kq) + kb + 1.35 * kn + 1.45 * cw + hang * 0.4;
+  // body: up and down with the steps (highest over the standing leg when walking, in mid-air when running), over to the standing side, breathing when still
+  const b = m.body, still = 1 - g, sw2 = Math.sin(t * 0.45 + id);
+  b.position.y = -0.5 * kn - 0.3 * cw + g * ((1 - run) * 0.03 * c * c + run * 0.055 * s * s - 0.012 - 0.02 * run) * (1 - 0.5 * ck) + still * 0.005 * Math.sin(t * 1.7 + id) - 0.015 * st - 0.03 * fl;
+  b.position.x = -0.022 * c * g * (1 - run * 0.5) - still * 0.012 * sw2;
+  b.rotation.x = lean - rec * 0.025 - fl * 0.16 + hang * 0.06;
+  b.rotation.z = (0.03 * c * g * (1 - run * 0.4) + clamp(turn * 0.018 * (0.5 + speed * 0.15), -0.14, 0.14) + still * 0.016 * sw2) * up;
+  b.rotation.y = B - tw;
   const ap = aiming ? n.aimPitch || 0 : 0;
-  poseGun(m, ap, n.readyK, walking ? sw : 0);
-  m.head.rotation.x = -ap * 0.6 * (1 - n.readyK); m.head.rotation.y = n.readyK * Math.sin(n.walkPhase * 0.23 + (n.npcIdx || 0)) * 0.25;
+  poseGun(m, ap + rec * 0.07, rk, g * s * (1 + 0.6 * run) + still * 0.2 * Math.sin(t * 0.9 + id), -B + tw * 0.6);
+  // head: stays level and on the target, looks about when there is nothing to shoot at, looks into a turn
+  m.head.rotation.x = -ap * 0.6 * (1 - rk) - lean * 0.6 - fl * 0.2;
+  m.head.rotation.y = rk * Math.sin(t * 0.37 + id) * 0.28 * (1 - 0.5 * g) + clamp(turn * 0.07, -0.35, 0.35) * rk - (B - tw) * 0.9;
+  m.head.rotation.z = -b.rotation.z * 0.8 - 0.07 * (1 - rk);
 }

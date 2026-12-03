@@ -233,6 +233,7 @@ function updateCity(dt) {
     } else {
       c.crouchK = 0;
       L.legL.rotation.x = sw; L.legR.rotation.x = -sw;
+      if (sp > 0) { const cb = Math.cos(c.phase); L.g.position.y = c.pos.y + cb * cb * (sp > 3 ? 0.07 : 0.03); }   // they rise and fall with each step
       if (c.state === 'run') { L.armL.rotation.x = -2.9 + Math.sin(c.phase * 2) * 0.2; L.armR.rotation.x = -2.9 - Math.sin(c.phase * 2) * 0.2; L.armL.rotation.z = 0.2; L.armR.rotation.z = -0.2; }   // hands up, running
       else { L.armL.rotation.x = -sw * 0.8; L.armR.rotation.x = sw * 0.8; L.armL.rotation.z = L.armR.rotation.z = 0; }
     }

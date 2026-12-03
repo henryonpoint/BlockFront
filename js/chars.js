@@ -173,6 +173,7 @@ function damage(c, amount, attacker, dir, force = 4, headshot = false) {
   if (c.isPlayer && c.vest > 1) amount /= c.vest;   // bulletproof vest (2) or super body armor (4): you can take that many times the damage
   if (c.armor > 0) { const absorbed = Math.min(c.armor, amount * 0.6); c.armor -= absorbed; amount -= absorbed; }
   c.hp -= amount;
+  if (!c.isPlayer && amount > 1) c.flinch = Math.min(1, (c.flinch || 0) + 0.55 + amount * 0.012);   // they jerk when they are hit
   c.lastAttacker = attacker;
   if (c.isPlayer) onPlayerHurt(amount, attacker);
   if (!c.isPlayer && attacker && attacker !== c) c.alertedBy = attacker;
@@ -209,7 +210,7 @@ function startRagdoll(c, dir, force) {
   body.angularVelocity.set(rand(-3, 3), rand(-2, 2), rand(-3, 3));
   if (undergroundAt(c.pos.x, c.pos.z, c.pos.y)) { body.collisionFilterMask = 1; body.underground = true; }
   world.addBody(body);
-  m.body.position.y = -0.97; m.body.rotation.x = 0; limbsStraight(m);
+  m.body.position.y = -0.97; m.body.rotation.x = 0; limbsStraight(m); poseBase(m);
   m.armL.rotation.set(0, 0, -1.2); m.armR.rotation.set(0, 0, 1.2); m.legL.rotation.set(0, 0, -0.25); m.legR.rotation.set(0, 0, 0.25); m.head.rotation.set(0, 0, 0);
   ragdolls.push({ c, body, t: 0 });
 }

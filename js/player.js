@@ -13,7 +13,7 @@ let playing = false, started = false, locked = false, dragLook = false, uiOpen =
 const $ = id => document.getElementById(id);
 
 // ---------- weapon state ----------
-let pending = -1, switchT = 0, switching = 0, cooldown = 0, kick = 0, flashT = 0, spinSpeed = 0, zoom = false, ads = false, adsT = 0, bloom = 0, reloadLeft = 0, swayX = 0, swayY = 0, bobT = 0;
+let pending = -1, switchT = 0, switching = 0, cooldown = 0, kick = 0, flashT = 0, spinSpeed = 0, zoom = false, ads = false, adsT = 0, bloom = 0, reloadLeft = 0, swayX = 0, swayY = 0, bobT = 0, moveK = 0, sprK = 0, strafeK = 0, fallK = 0;
 function curW() { return WEAPONS[player.cur]; }
 WEAPONS[player.cur].model.g.visible = true;
 function selectWeapon(i) {
@@ -348,9 +348,10 @@ function updatePlayer(dt) {
 
   camShake *= Math.exp(-dt * 6);
   const sprinting = moving && player.onGround && !player.crouch && (keys.ShiftLeft || keys.ShiftRight) && !ads && !zoom;
-  const hb = moving && player.onGround ? Math.abs(Math.sin(bobT)) * (sprinting ? 0.045 : 0.022) * (1 - adsT * 0.8) : 0;
-  camera.position.set(player.pos.x, player.pos.y + 1.65 - 0.6 * crouchK - camDip + hb, player.pos.z);
-  camera.rotation.set(player.pitch + kick * 0.15 + (Math.random() - 0.5) * camShake, player.yaw + (Math.random() - 0.5) * camShake, camRoll + (Math.random() - 0.5) * camShake * 0.5);
+  // your head rises and falls with each step and sways a little from foot to foot; it eases in and out as you start and stop
+  const sb = Math.sin(bobT), bobA = moveK * (1 - adsT * 0.8) * (0.022 + 0.026 * sprK), hb = sb * sb * bobA, hx = sb * bobA * 0.45;
+  camera.position.set(player.pos.x + Math.cos(player.yaw) * hx, player.pos.y + 1.65 - 0.6 * crouchK - camDip + hb, player.pos.z - Math.sin(player.yaw) * hx);
+  camera.rotation.set(player.pitch + kick * 0.15 + (Math.random() - 0.5) * camShake, player.yaw + (Math.random() - 0.5) * camShake, camRoll + sb * bobA * 0.12 + (Math.random() - 0.5) * camShake * 0.5);
   const baseFov = SET.fov || 75, targetFov = zoom ? 20 : ads ? baseFov * 0.69 : sprinting ? baseFov + 7 : baseFov;
   if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 15); camera.updateProjectionMatrix(); }
 }
@@ -550,12 +551,20 @@ function updateViewmodel(dt, moving) {
   } else if (switching === 2) { switchT -= dt * 6; if (switchT <= 0) { switchT = 0; switching = 0; } }
   const W = curW(), m = W.model;
   kick *= Math.exp(-dt * 12); swayX *= Math.exp(-dt * 6); swayY *= Math.exp(-dt * 6);
-  const bx = moving ? Math.sin(bobT) * 0.012 : 0, by = moving ? Math.abs(Math.cos(bobT)) * 0.012 : 0;
+  // how the gun moves in your hands: it bobs with your steps, drops to a carry when you sprint, tips as you sidestep,
+  // hangs back for a moment when you jump or land, and drifts gently with your breathing when you stand still
+  const onG = player.onGround, sprint = moving && onG && !player.crouch && (keys.ShiftLeft || keys.ShiftRight) && !ads && !zoom;
+  moveK += ((moving && onG ? 1 : 0) - moveK) * Math.min(1, dt * 10);
+  sprK += ((sprint && !mouse.left && reloadLeft <= 0 && switching === 0 ? 1 : 0) - sprK) * Math.min(1, dt * 9);
+  strafeK += (((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) - strafeK) * Math.min(1, dt * 8);
+  fallK += ((onG || player.parachute || player.gliding ? 0 : clamp(player.velY, -12, 8)) - fallK) * Math.min(1, dt * 10);
+  const sbv = Math.sin(bobT), vamp = moveK * (0.011 + 0.01 * sprK), still = 1 - moveK;
+  const bx = sbv * vamp + Math.sin(simTime * 0.8) * 0.0016 * still, by = sbv * sbv * vamp - Math.sin(simTime * 1.6) * 0.0022 * still;
   const rl = reloadLeft > 0 ? Math.sin(Math.min(1, 1 - reloadLeft / W.reloadT) * Math.PI) : 0;
   adsT += ((ads ? 1 : 0) - adsT) * Math.min(1, dt * 12);
   const px = lerp(m.pos[0], 0, adsT), py = lerp(m.pos[1] - 0.02, -(m.sight || 0.1525) * 0.8, adsT), pz = lerp(m.pos[2] - 0.06, -0.3, adsT), bm = 1 - adsT * 0.8;
-  vmHolder.position.set(px + (bx + swayX) * bm, py + (-by + swayY) * bm - switchT * 0.45 - rl * 0.12, pz + kick * (ads ? 0.4 : 0.8));
-  vmHolder.rotation.set(kick * (ads ? 1 : 2.2) - switchT * 0.6 - rl * 0.5, swayX * 2 * bm, rl * 0.4);
+  vmHolder.position.set(px + (bx + swayX) * bm - sprK * 0.035, py + (-by + swayY) * bm - switchT * 0.45 - rl * 0.12 - sprK * 0.03 - fallK * 0.003 * bm, pz + kick * (ads ? 0.4 : 0.8) + sprK * 0.03);
+  vmHolder.rotation.set(kick * (ads ? 1 : 2.2) - switchT * 0.6 - rl * 0.5 - sprK * 0.2 + fallK * 0.006 * bm, swayX * 2 * bm + sprK * 0.42, rl * 0.4 - strafeK * 0.045 * bm + sprK * 0.14 + sbv * vamp * 1.2);
   vmHolder.visible = !zoom;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) m.fl.visible = false; }
   if (m.fl.visible) { m.fl.scale.setScalar(0.8 + Math.random() * 0.6); m.fl.rotation.z = Math.random() * 6.28; }

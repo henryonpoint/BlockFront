@@ -278,10 +278,10 @@ function solveArm(arm, fore, tx, ty, tz, px, py, pz) {
   fore.quaternion.copy(_mq2.copy(arm.quaternion).invert()).multiply(_mq1);
 }
 // pitch = aim up/down, ready = 0 (shouldered, aiming) .. 1 (carried low across the chest), sway = running bob
-function poseGun(m, pitch, ready, sway) {
+function poseGun(m, pitch, ready, sway, yaw) {
   const a = m.aim, heavy = m.role === 'rocket';
   a.position.set(0.15 + 0.05 * ready, (heavy ? 1.72 : 1.63) - 0.17 * ready + Math.abs(sway) * 0.03, 0.1 + 0.04 * ready);
-  a.rotation.set(-pitch * (1 - ready) + ready * (heavy ? 0.3 : 0.55), -ready * (heavy ? 0.25 : 0.7) + sway * 0.08, ready * 0.25);
+  a.rotation.set(-pitch * (1 - ready) + ready * (heavy ? 0.3 : 0.55), -ready * (heavy ? 0.25 : 0.7) + sway * 0.08 + (yaw || 0), ready * 0.25);
   a.updateMatrix();
   const H = m.hold;
   _mt.set(H.grip[0], H.grip[1], H.grip[2]).applyMatrix4(a.matrix);
@@ -291,6 +291,8 @@ function poseGun(m, pitch, ready, sway) {
 }
 // straight arms and legs, for poses that set the shoulder angles themselves (driving, turrets, ragdolls)
 function limbsStraight(m) { m.foreL.quaternion.identity(); m.foreR.quaternion.identity(); m.shinL.rotation.x = 0; m.shinR.rotation.x = 0; }
+// clear what the walking pose adds (the sway, twist and side-step), for poses that are set from scratch (seats, turrets, ragdolls)
+function poseBase(m) { const b = m.body; b.rotation.y = 0; b.rotation.z = 0; b.position.x = 0; m.head.rotation.z = 0; m.legL.rotation.y = 0; m.legL.rotation.z = 0; m.legR.rotation.y = 0; m.legR.rotation.z = 0; }
 
 
 // ---------- WWII soldiers ----------
