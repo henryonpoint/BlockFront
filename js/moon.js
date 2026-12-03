@@ -302,22 +302,30 @@ if (typeof makeVehicleModel === 'function') {
   makeVehicleModel = function (type, team) {
     if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
     const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    const geo = vcached('spacebike' + team, () => {
-      const p = new Part(), W = 0xe6e9ee, D = 0x2a2d32, S = 0x8d949e;
-      p.cyl(0.32, 0.42, 2.2, W, 0, 0.62, 0, Math.PI / 2, 0, 0, 0.8, 12); p.add(new THREE.ConeGeometry(0.32, 0.8, 12), W, 0, 0.66, -1.48, -Math.PI / 2, 0, 0, 1, 1, 0.8);   // the body and its pointed nose
-      p.box(0.5, 0.14, 0.9, D, 0, 0.98, 0.25); p.box(0.44, 0.08, 0.5, P.team, 0, 0.92, -0.55);                                                         // seat and fuel tank in the team colour
-      p.box(0.8, 0.06, 0.08, D, 0, 1.18, -0.75); for (const s of [-1, 1]) p.box(0.06, 0.12, 0.12, D, s * 0.4, 1.12, -0.75);                            // handlebars
-      p.box(0.32, 0.18, 0.04, 0x58e0ff, 0, 1.15, -0.95, -0.5);                                                                                          // a little windscreen
-      for (const s of [-1, 1]) { p.box(0.1, 0.26, 1.6, P.team, s * 0.42, 0.52, 0.1); p.cyl(0.18, 0.22, 0.5, S, s * 0.38, 0.36, 0.95, Math.PI / 2, 0, 0, 1, 10); }   // side panels and the two thrusters
-      p.cyl(0.07, 0.07, 1.0, D, 0, 0.45, -1.7, Math.PI / 2, 0, 0, 1, 8); for (const o of [0.1, 0.3, 0.5]) p.cyl(0.1, 0.1, 0.04, 0x7af0ff, 0, 0.45, -1.6 - o, Math.PI / 2, 0, 0, 1, 10);   // the laser cannon under the nose
-      for (const z of [-0.9, 0.9]) p.cyl(0.36, 0.36, 0.08, D, 0, 0.18, z, 0, 0, 0, 1, 14);                                                              // hover pads
+    // shaped like a sport motorbike: a glowing hover ring where each wheel would be, forks, a tank, a seat, an engine
+    // between the rings, exhausts that end in blue thrusters, and the laser cannon under the headlight
+    const geo = vcached('spacebike2' + team, () => {
+      const p = new Part(), W = 0xe6e9ee, D = 0x26292e, S = 0x8d949e, C = 0x4a4e55, T = P.team;
+      const ring = (z, r) => { const g2 = new THREE.TorusGeometry(r, 0.085, 8, 28); g2.rotateY(Math.PI / 2); p.add(g2, D, 0, r + 0.05, z); p.cyl(r * 0.35, r * 0.35, 0.22, S, 0, r + 0.05, z, 0, 0, Math.PI / 2, 1, 12); };   // a hover ring and its hub
+      ring(-0.95, 0.36); ring(0.88, 0.4);
+      for (const sx of [-1, 1]) { const a = new THREE.Vector3(sx * 0.13, 0.42, -0.95), b = new THREE.Vector3(sx * 0.13, 1.12, -0.68); const g2 = new THREE.CylinderGeometry(0.035, 0.035, a.distanceTo(b), 8); g2.rotateX(Math.atan2(b.z - a.z, b.y - a.y)); p.add(g2, S, a.x, (a.y + b.y) / 2, (a.z + b.z) / 2); }   // the front forks
+      for (const sx of [-1, 1]) p.box(0.05, 0.07, 0.95, D, sx * 0.16, 0.5, 0.42, 0.18, 0, 0);   // the swingarm to the back ring
+      p.box(0.36, 0.38, 0.6, C, 0, 0.6, -0.1); for (let k = 0; k < 4; k++) p.box(0.42, 0.025, 0.5, S, 0, 0.47 + k * 0.08, -0.1);   // the engine, with cooling fins
+      p.add(new THREE.SphereGeometry(0.3, 12, 8), T, 0, 0.98, -0.32, 0, 0, 0, 0.85, 0.62, 1.35);   // the fuel tank in the team colour
+      p.box(0.3, 0.1, 0.62, D, 0, 1.0, 0.2, -0.06, 0, 0); p.box(0.28, 0.16, 0.4, T, 0, 1.03, 0.62, -0.2, 0, 0); p.box(0.14, 0.05, 0.03, 0xff3a2a, 0, 1.08, 0.83, -0.2);   // seat, tail and its red light
+      p.add(new THREE.ConeGeometry(0.3, 0.55, 12), W, 0, 1.0, -0.86, -Math.PI / 2 - 0.25, 0, 0, 1.1, 1, 0.75); p.cyl(0.1, 0.1, 0.05, 0xfff2b0, 0, 1.0, -1.14, Math.PI / 2 - 0.25, 0, 0, 1, 12);   // the front fairing and the headlight
+      p.box(0.34, 0.2, 0.03, 0x58e0ff, 0, 1.24, -0.74, -0.6);   // the windscreen
+      p.box(0.78, 0.04, 0.05, D, 0, 1.18, -0.6); for (const sx of [-1, 1]) p.box(0.05, 0.06, 0.12, 0x111214, sx * 0.39, 1.18, -0.6);   // handlebars and grips
+      for (const sx of [-1, 1]) { p.cyl(0.05, 0.06, 1.0, S, sx * 0.22, 0.42, 0.45, Math.PI / 2 - 0.1, 0, 0, 1, 8); p.cyl(0.08, 0.08, 0.2, D, sx * 0.22, 0.47, 0.98, Math.PI / 2, 0, 0, 1, 10); }   // the exhausts, ending in thrusters
+      p.box(0.16, 0.14, 0.3, D, 0, 0.8, -1.0); p.cyl(0.055, 0.055, 0.45, D, 0, 0.8, -1.32, Math.PI / 2, 0, 0, 1, 8); for (const o of [0, 0.14]) p.cyl(0.08, 0.08, 0.04, 0x7af0ff, 0, 0.8, -1.3 - o, Math.PI / 2, 0, 0, 1, 10);   // the laser cannon, slung under the headlight
+      for (const sx of [-1, 1]) p.box(0.04, 0.26, 0.5, T, sx * 0.2, 0.75, -0.55);   // side fairings
       return p;
     });
     const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
-    const gl = new Part(); for (const z of [-0.9, 0.9]) gl.cyl(0.3, 0.3, 0.02, 0x58c8ff, 0, 0.13, z, 0, 0, 0, 1, 14); for (const s of [-1, 1]) gl.cyl(0.15, 0.15, 0.02, 0x8fd0ff, s * 0.38, 0.36, 1.21, Math.PI / 2, 0, 0, 1, 10);
+    const gl = new Part(); for (const [z, r] of [[-0.95, 0.36], [0.88, 0.4]]) gl.cyl(r * 0.85, r * 0.85, 0.03, 0x58c8ff, 0, r + 0.05, z, 0, 0, Math.PI / 2, 1, 20); for (const sx of [-1, 1]) gl.cyl(0.06, 0.06, 0.02, 0x8fd0ff, sx * 0.22, 0.47, 1.09, Math.PI / 2, 0, 0, 1, 10);   // the rings glow inside, and the thrusters
     body.add(new THREE.Mesh(gl.build(), typeof VEH_GLOW !== 'undefined' ? VEH_GLOW : new THREE.MeshBasicMaterial({ vertexColors: true })));
     const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [new THREE.Object3D(), new THREE.Object3D()] };
-    body.add(out.rotor, out.tail, ...out.pods); out.pods[0].position.set(-0.3, 0.45, -1.8); out.pods[1].position.set(0.3, 0.45, -1.8);
+    body.add(out.rotor, out.tail, ...out.pods); out.pods[0].position.set(-0.3, 0.75, -1.2); out.pods[1].position.set(0.3, 0.75, -1.2);
     g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
     return out;
   };
