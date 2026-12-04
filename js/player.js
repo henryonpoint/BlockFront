@@ -377,7 +377,8 @@ function hijackVehicle(v, by) {
 // the cockpit's head-up display: horizon and pitch ladder, heading tape, speed and height boxes, throttle and boost
 let _fhud = null;
 function drawFlightHud(pl) {
-  if (pl && (!(isFighterJet(pl.kind) || pl.kind === 'harrier' || pl.kind === 'stealth') || pl.kind === 'sr71')) pl = null;   // vintage planes have no head-up display: just the gunsight and the dials
+  if (pl && (!(isFighterJet(pl.kind) || pl.kind === 'harrier' || pl.kind === 'stealth') || pl.kind === 'sr71' || pl.kind === 'starfighter')) pl = null;   // vintage planes have no head-up display: just the gunsight and the dials
+  // (and the starfighter has its own holo ring and screens instead of a jet HUD)
   if (!pl) { if (_fhud) _fhud.style.display = 'none'; return; }
   if (!_fhud) { _fhud = document.createElement('canvas'); _fhud.className = 'hud'; _fhud.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:4'; document.body.appendChild(_fhud); }
   const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
@@ -970,9 +971,12 @@ function updateHUD(dt) {
   if (player.vehicle) {
     const pl = player.vehicle; ph.style.display = 'block';
     $('pSpeed').textContent = Math.round(pl.speed * 3.6) + ' km/h'; $('pAlt').textContent = Math.round(pl.pos.y - heightAt(pl.pos.x, pl.pos.z)) + ' m';
-    $('pThr').textContent = Math.round(pl.throttle * 100) + '%' + (pl.ab ? ' AB' : pl.abFuel !== undefined && (isFighterJet(pl.kind)) ? ` (boost ${Math.round(pl.abFuel * 100)}%)` : ''); $('pBombs').textContent = pl.bombs; $('pHp').textContent = Math.max(0, Math.round(pl.hp / pl.maxHp * 100)) + '%';
+    const sf = pl.kind === 'starfighter';
+    if (ph.dataset.sf !== String(sf)) { ph.dataset.sf = String(sf); const L = ph.querySelectorAll('.r > div'); const names = sf ? ['SPEED', 'HEIGHT', 'THRUST', 'MISSILES', 'HULL'] : ['SPEED', 'ALTITUDE', 'THROTTLE', 'BOMBS', 'HULL']; L.forEach((d, k) => { if (d.firstChild && d.firstChild.nodeType === 3) d.firstChild.nodeValue = names[k]; }); }   // a starfighter's display talks like a spaceship
+    $('pThr').textContent = Math.round(pl.throttle * 100) + '%' + (pl.ab ? (sf ? ' BOOST' : ' AB') : pl.abFuel !== undefined && (isFighterJet(pl.kind)) ? ` (boost ${Math.round(pl.abFuel * 100)}%)` : ''); $('pBombs').textContent = pl.bombs; $('pHp').textContent = Math.max(0, Math.round(pl.hp / pl.maxHp * 100)) + '%';
     const ck = planeView === 'cockpit';
-    $('pTip').textContent = IS_TOUCH ? (pl.onGround ? (pl.speed < 24 ? 'Hold THR + to speed up' : 'Pull the stick DOWN to lift off!') : 'Stick: pitch and roll   FIRE guns   BOMB   USE bails out')
+    $('pTip').textContent = sf ? (IS_TOUCH ? (pl.onGround ? 'THR + lifts you straight up' : 'Stick: point the ship   FIRE lasers   BOMB missile   THR - to stop and hover   USE jumps out') : pl.onGround ? 'Shift lifts you straight up off the ground' : `Mouse: point the ship   Shift/C thrust (C all the way stops you in mid air, hold it to land)   Q/E slide   Click lasers   Right click seeker missile   V views   F jump out`)
+      : IS_TOUCH ? (pl.onGround ? (pl.speed < 24 ? 'Hold THR + to speed up' : 'Pull the stick DOWN to lift off!') : 'Stick: pitch and roll   FIRE guns   BOMB   USE bails out')
       : pl.onGround ? (pl.speed < 24 ? 'Hold Shift to speed up (C to slow down)' : ck ? 'Look up (or press S) to lift off!' : mouseFly() ? 'Pull the mouse back (or press S) to lift off!' : 'Press S to lift off!')
       : pl.pullUp ? 'PULL UP! Ground ahead' : (ck || mouseFly()) ? `Mouse: steer where you ${ck ? 'look' : 'point'}   Shift/C throttle   Click guns   Right click ${isFighterJet(pl.kind) ? 'guided missile' : 'bomb'}   V views   F bail out` : `W/S pitch   A/D roll   Q/E rudder   Shift/C throttle   Space guns   X ${isFighterJet(pl.kind) ? 'missile' : 'bomb'}   V cockpit   F bail out`;
     $('pTip').style.color = pl.pullUp ? '#ff6b5a' : '';

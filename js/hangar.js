@@ -66,11 +66,11 @@ function buildPlaneHangar(x, z, face, team, runway) {
   if (typeof terrainEdit === 'function') terrainEdit(x - W / 2 - 8, x + W / 2 + 8, z - W / 2 - 8, z + W / 2 + 8, (px, pz, hh) => lerp(hh, y + 0.5, smooth(W / 2 + 8, W / 2, Math.max(Math.abs(px - x), Math.abs(pz - z)))));
   if (typeof clearAround === 'function') clearAround(new THREE.Vector3(x, y, z), 0, W / 2 + 6);   // trees standing where it goes are cleared
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = face; g.userData.settleSkip = true; scene.add(g);
-  const P = new Part(), G = new Part(), wall = 0x7c8466, steel = 0x5a5e62, conc = 0x6e706c;
+  const P = new Part(), G = new Part(), wall = MOON ? 0xe8ebef : 0x7c8466, steel = MOON ? 0xb8bec6 : 0x5a5e62, conc = MOON ? 0x9ea3aa : 0x6e706c;   // (white on the Moon)
   P.box(W, 0.6, D, conc, 0, 0.32, 0);                                                     // floor, flush with the levelled ground
   for (let i = 0; i < 12; i++) { const a = Math.PI * i / 12, b = Math.PI * (i + 1) / 12, R = W / 2;   // arched roof panels
     const ax = Math.cos(a) * R, ay = Math.sin(a) * H, bx = Math.cos(b) * R, by = Math.sin(b) * H, mx = (ax + bx) / 2, my = (ay + by) / 2, len = Math.hypot(bx - ax, by - ay);
-    P.box(len + 0.2, 0.3, D, i % 2 ? wall : 0x727a5e, mx, my + 0.6, 0, 0, 0, Math.atan2(by - ay, bx - ax)); }
+    P.box(len + 0.2, 0.3, D, i % 2 ? wall : MOON ? 0xd4d9df : 0x727a5e, mx, my + 0.6, 0, 0, 0, Math.atan2(by - ay, bx - ax)); }
   for (let i = -2; i <= 2; i++) P.box(0.4, 0.4, D, steel, i * 6, H - Math.abs(i) * 1.2 + 0.5, 0);   // roof beams
   P.box(W, H, 0.4, wall, 0, H / 2 + 0.6, D / 2);                                          // back wall (the arch's end)
   P.box(6, 1.4, 0.2, 0x2a6a3a, 0, H - 1.5, -D / 2 + 0.3);                                  // sign over the door

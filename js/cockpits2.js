@@ -112,18 +112,42 @@ function ckFutureStatus(c, r, S) {   // the middle screen: speed and height, thr
   const bx = 12, by = h - 22, bw = w - 24; c.fillStyle = 'rgba(90,208,255,0.15)'; c.fillRect(bx, by, bw, 10); c.fillStyle = '#5ad0ff'; c.fillRect(bx, by, bw * S.thr, 10); ckFont(c, 10, 700); c.fillStyle = '#9fe6ff'; c.textAlign = 'left'; c.fillText('THRUST ' + Math.round(S.thr * 100) + '%', bx, by - 10);
   ckFont(c, 12, 800); c.textAlign = 'right'; c.fillStyle = '#ffffff'; c.fillText(String(Math.round(S.hdg)).padStart(3, '0') + '°', w - 12, 18);
 }
+// No jet parts here: no stick between the knees, no throttle lever, no HUD glass, no canopy frame. You sit in a
+// white moulded pod behind a wide window held by two thick pillars, under an overhead console. You fly with two
+// hand controllers on the armrests, the dashboard is black glass with screens, two holographic panels float either
+// side, and a small blue holo ring marks where the lasers go.
+function ckHoloPanel(K, w, h, pos, rotY, paint) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = Math.round(256 * h / w); const c = cv.getContext('2d'); paint(c, cv.width, cv.height);
+  const tx = new THREE.CanvasTexture(cv); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.set(...pos); m.rotation.y = rotY; K.g.add(m); return m;
+}
 CK.defs.starfighter = {
   build(K) {
-    const W = 0xeef1f4, W2 = 0xdde2e8, W3 = 0xc9d0d8;
+    const W = 0xeef1f4, W2 = 0xdde2e8, W3 = 0xc9d0d8, S = K.S;
     ckJetTub(K, { wall: W, sill: 0xf8f9fb, cons: W2, dark: W3, hw: 0.68, noHandle: true });
-    const S = K.S;
-    S.box(0.56, 1.1, 0.12, W2, 0, 1.35, 0.2); S.box(0.56, 0.12, 0.56, W2, 0, 0.82, -0.1); S.box(0.06, 1.0, 0.13, 0x2f6fe0, 0, 1.38, 0.19);   // a white seat with a blue stripe
-    ckStick(K, true); ckThrottle(K, 1); ckBow(K, { col: W, t: 0.03 });
-    ckHud(K, { w: 0.5, h: 0.4, tint: 0x6fd8ff, op: 0.1, col: W3 });
-    // glowing strips along the sills and under the dashboard
-    const glow = new THREE.MeshBasicMaterial({ color: 0x5ad0ff });
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 2.3), glow); m.position.set(s * 0.64, 1.335, -0.45); K.g.add(m); const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 1.3), glow); m2.position.set(s * 0.43, 1.07, 0); K.g.add(m2); }
-    const gb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.01, 0.01), glow); gb.position.set(0, 0.83, -0.86); K.g.add(gb);
+    S.box(0.6, 1.15, 0.14, W2, 0, 1.36, 0.21); S.box(0.6, 0.14, 0.6, W2, 0, 0.82, -0.1); S.box(0.07, 1.05, 0.15, 0x2f6fe0, 0, 1.38, 0.2); S.box(0.62, 0.3, 0.2, W, 0, 2.0, 0.2);   // a white pod seat with a head pad
+    // the window pillars, the frame along the top of the window and the overhead console
+    for (const sd of [-1, 1]) { const L = 1.05, b = new THREE.BoxGeometry(0.07, L, 0.1); b.rotateX(0.5); b.rotateZ(sd * 0.12); S.add(b, W, sd * 0.69, 1.78, -1.05); }
+    S.box(1.5, 0.1, 0.16, W, 0, 2.24, -0.78); S.box(1.2, 0.08, 0.9, W2, 0, 2.3, 0.2); S.box(0.9, 0.05, 0.6, 0x0b1016, 0, 2.255, 0.2);
+    // armrests with the two hand controllers
+    for (const sd of [-1, 1]) { S.box(0.16, 0.08, 0.6, W, sd * 0.43, 1.06, 0.02); S.cyl(0.035, 0.045, 0.16, W2, sd * 0.43, 1.18, -0.16, -0.25, 0, 0, 1, 10); S.box(0.06, 0.04, 0.08, W, sd * 0.43, 1.27, -0.19); }
+    const glow = new THREE.MeshBasicMaterial({ color: 0x5ad0ff }), gx = (gw, gh, gd, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), glow); m.position.set(x, y, z); K.g.add(m); };
+    for (const sd of [-1, 1]) { gx(0.012, 0.012, 2.3, sd * 0.64, 1.335, -0.45); gx(0.012, 0.012, 1.3, sd * 0.43, 1.11, 0); gx(0.03, 0.02, 0.03, sd * 0.43, 1.295, -0.19); }
+    gx(1.2, 0.01, 0.01, 0, 0.83, -0.86); gx(1.3, 0.01, 0.01, 0, 2.185, -0.72); for (let i = -2; i <= 2; i++) gx(0.08, 0.006, 0.05, i * 0.17, 2.229, 0.2);
+    // the holo ring gunsight, out in front
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.034, 32), new THREE.MeshBasicMaterial({ color: 0x6fe8ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); ring.position.set(0, CK.eye.y, -1.5); K.g.add(ring);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.004, 10), ring.material); dot.position.set(0, CK.eye.y, -1.5); K.g.add(dot);
+    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.002), ring.material); t.position.set(Math.cos(a) * 0.045, CK.eye.y + Math.sin(a) * 0.045, -1.5); t.rotation.z = a; K.g.add(t); }
+    // two holographic panels floating either side
+    ckHoloPanel(K, 0.3, 0.2, [-0.5, 1.58, -0.85], 0.55, (c, w, h) => {
+      c.strokeStyle = '#5ad0ff'; c.lineWidth = 2; ckRR(c, 2, 2, w - 4, h - 4, 10); c.stroke(); ckFont(c, 15, 800); c.fillStyle = '#9fe6ff'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('SHIELDS', 12, 10);
+      for (let i = 0; i < 3; i++) { c.strokeStyle = 'rgba(90,208,255,' + (0.9 - i * 0.25) + ')'; c.beginPath(); c.ellipse(w / 2, h * 0.62, 38 + i * 16, 22 + i * 10, 0, 0, Math.PI * 2); c.stroke(); }
+      c.fillStyle = '#cff4ff'; c.beginPath(); c.moveTo(w / 2, h * 0.62 - 14); c.lineTo(w / 2 + 16, h * 0.62 + 10); c.lineTo(w / 2, h * 0.62 + 4); c.lineTo(w / 2 - 16, h * 0.62 + 10); c.closePath(); c.fill();
+    });
+    ckHoloPanel(K, 0.3, 0.2, [0.5, 1.58, -0.85], -0.55, (c, w, h) => {
+      c.strokeStyle = '#5ad0ff'; c.lineWidth = 2; ckRR(c, 2, 2, w - 4, h - 4, 10); c.stroke(); ckFont(c, 15, 800); c.fillStyle = '#9fe6ff'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('WEAPONS', 12, 10);
+      ckFont(c, 12, 700); for (const [k, t] of [[0, 'TWIN LASERS   READY'], [1, 'SEEKER MISSILES'], [2, 'TARGET LOCK  AUTO']]) { c.fillStyle = k === 0 ? '#7af0ff' : '#5ab0d8'; c.fillText(t, 14, 40 + k * 24); c.fillRect(14, 56 + k * 24, (w - 28) * (k === 1 ? 0.6 : 1), 3); }
+    });
     ckJetPanel(K, (c, P, S) => {
       c.fillStyle = '#e9edf1'; c.fillRect(0, 0, 1024, 512);
       const gg = c.createLinearGradient(0, 0, 0, 512); gg.addColorStop(0, '#0b1016'); gg.addColorStop(1, '#05080c'); c.fillStyle = gg; ckRR(c, 40, 10, 944, 470, 26); c.fill();   // the black glass
@@ -133,10 +157,9 @@ CK.defs.starfighter = {
       ckLiveScr(P, L, '#020910', (c, r, S) => pgRadar(c, r, '#5ad0ff', S, 'SENSORS'));
       P.live(M.x, M.y, M.w, M.h, (c, S) => ckFutureStatus(c, { w: M.w, h: M.h }, S));
       ckLiveScr(P, R, '#020910', (c, r, S) => pgTsd(c, r, S, { ring: '#5ad0ff', title: 'TACTICAL' }));
-      ckFutureKeys(c, 70, 374, 8, 98, 34, 11, ['SHIELD', 'LASERS', 'TARGET', 'COMMS', 'NAV', 'LIGHTS', 'DAMPERS', 'EJECT'], '#5ad0ff');
+      ckFutureKeys(c, 70, 374, 8, 98, 34, 11, ['SHIELD', 'LASERS', 'TARGET', 'COMMS', 'NAV', 'LIGHTS', 'DAMPERS', 'WARP'], '#5ad0ff');
       ckFutureKeys(c, 70, 422, 5, 160, 34, 21, ['POWER 100%', 'COOLANT OK', 'O2 98%', 'GRAV 0.17 G', 'LINK: BASE'], '#7fe8ff');
     });
-    // touch screens on the side consoles
     for (const s of [-1, 1]) K.panel(128, 512, 0.23, 0.92, [s * (0.68 - 0.17), 1.062, -0.02], [-Math.PI / 2, 0, 0], (c) => {
       c.fillStyle = '#dfe4ea'; c.fillRect(0, 0, 128, 512); c.fillStyle = '#060b10'; ckRR(c, 8, 8, 112, 496, 12); c.fill();
       ckFutureKeys(c, 18, 22, 1, 92, 40, 0, [s > 0 ? 'WEAPONS' : 'ENGINES'], '#5ad0ff');

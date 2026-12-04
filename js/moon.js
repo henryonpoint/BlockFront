@@ -209,13 +209,18 @@ function moonSolar(K, x, z, n, alongX) {
     K.circ(px, pz, 0.4, y + 2.4);
   }
 }
+// a light mast from the future: a hexagonal plinth, a tapering white column with dark bands and glowing rings, a lamp pod
+// (or a dish) at the top and a red light. (The glowing parts all go into one shared glow mesh, MGLOW.)
+const MGLOW = new Part();
 function moonMast(K, x, z, h, dish) {
-  const y = heightAt(x, z) - 0.2;
-  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.beam(V3(x + sx * 0.9, y, z + sz * 0.9), V3(x + sx * 0.18, y + h, z + sz * 0.18), 0.14, MNC.grey);
-  for (let t = 0.12; t < 0.95; t += 0.17) { const w = lerp(0.9, 0.18, t), yy = y + h * t, c = [[-w, -w], [w, -w], [w, w], [-w, w]]; for (let i = 0; i < 4; i++) { K.beam(V3(x + c[i][0], yy, z + c[i][1]), V3(x + c[(i + 1) % 4][0], yy, z + c[(i + 1) % 4][1]), 0.08, MNC.grey); K.beam(V3(x + c[i][0], yy, z + c[i][1]), V3(x + lerp(0.9, 0.18, t + 0.17) * Math.sign(c[(i + 1) % 4][0]), yy + h * 0.17, z + lerp(0.9, 0.18, t + 0.17) * Math.sign(c[(i + 1) % 4][1])), 0.06, MNC.shade); } }
-  K.P.ball(0.3, MNC.red, x, y + h + 0.3, z);
-  if (dish) { const g = new THREE.SphereGeometry(dish, 14, 5, 0, Math.PI * 2, 0, 1.05); g.rotateX(-2.3); K.P.add(g, MNC.white, x, y + h * 0.82, z + 0.9, 0, 0.9, 0); K.P.cyl(0.05, 0.05, dish * 0.9, MNC.dark, x + 0.7, y + h * 0.82 + 0.5, z + 1.3, 0.8, 0.9, 0); }
-  K.circ(x, z, 1.2, y + h);
+  const y = heightAt(x, z) - 0.2, P = K.P;
+  P.cyl(1.1, 1.3, 0.8, MNC.dark, x, y + 0.4, z, 0, 0, 0, 1, 6); P.cyl(0.9, 1.0, 0.4, MNC.shade, x, y + 1.0, z, 0, 0, 0, 1, 6);
+  P.cyl(0.22, 0.5, h, MNC.white, x, y + h / 2 + 0.8, z, 0, 0, 0, 1, 12);
+  for (let k = 1; k <= 3; k++) { const t = k / 4, r = lerp(0.5, 0.22, t) + 0.03, yy = y + 0.8 + h * t; P.cyl(r + 0.02, r + 0.02, 0.35, MNC.dark, x, yy, z, 0, 0, 0, 1, 12); MGLOW.cyl(r + 0.05, r + 0.05, 0.08, 0x5ad0ff, x, yy + 0.24, z, 0, 0, 0, 1, 12); }
+  if (dish) { const g = new THREE.SphereGeometry(dish, 16, 5, 0, Math.PI * 2, 0, 1.05); g.rotateX(-2.3); P.add(g, MNC.white, x, y + h * 0.82, z + 0.9, 0, 0.9, 0); P.cyl(0.05, 0.05, dish * 0.9, MNC.dark, x + 0.7, y + h * 0.82 + 0.4, z + 1.3, 0.9, 0.9, 0); MGLOW.ball(0.12, 0x5ad0ff, x + 0.9, y + h * 0.82 + 0.6, z + 1.6); }
+  else { P.box(1.6, 0.5, 0.9, MNC.shade, x, y + h + 0.9, z); MGLOW.box(1.4, 0.3, 0.05, 0xfff4d0, x, y + h + 0.9, z - 0.47); MGLOW.box(1.4, 0.3, 0.05, 0xfff4d0, x, y + h + 0.9, z + 0.47); }   // the lamp pod
+  MGLOW.ball(0.22, 0xff3a2a, x, y + h + 1.45, z);
+  K.circ(x, z, 1.3, y + h);
 }
 function moonTank(K, x, z, r) {
   const y = heightAt(x, z);
@@ -370,36 +375,41 @@ if (typeof makeVehicleModel === 'function') {
     if (type === 'megadozer') return moonMegaDozerModel(team);
     if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
     const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-    // a sleek hover bike from the future: one smooth white hull you lie along like a racing bike, a raised cowl with a
-    // tinted screen, two thruster pods at the back with blue glowing rings, twin laser cannons under the nose, and glowing lines down its sides
-    const geo = vcached('spacebike5' + team, () => {
-      const p = new Part(), K = p2Kit(p), W = 0xf2f4f7, W2 = 0xd6dbe2, D = 0x22252a, T = P.team;
-      K.body([[0.02, -1.6], [0.16, -1.48], [0.27, -1.2], [0.34, -0.75], [0.37, -0.2], [0.36, 0.4], [0.31, 0.9], [0.22, 1.25], [0.08, 1.45]], 1.0, 0.82, W, 18, 0, 0.66);   // the hull
-      p.add(new THREE.SphereGeometry(0.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), W2, 0, 0.84, -0.78, 0, 0, 0, 0.62, 0.62, 1.15);   // the raised cowl
-      const sc = new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4); sc.rotateX(-0.5); p.add(sc, 0x1d4a66, 0, 0.96, -0.86, 0, 0, 0, 0.5, 0.48, 0.75);   // the tinted screen
-      p.box(0.34, 0.07, 0.8, D, 0, 1.0, 0.25); p.box(0.36, 0.05, 0.82, T, 0, 0.97, 0.25);   // the saddle
+    // an angular black hover bike with neon green edges: the outline of a sport motorbike (low pointed nose, a raised
+    // cowl with a smoked screen, a tank, the seat, a kicked-up tail) cut in hard flat facets, with no wheels: two
+    // hexagonal thrusters at the back, twin cannons under the nose, green light along every edge and underneath, and a
+    // small team chevron on the tail
+    const PROF = [[-1.58, 0.56], [-1.36, 0.86], [-0.98, 1.2], [-0.64, 1.13], [-0.34, 1.06], [0.06, 1.03], [0.16, 0.96], [0.76, 0.99], [1.06, 1.1], [1.48, 1.15], [1.54, 1.01], [1.2, 0.88], [0.72, 0.62], [0.2, 0.43], [-0.6, 0.38], [-1.12, 0.42], [-1.48, 0.49]];
+    const geo = vcached('spacebike6' + team, () => {
+      const p = new Part(), B = 0x141518, B2 = 0x26282d, D = 0x0c0d0f, T = P.team;
+      const ext = (pts, w, col, sc = 1) => { const sh = new THREE.Shape(); pts.forEach(([z, y], k) => k ? sh.lineTo(-z, y) : sh.moveTo(-z, y)); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-w / 2, 0, 0); if (sc !== 1) g.scale(1, sc, 1); p.add(g, col, 0, 0, 0); };
+      ext(PROF, 0.42, B);   // the main hull, in hard facets
+      ext([[-1.4, 0.5], [-1.2, 0.84], [-0.7, 0.92], [-0.1, 0.78], [0.3, 0.5], [-0.6, 0.42]], 0.62, B2);   // the wider side fairings
+      ext([[0.2, 0.98], [0.78, 1.0], [0.98, 1.08], [0.9, 1.11], [0.2, 1.05]], 0.36, D);   // the seat
+      const ws = new THREE.BoxGeometry(0.36, 0.03, 0.42); ws.rotateX(0.75); p.add(ws, 0x1e3328, 0, 1.24, -0.88);   // the smoked screen
       for (const sx of [-1, 1]) {
-        p.cyl(0.17, 0.2, 1.05, W2, sx * 0.42, 0.55, 0.75, Math.PI / 2, 0, 0, 1, 14); p.cyl(0.21, 0.21, 0.08, D, sx * 0.42, 0.55, 1.27, Math.PI / 2, 0, 0, 1, 14);   // thruster pods
-        p.box(0.22, 0.05, 0.5, W, sx * 0.3, 0.55, 0.55, 0, 0, sx * 0.15);   // the struts joining them to the hull
-        p.cyl(0.04, 0.04, 0.95, D, sx * 0.14, 0.45, -1.5, Math.PI / 2, 0, 0, 1, 8);   // the twin laser cannons
-        p.box(0.03, 0.18, 0.45, T, sx * 0.355, 0.78, -0.25, 0, 0, sx * 0.25);   // team flashes on the sides
-        p.box(0.08, 0.05, 0.16, D, sx * 0.28, 1.12, -0.42);   // grips
+        p.cyl(0.19, 0.19, 0.9, B2, sx * 0.4, 0.62, 0.92, Math.PI / 2, 0, 0, 1, 6); p.cyl(0.2, 0.2, 0.06, D, sx * 0.4, 0.62, 1.38, Math.PI / 2, 0, 0, 1, 6);   // hexagonal thrusters
+        p.box(0.2, 0.06, 0.5, B, sx * 0.27, 0.62, 0.75, 0, 0, sx * 0.2);
+        p.box(0.05, 0.05, 1.0, D, sx * 0.13, 0.43, -1.55);   // the twin cannons
+        p.box(0.1, 0.05, 0.2, D, sx * 0.27, 1.16, -0.5); p.box(0.3, 0.03, 0.03, D, sx * 0.15, 1.15, -0.55);   // grips and bars
+        const ch = new THREE.BoxGeometry(0.02, 0.07, 0.24); ch.rotateX(0.5); p.add(ch, T, sx * 0.215, 1.02, 1.2); const ch2 = new THREE.BoxGeometry(0.02, 0.07, 0.24); ch2.rotateX(-0.5); p.add(ch2, T, sx * 0.215, 1.02, 1.04);   // the team chevron
       }
-      K.fin([[1.0, 0.85], [1.38, 0.85], [1.44, 1.08], [1.24, 1.08]], 0, 0.04, T);   // a little tail fin
-      p.box(0.1, 0.08, 0.04, MNC.lamp, 0, 0.62, -1.55);   // the headlight in the nose
       return p;
     });
     const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
-    const gl = new Part();
+    const gl = new Part(), NG = 0x39ff6a;
+    const edge = (z0, y0, z1, y1, x, t = 0.022) => { const L = Math.hypot(z1 - z0, y1 - y0); if (L < 0.01) return; const b = new THREE.BoxGeometry(t, t, L); b.rotateX(-Math.atan2(y1 - y0, z1 - z0)); gl.add(b, NG, x, (y0 + y1) / 2, (z0 + z1) / 2); };
     for (const sx of [-1, 1]) {
-      gl.cyl(0.16, 0.16, 0.03, 0x8fd8ff, sx * 0.42, 0.55, 1.32, Math.PI / 2, 0, 0, 1, 14);   // the thruster rings glowing
-      gl.box(0.012, 0.02, 1.9, 0x5ad0ff, sx * 0.372, 0.66, -0.15);   // the glowing lines down each side
-      gl.cyl(0.035, 0.035, 0.02, 0x7af0ff, sx * 0.14, 0.45, -1.98, Math.PI / 2, 0, 0, 1, 8);   // cannon tips
+      for (let k = 0; k < PROF.length; k++) { const a = PROF[k], b = PROF[(k + 1) % PROF.length]; edge(a[0], a[1], b[0], b[1], sx * 0.214); }   // neon round the whole outline, both sides
+      edge(-1.2, 0.84, -0.1, 0.78, sx * 0.315); edge(-0.1, 0.78, 0.3, 0.5, sx * 0.315);   // and along the fairings
+      gl.cyl(0.15, 0.15, 0.03, NG, sx * 0.4, 0.62, 1.42, Math.PI / 2, 0, 0, 1, 6);   // the thruster cores
+      gl.box(0.04, 0.04, 0.03, NG, sx * 0.13, 0.43, -2.06);   // cannon tips
     }
-    gl.box(0.4, 0.015, 1.2, 0x58c8ff, 0, 0.36, -0.1);   // the hover glow underneath
+    gl.box(0.3, 0.012, 1.5, NG, 0, 0.37, -0.2);   // the hover glow underneath
+    gl.box(0.12, 0.04, 0.03, 0xe8fff0, 0, 0.6, -1.56);   // the headlight
     body.add(new THREE.Mesh(gl.build(), typeof VEH_GLOW !== 'undefined' ? VEH_GLOW : new THREE.MeshBasicMaterial({ vertexColors: true })));
     const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [new THREE.Object3D(), new THREE.Object3D()] };
-    body.add(out.rotor, out.tail, ...out.pods); out.pods[0].position.set(-0.14, 0.45, -1.9); out.pods[1].position.set(0.14, 0.45, -1.9);
+    body.add(out.rotor, out.tail, ...out.pods); out.pods[0].position.set(-0.13, 0.43, -2.0); out.pods[1].position.set(0.13, 0.43, -2.0);
     g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
     return out;
   };
@@ -518,6 +528,7 @@ function buildMoonVents() {
   });
 }
 function updateMoon(dt) {
+  if (!MOONC.glowDone) { MOONC.glowDone = true; const gm = new THREE.Mesh(MGLOW.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); gm.userData.kept = true; scene.add(gm); }
   updateMoonRes(dt);
   updateMoonMining(dt);
   const t = simTime;
@@ -678,17 +689,21 @@ function moonDozerModel(team) {
 const _zAxis = new THREE.Vector3(0, 0, 1), _mssv = new THREE.Vector3();
 const MOON_MEGA = [], MOON_SHUTTLES = [];
 const MOON_BLINK = new THREE.MeshBasicMaterial({ color: 0xff2a1a }), MOON_DOZERS = [], MOON_STARS = [];
-function moonLatticeTower(K, x, z, h) {   // a tall radio tower: four legs leaning in, cross bracing, dishes, and a red light on top
-  const y = heightAt(x, z) - 0.3, w = 3.2, legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  for (const [sx, sz] of legs) K.beam(V3(x + sx * w, y, z + sz * w), V3(x + sx * 0.5, y + h, z + sz * 0.5), 0.3, MNC.grey);
-  for (let k = 0; k < 7; k++) {
-    const t0 = k / 7, t1 = (k + 1) / 7, a = lerp(w, 0.5, t0), b = lerp(w, 0.5, t1), y0 = y + h * t0, y1 = y + h * t1;
-    for (let i = 0; i < 4; i++) { const [ax, az] = legs[i], [bx, bz] = legs[(i + 1) % 4]; K.beam(V3(x + ax * a, y0, z + az * a), V3(x + bx * b, y1, z + bz * b), 0.12, MNC.shade); K.beam(V3(x + ax * b, y1, z + az * b), V3(x + bx * b, y1, z + bz * b), 0.12, MNC.shade); }
+function moonLatticeTower(K, x, z, h) {   // a communications spire: a white tapering tower with three blades round its foot, glowing bands, an antenna crown and a blinking light
+  const y = heightAt(x, z) - 0.3, P = K.P;
+  P.cyl(3.2, 3.8, 1.2, MNC.dark, x, y + 0.6, z, 0, 0, 0, 1, 6);   // the plinth
+  P.cyl(0.45, 1.5, h, MNC.white, x, y + h / 2 + 1.2, z, 0, 0, 0, 1, 14);   // the spire
+  for (let i = 0; i < 3; i++) {   // the three blades, with a glowing edge up each
+    const a = i * Math.PI * 2 / 3, bx = Math.sin(a), bz = Math.cos(a), sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(3.4, 0); sh.lineTo(1.3, h * 0.42); sh.lineTo(0, h * 0.46); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); g.translate(0, 0, -0.15); g.rotateY(a - Math.PI / 2); P.add(g, MNC.shade, x, y + 1.2, z);
+    const L = Math.hypot(2.1, h * 0.42), eg = new THREE.BoxGeometry(0.08, L, 0.34); eg.rotateZ(Math.atan2(2.1, h * 0.42)); eg.rotateY(a - Math.PI / 2); MGLOW.add(eg, 0x5ad0ff, x + bx * 2.35, y + 1.2 + h * 0.21, z + bz * 2.35);
   }
-  K.P.cyl(0.1, 0.1, 6, MNC.white, x, y + h + 3, z);
-  for (const [a, e] of [[0.6, 0.62], [2.8, 0.5]]) { const d = new THREE.SphereGeometry(1.4, 12, 5, 0, Math.PI * 2, 0, 0.9); d.rotateX(-Math.PI / 2 + e); d.rotateY(a); K.P.add(d, MNC.white, x + Math.sin(a) * 1.2, y + h * 0.72, z + Math.cos(a) * 1.2); }
-  K.circ(x, z, w * 0.8, y + h);
-  const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), MOON_BLINK); l.position.set(x, y + h + 6.2, z); l.userData.kept = true; scene.add(l);
+  for (const t of [0.5, 0.66, 0.82]) { const r = lerp(1.5, 0.45, t) + 0.04; P.cyl(r + 0.05, r + 0.05, 0.6, MNC.dark, x, y + 1.2 + h * t, z, 0, 0, 0, 1, 14); MGLOW.cyl(r + 0.08, r + 0.08, 0.12, 0x5ad0ff, x, y + 1.6 + h * t, z, 0, 0, 0, 1, 14); }
+  P.cyl(1.6, 1.6, 0.25, MNC.shade, x, y + 1.2 + h * 0.74, z, 0, 0, 0, 1, 14);   // a ring platform
+  for (const [a, e] of [[0.6, 0.62], [2.8, 0.5], [4.6, 0.55]]) { const d = new THREE.SphereGeometry(1.2, 12, 5, 0, Math.PI * 2, 0, 0.9); d.rotateX(-Math.PI / 2 + e); d.rotateY(a); P.add(d, MNC.white, x + Math.sin(a) * 1.4, y + 1.2 + h * 0.74 + 0.9, z + Math.cos(a) * 1.4); }
+  for (let i = 0; i < 4; i++) P.cyl(0.05, 0.05, 5 - i, MNC.grey, x + Math.sin(i * 1.57) * 0.25, y + h + 1.2 + (5 - i) / 2, z + Math.cos(i * 1.57) * 0.25);   // the antenna crown
+  K.circ(x, z, 1.6, y + h);
+  const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), MOON_BLINK); l.position.set(x, y + h + 6.4, z); l.userData.kept = true; scene.add(l);
 }
 function moonRefinery(K, x, z, s) {   // s: +1 faces south, -1 faces north (towards the middle)
   const y = heightAt(x, z) - 0.4, P = K.P;

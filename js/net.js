@@ -152,9 +152,9 @@ function buildWorld2() {
 }
 
 // ---------- connecting ----------
-const GAME_BUILD = 118;   // bump when vehicles or the world change, so mismatched versions never mix
+const GAME_BUILD = 119;   // bump when vehicles or the world change, so mismatched versions never mix
 // the version number on the start screen and pause menu, so everyone can check they are on the same one
-const GAME_DATE = 'Dec 3, 2026';
+const GAME_DATE = 'Dec 4, 2026';
 setTimeout(() => { const v = document.getElementById('verTag'); if (v) v.textContent = `Version ${GAME_BUILD}  \u00b7  ${GAME_DATE}`; const p = document.getElementById('verPause'); if (p) p.textContent = `Version ${GAME_BUILD}`; }, 0);
 // field diagnostics, shown in the pause menu so a player who froze can read out what happened
 const NETDIAG = { gaps: [], fails: 0 };
