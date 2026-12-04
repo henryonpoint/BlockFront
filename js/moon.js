@@ -361,7 +361,7 @@ function buildMoonVehicles() {
 }
 // ---------- lasers and suit sleeves ----------
 // Every bullet gun becomes a laser here: same slots and strength, new name, a beam in the team's colour and a laser sound.
-const MOON_BUGGY_LIFT = 0.42;
+const MOON_BUGGY_LIFT = 0.95;
 if (typeof VTYPES !== 'undefined') VTYPES.rover6 = {   // the assault rover: six big wheels, six seats, four gun posts
   name: 'Assault rover', hp: 900, maxSpeed: 30, accel: 12, turn: 1.5, radius: 2.6, len: 6.6, wid: 3.4, bulletMult: 0.5, expMult: 0.8, camDist: 12,
   seats: [{ p: [-0.55, 1.55, -1.7], role: 'drive', pose: 'sit', exposed: true }, { p: [0, 1.75, -0.6], role: 'gun', pose: 'stand', exposed: true },
@@ -386,7 +386,7 @@ if (MOON && typeof WEAPONS !== 'undefined') {
   // moon buggies sit up on big balloon tyres: the seats and the gun go up with the body
   // everything on the Moon is from the future: the rovers and armour are white, with only their team colour on them
   if (typeof VPAINT !== 'undefined') { Object.assign(VPAINT.blue, { a: 0xdfe3e8, b: 0xbcc3cc, c: 0xf2f4f6 }); Object.assign(VPAINT.red, { a: 0xe2e0de, b: 0xc4c0bc, c: 0xf4f2f0 }); if (VPAINT.green) Object.assign(VPAINT.green, { a: 0xdfe3df, b: 0xbcc4bc, c: 0xf2f4f2 }); if (VPAINT.yellow) Object.assign(VPAINT.yellow, { a: 0xe4e2da, b: 0xc6c2b4, c: 0xf4f3ee }); }
-  if (VTYPES.buggy) { for (const S of VTYPES.buggy.seats) S.p = [S.p[0], S.p[1] + MOON_BUGGY_LIFT, S.p[2]]; VTYPES.buggy.camDist = 9; }
+  if (VTYPES.buggy) { for (const S of VTYPES.buggy.seats) S.p = [S.p[0], S.p[1] + MOON_BUGGY_LIFT, S.p[2]]; VTYPES.buggy.camDist = 11; }
   for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank'], ['spacebike', 'Space bike'], ['cart', 'Maglev pod'], ['rover6', 'Assault rover']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
 }
 // ===================== more for the Moon: space bikes, starfighters, gas vents, and old visitors =====================
@@ -399,10 +399,10 @@ if (typeof makeVehicleModel === 'function') {
   const makeVehicleModelPreMoon = makeVehicleModel;
   makeVehicleModel = function (type, team) {
     if (type === 'buggy' && MOON) {   // big fat tyres, the body lifted up between them
-      const o = makeVehicleModelPreMoon(type, team), L = MOON_BUGGY_LIFT, K = 1.85;
+      const o = makeVehicleModelPreMoon(type, team), L = MOON_BUGGY_LIFT, K = 2.7;
       o.body.position.y = 0; o.g.children.forEach(c => { if (c !== o.body) c.position.y += L; });
       for (const c of o.body.children) if (o.wheels.indexOf(c) < 0) c.position.y += L;
-      for (const w of o.wheels) { const r = w.position.y; w.scale.setScalar(K); w.position.y = r * K; w.position.x += Math.sign(w.position.x) * 0.38; }
+      for (const w of o.wheels) { const r = w.position.y; w.scale.setScalar(K); w.position.y = r * K; w.position.x += Math.sign(w.position.x) * 0.8; }
       if (o.mgBase) o.mgBase += L;
       return o;
     }
@@ -568,6 +568,7 @@ function updateMoon(dt) {
   if (typeof updateForts === 'function') updateForts(dt);
   if (!MOONC.glowDone) { MOONC.glowDone = true; const gm = new THREE.Mesh(MGLOW.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); gm.userData.kept = true; scene.add(gm); }
   updateMoonRes(dt);
+  updateMoonBolts(dt);
   updateMoonMining(dt);
   const t = simTime;
   for (const v of MOON_VENTS) {
@@ -962,4 +963,45 @@ function moonRover6Model(team) {
   body.add(out.rotor, out.tail);
   g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
   return out;
+}
+// ===================== laser carts: maglev bolts racing through the tunnels =====================
+// Eight driverless carts streak along the maglev lane at about 100 m/s, glowing, with a light trail. Anyone standing in
+// the middle lane when one comes through is killed; the walkways either side are safe. They pick a random way at each
+// junction. (Each computer runs its own, just for show and danger: they are not sent online.)
+const MOON_BOLTS = [];
+let _boltGeo = null;
+function moonBoltMesh() {
+  if (!_boltGeo) { const p = new Part(); p.box(1.3, 0.9, 4.2, 0xeaf6ff, 0, 0, 0); p.add(new THREE.SphereGeometry(0.65, 12, 8), 0xeaf6ff, 0, 0, -2.1, 0, 0, 0, 1, 0.7, 1.4); p.add(new THREE.SphereGeometry(0.65, 12, 8), 0xeaf6ff, 0, 0, 2.1, 0, 0, 0, 1, 0.7, 1.0); p.box(1.34, 0.12, 4.0, 0x2fd8ff, 0, -0.1, 0); p.box(1.0, 0.25, 0.8, 0x1d3a50, 0, 0.42, -1.4); _boltGeo = p.build(); }
+  const g = new THREE.Group(); g.add(new THREE.Mesh(_boltGeo, VEH_GLOW));
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 1), new THREE.MeshBasicMaterial({ color: 0x5ad0ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })); tr.scale.z = 14; tr.position.z = 9.2; g.add(tr);
+  g.userData.kept = true; scene.add(g); return g;
+}
+function updateMoonBolts(dt) {
+  if (typeof TNODES === 'undefined' || TNODES.size < 3) return;
+  if (!MOON_BOLTS.length) {
+    const keys = [...TNODES.keys()].filter(k => TNODES.get(k).edges.length);
+    for (let i = 0; i < 8; i++) { const a = keys[(i * 37 + 11) % keys.length], e = TNODES.get(a).edges[0]; MOON_BOLTS.push({ a, b: e[0], t: 0, g: moonBoltMesh(), sp: 90 + i * 4, warnT: 0 }); }
+  }
+  const host = !net.active || net.isHost;
+  for (const B of MOON_BOLTS) {
+    let A = TNODES.get(B.a), N = TNODES.get(B.b), L = Math.hypot(N.x - A.x, N.z - A.z) || 1;
+    B.t += B.sp * dt;
+    while (B.t >= L) {   // at the junction: carry on any way but back
+      B.t -= L; const prev = B.a; B.a = B.b; A = N;
+      const opts = A.edges.filter(e => e[0] !== prev), e = (opts.length ? opts : A.edges)[Math.floor(Math.random() * (opts.length || A.edges.length))];
+      B.b = e[0]; N = TNODES.get(B.b); L = Math.hypot(N.x - A.x, N.z - A.z) || 1;
+    }
+    const ux = (N.x - A.x) / L, uz = (N.z - A.z) / L, x = A.x + ux * B.t, z = A.z + uz * B.t, y = TUN_Y + 0.85;
+    B.g.position.set(x, y, z); B.g.rotation.y = Math.atan2(-ux, -uz);
+    // anyone in the lane where it passes
+    for (const c of chars) {
+      if (!c.alive || c.gv || c.vehicle || c.pos.y > TUN_Y + 3) continue;
+      const dx = c.pos.x - x, dz = c.pos.z - z, along = dx * ux + dz * uz, side = Math.abs(dx * uz - dz * ux);
+      if (side < 1.25 && along > -2.6 && along < 2.8 && (c === player || (host && !c.isRemote))) damage(c, 999, null, new THREE.Vector3(ux, 0.3, uz), 40);
+    }
+    // a rising hum and a flash as it rushes past you
+    const pd = Math.hypot(player.pos.x - x, player.pos.z - z);
+    if (player.pos.y < TUN_Y + 4 && pd < 30 && B.warnT <= 0) { B.warnT = 1.2; if (typeof tn === 'function') tn('sawtooth', 220, 900, 0.5, 0.08); }
+    B.warnT -= dt;
+  }
 }

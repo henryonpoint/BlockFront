@@ -2,7 +2,7 @@
 // One deep level of tunnels links every bunker (by long staircases), an underground HQ under point C,
 // and ladder hatches near C, E, F and both bases. Everything is axis aligned, so walls can be worked out
 // from the union of rectangles.
-const TUN_Y = -19, T_H = 3.4, T_HW = 2, STAIR_SLOPE = 0.6, TG = 16;
+const TUN_Y = -19, T_H = MOON ? 5.4 : 3.4, T_HW = MOON ? 3.6 : 2, STAIR_SLOPE = 0.6, TG = 16;   // (the Moon's tunnels are bigger: walkways each side of the maglev lane)
 const TRECTS = [];          // floor rectangles {minX,maxX,minZ,maxZ, stair?}
 const HATCHES = [];         // ladder shafts {x,z,h,name, stand:{x,z}}
 const TNODES = new Map();   // graph for NPCs: key -> {x,z,edges:[[key,d]]}
@@ -226,15 +226,30 @@ function openAt(self, x, z) {
   for (const r of TRECTS) if (r !== self && inRect(r, x, z) && Math.abs(rectFloor(r, x, z) - TUN_Y) < 1.2) return true;
   return false;
 }
+// under the Moon a tunnel is a white arch over a central maglev lane: glowing rings every few metres, light strips
+// along the walls, and amber lines on the floor marking the walkways either side, where the carts can't reach you
+const TMAT_ARCH = MOON ? new THREE.MeshLambertMaterial({ color: 0xd6dbe2, emissive: 0x2c3138, side: THREE.DoubleSide }) : null;
+function moonTunnelDress(r, F, C) {
+  const lx = r.maxX - r.minX > r.maxZ - r.minZ, len = lx ? r.maxX - r.minX : r.maxZ - r.minZ, wid = lx ? r.maxZ - r.minZ : r.maxX - r.minX;
+  const cx = (r.minX + r.maxX) / 2, cz = (r.minZ + r.maxZ) / 2, R = wid / 2, yc = C - R;
+  if (len > wid + 1) {
+    const g = new THREE.CylinderGeometry(R, R, len, 20, 1, true, lx ? 0 : Math.PI / 2, Math.PI); if (lx) g.rotateZ(Math.PI / 2); else g.rotateX(Math.PI / 2);
+    const m = addMesh(g, TMAT_ARCH, cx, yc, cz, false); m.receiveShadow = false;
+    for (let t = 4; t < len - 2; t += 8) {   // glowing rings
+      const rg = new THREE.TorusGeometry(R - 0.06, 0.07, 3, 14, Math.PI); if (lx) rg.rotateY(Math.PI / 2);
+      addMesh(rg, TMAT.lamp, lx ? r.minX + t : cx, yc, lx ? cz : r.minZ + t, false);
+    }
+  }
+  const a0 = (lx ? r.minX : r.minZ) + 0.3, a1 = (lx ? r.maxX : r.maxZ) - 0.3, mid = (a0 + a1) / 2, L2 = a1 - a0;
+  const strip = (off, y, w, h, mat) => lx ? tBox(a0, a1, cz + off - w / 2, cz + off + w / 2, y, y + h, mat, false) : tBox(cx + off - w / 2, cx + off + w / 2, a0, a1, y, y + h, mat, false);
+  for (const sd of [-1, 1]) { strip(sd * (R - 0.08), yc - 0.25, 0.06, 0.1, TMAT.lamp); strip(sd * 1.35, F + 0.005, 0.1, 0.02, TMAT_LANE); strip(sd * (R - 1.05), F + 0.005, 1.5, 0.015, TMAT_WALK); }
+}
+const TMAT_LANE = MOON ? new THREE.MeshBasicMaterial({ color: 0xffb020 }) : null, TMAT_WALK = MOON ? new THREE.MeshLambertMaterial({ color: 0xb8bec6, emissive: 0x2a2e33 }) : null;
 function buildTunnelRect(r) {
   const F = TUN_Y, C = F + T_H;
   tBox(r.minX, r.maxX, r.minZ, r.maxZ, F - 0.4, F, TMAT.floor, true);
   tBox(r.minX - 0.5, r.maxX + 0.5, r.minZ - 0.5, r.maxZ + 0.5, C, C + 0.4, TMAT.ceil, false);
-  if (MOON && !r.stair) {   // under the Moon: glowing light strips run along both walls and down the middle of the ceiling
-    const lx = r.maxX - r.minX > r.maxZ - r.minZ;
-    if (lx) { for (const z of [r.minZ + 0.06, r.maxZ - 0.06]) tBox(r.minX + 0.5, r.maxX - 0.5, z - 0.03, z + 0.03, F + 2.55, F + 2.65, TMAT.lamp, false); tBox(r.minX + 0.5, r.maxX - 0.5, (r.minZ + r.maxZ) / 2 - 0.15, (r.minZ + r.maxZ) / 2 + 0.15, C - 0.05, C - 0.01, TMAT.lamp, false); }
-    else { for (const x of [r.minX + 0.06, r.maxX - 0.06]) tBox(x - 0.03, x + 0.03, r.minZ + 0.5, r.maxZ - 0.5, F + 2.55, F + 2.65, TMAT.lamp, false); tBox((r.minX + r.maxX) / 2 - 0.15, (r.minX + r.maxX) / 2 + 0.15, r.minZ + 0.5, r.maxZ - 0.5, C - 0.05, C - 0.01, TMAT.lamp, false); }
-  }
+  if (MOON && !r.stair && !r.hub) moonTunnelDress(r, F, C);
   // walls: walk each side, leave gaps where another tunnel joins
   const sides = [['z', r.minZ, -1], ['z', r.maxZ, 1], ['x', r.minX, -1], ['x', r.maxX, 1]];
   for (const [ax, at, s] of sides) {
@@ -254,7 +269,7 @@ function buildTunnelRect(r) {
     }
     flush(a1);
   }
-  if (r.hub) return;
+  if (r.hub || (MOON && !r.stair)) return;
   // support beams, lamps and some cover along the length
   const alongX = r.maxX - r.minX > r.maxZ - r.minZ, len = alongX ? r.maxX - r.minX : r.maxZ - r.minZ;
   const step = LITE ? 12 : 6;
@@ -418,7 +433,10 @@ function planTunnel(n) {
   const mid = []; for (let k = e2.node; k && k !== e1.node; k = prev.get(k)) mid.push(k);
   mid.reverse();
   const plan = e1.way.map(w => ({ ...w }));
-  for (const k of mid) { const nd = TNODES.get(k); plan.push({ x: nd.x, z: nd.z }); }
+  if (MOON) {   // under the Moon soldiers keep to the right-hand walkway, out of the laser carts' lane
+    const pts = mid.map(k => TNODES.get(k));
+    pts.forEach((nd, i) => { const a = pts[i - 1] || nd, b = pts[i + 1] || nd, dx = (b.x - a.x) || 0, dz = (b.z - a.z) || 0, L = Math.hypot(dx, dz) || 1; plan.push({ x: nd.x - dz / L * 2.3, z: nd.z + dx / L * 2.3 }); });
+  } else for (const k of mid) { const nd = TNODES.get(k); plan.push({ x: nd.x, z: nd.z }); }
   if (e2.kind === 'hatch') plan.push(...e2.wayUp.map(w => ({ ...w })));
   else plan.push(...e2.way.slice().reverse().map(w => ({ x: w.x, z: w.z })));
   n.tplan = plan; n.tStuck = 0;

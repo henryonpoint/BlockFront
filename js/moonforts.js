@@ -129,20 +129,21 @@ function buildFort(kind, x, z, yaw, team, label) {
   const dozer = kind === 'dozer', hab = kind === 'hab', crawler = kind === 'crawler' || dozer;
   const L = dozer ? 50 : crawler ? 64 : hab ? 30 : 36, B = dozer ? 26 : crawler ? 34 : hab ? 24 : 30, H1 = dozer ? 5 : crawler ? FORT_H1 : 0.6, H2 = dozer ? 11 : crawler ? FORT_H2 : 7.5;
   const f = { kind, label, team, x, z, yaw, L, B, H1, H2, top: crawler ? 21 : 9, home: { x, z, yaw }, decks: [], walls: [], stations: [], heads: [], speed: 0, throttle: 0, turn: 0,
-    hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, nodmg: hab, alive: true, he: 0, R: Math.hypot(L / 2 + 20, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
+    hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, nodmg: hab, wheels: [], alive: true, he: 0, R: Math.hypot(L / 2 + 20, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
   f.baseY = fortGround(f, x, z, yaw);
   const g = new THREE.Group(); g.userData.settleSkip = true; g.userData.kept = true; scene.add(g); f.g = g;
   const P = new Part(), GL = new Part(), W = dozer ? 0xe8b23a : 0xeef1f4, W2 = dozer ? 0xd29a28 : 0xd3d9e0, W3 = dozer ? 0x8a8f96 : 0xb4bcc6, D = 0x22252a, D2 = 0x30343a, T = (VPAINT[team] || VPAINT.blue).team || 0x5ad0ff, GLOW = 0x5ad0ff;
   const hw = B / 2;
   if (crawler) {
     // four huge track units, the belly between them, and the blade at the front
-    for (const sv of [-1, 1]) for (const k of (dozer ? [0] : [0, 1])) {
+    for (const sv of [-1, 1]) for (const k of (dozer ? [] : [0, 1])) {
       const v = sv * (hw - 2.5 - k * 7.2), len = L - 6;
       P.box(len, 7.4, 5.6, D, 0, 2.2, v); P.box(len + 0.2, 0.5, 5.7, 0x16181b, 0, 6.0, v);
       for (let i = 0; i < 9; i++) P.cyl(2.0, 2.0, 5.7, D2, -len / 2 + 3 + i * (len - 6) / 8, 0.6, v, Math.PI / 2, 0, 0, 1, 14);
       P.box(len - 2, 0.6, 5.72, T, 0, 4.9, v);
     }
     P.box(L - 8, 4, 10, W3, 0, 4, 0);   // the belly
+    if (dozer) for (const sv of [-1, 1]) { P.box(L - 4, 3.2, 1, W3, 0, 3.4, sv * (hw - 0.5)); P.box(L - 4, 0.5, 1.02, T, 0, 4.6, sv * (hw - 0.5)); }   // side skirts down between the wheels
     // the blade: a curved plate across the whole front, hollow side forward, drawn as an arc and stretched across the width
     { const sh = new THREE.Shape(), N = 10, pts = []; for (let i = 0; i <= N; i++) { const a = -0.9 + i * 1.6 / N; pts.push([Math.cos(a) * 5 - 5, Math.sin(a) * 5 + 3]); }
       pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); for (let i = N; i >= 0; i--) sh.lineTo(pts[i][0] + 0.8, pts[i][1]); sh.closePath();
@@ -236,6 +237,18 @@ function buildFort(kind, x, z, yaw, team, label) {
     f.spawn = { u: 0, v: 0, y: H1 };
   }
   for (const s of f.stations) if (s.head) f.walls.push({ u0: s.u - 1.4, u1: s.u + 1.4, v0: s.v - 1.4, v1: s.v + 1.4, y0: s.y, y1: s.y + 1.2 });
+  if (dozer) {   // the mega dozer rolls on six giant wheels
+    const WR = 5.2, tire = new THREE.CylinderGeometry(WR, WR, 4, 26), hubG = new THREE.CylinderGeometry(2.2, 2.2, 4.1, 14), lugG = new THREE.BoxGeometry(0.5, 4.06, 1.0);
+    tire.rotateX(Math.PI / 2); hubG.rotateX(Math.PI / 2); lugG.rotateX(Math.PI / 2);
+    const tm = new THREE.MeshLambertMaterial({ color: 0x232528 }), hm = new THREE.MeshLambertMaterial({ color: 0xc9d0d8, emissive: 0x2a2e33 });
+    for (const u of [-f.L / 2 + 9, 0, f.L / 2 - 11]) for (const sv of [-1, 1]) {
+      const w = new THREE.Group(); w.add(new THREE.Mesh(tire, tm)); w.add(new THREE.Mesh(hubG, hm));
+      for (let i = 0; i < 14; i++) { const lug = new THREE.Mesh(lugG, tm); const a = i / 14 * Math.PI * 2; lug.position.set(Math.cos(a) * WR, Math.sin(a) * WR, 0); lug.rotation.z = a; w.add(lug); }   // tread lugs round the rim
+      w.position.set(u, WR - 0.8, sv * (hw + 2.3)); w.children.forEach(o => o.castShadow = true); g.add(w); f.wheels.push(w);
+      f.walls.push({ u0: u - WR, u1: u + WR, v0: sv > 0 ? hw + 0.2 : -hw - 4.4, v1: sv > 0 ? hw + 4.4 : -hw - 0.2, y0: -2, y1: 2 * WR - 1 });
+    }
+    f.R = Math.hypot(f.L / 2 + 20, hw + 5) + 2;
+  }
   const m = new THREE.Mesh(P.build(), fortMat()); m.castShadow = true; m.receiveShadow = true; g.add(m); f.mesh = m;
   g.add(new THREE.Mesh(GL.build(), VEH_GLOW)); g.add(new THREE.Mesh(IN.build(), VEH_GLOW));
   // invisible boxes for shots to hit: every wall and deck (the detailed model would be far too slow to test against)
@@ -395,6 +408,7 @@ function fortMove(f, dx, dz, dyaw, dy) {
   const on = (p, y) => { const h = fortUnder(p.x, p.z, y + 0.3); return h && h.f === f && y < h.fl + 1.2; };
   for (const ch of chars) if (ch.alive && !ch.gv && !ch.vehicle && on(ch.pos, ch.pos.y)) { carry(ch.pos); if (ch.isPlayer) { if (!player.fortSt || player.fortSt.s.kind !== 'helm') player.yaw -= dyaw; } else if (ch.heading !== undefined) ch.heading -= dyaw; }
   f.x += dx; f.z += dz; f.yaw += dyaw; f.baseY += dy;
+  if (f.wheels.length) { const b = fortBasis(f), ds = dx * b.fx + dz * b.fz; for (const w of f.wheels) w.rotation.z -= ds / 5.2; }   // the giant wheels turn as it rolls
 }
 // unmanned turrets shoot at the nearest enemy in range
 function fortAuto(f, dt) {
@@ -434,12 +448,22 @@ function fortPlayer(dt) {
     const hud = $('vInfo'); if (hud) hud.textContent = `Fortress   ${Math.round(Math.abs(f.speed) * 3.6)} km/h   Hull ${Math.round(f.hp / f.maxHp * 100)}%   Helium-3 ${Math.floor(f.he / 3)}%`;
     return;
   }
-  // a weapon station: you stand at it, the turret head turns with your view
-  const b = fortBasis(f); player.pos.set(w.x - b.fx * 0.2, w.y + 0.05 + (s.head ? 0.85 : 0), w.z - b.fz * 0.2); player.velY = 0; player.onGround = true;
+  if (s.kind === 'mortar') vmHolder.visible = false;
+  // a weapon station: you stand at it; the view sits behind and above the turret, looking where you aim, and the
+  // turret swings round with it and fires at whatever is under the crosshair
+  player.pos.set(w.x, w.y + 0.05, w.z); player.velY = 0; player.onGround = true;
   if (s.head) {
-    const dir = fortAimDir();
+    const dir = fortAimDir(), piv = stationWorld(f, s); piv.y += 1.9;
+    const back = s.kind === 'missile' ? 8.5 : s.kind === 'plasma' ? 9 : 7.5;
+    camera.position.copy(piv).addScaledVector(dir, -back); camera.position.y += 3.4 + Math.max(0, -dir.y) * 2;
+    vmHolder.visible = false;   // (your own gun stays out of the way while you're on the turret)
     s.head.yaw.rotation.y = Math.atan2(-dir.x, -dir.z) - f.yaw - Math.PI / 2; s.head.pitch.rotation.x = Math.asin(clamp(dir.y, -0.6, 0.95));
-    if (mouse.left && (s.cool || 0) <= 0) fortFire(f, s, dir, player, false);
+    if (mouse.left && (s.cool || 0) <= 0) {
+      const hit = rayHit(camera.position, dir, 700, player.team, { player: false, includeRemote: true, ignoreGV: null });
+      const tgt = hit && hit.dist > back + 3 ? hit.point : camera.position.clone().addScaledVector(dir, 450);
+      const muzzle = piv.clone().addScaledVector(dir, 3.8), fdir = tgt.sub(muzzle).normalize();
+      fortFire(f, s, fdir, player, false);
+    }
   }
 }
 // ---------- building them ----------
