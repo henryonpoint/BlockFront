@@ -145,7 +145,24 @@ function moonSite(build) {
     beam(a, b, t, c) { const g = new THREE.BoxGeometry(t, t, a.distanceTo(b)); _mb.position.copy(a).add(b).multiplyScalar(0.5); _mb.lookAt(b); _mb.updateMatrix(); g.applyMatrix4(_mb.matrix); P.add(g, c, 0, 0, 0); },
   };
   build(K);
-  const m = new THREE.Mesh(P.build(), MOON_MAT); m.castShadow = true; m.receiveShadow = true; m.userData.kept = true; m.userData.settleSkip = true; scene.add(m); solidMeshes.push(m); return m;
+  const m = new THREE.Mesh(P.build(), MOON_MAT); m.castShadow = true; m.receiveShadow = true; m.userData.kept = true; m.userData.settleSkip = true; scene.add(m);
+  moonHitSplit(m.geometry); return m;
+}
+// shots test against hidden copies of the scenery cut into 80 m squares, so a shot only looks at what is near it
+// (one site can spread right across the crater: all the radio towers, a quarter of the boulders)
+const MOON_HITMAT = new THREE.MeshBasicMaterial({ visible: false });
+function moonHitSplit(geo) {
+  const pos = geo.attributes.position, idx = geo.index, n = idx ? idx.count : pos.count, cells = new Map();
+  for (let t = 0; t < n; t += 3) {
+    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
+    const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3, k = Math.floor(cx / 80) * 1000 + Math.floor(cz / 80);
+    let L = cells.get(k); if (!L) cells.set(k, L = []);
+    for (const i of [a, b, c]) L.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+  }
+  for (const L of cells.values()) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); g.computeBoundingSphere();
+    const hm = new THREE.Mesh(g, MOON_HITMAT); hm.matrixAutoUpdate = false; hm.updateMatrixWorld(); hm.userData.kept = true; hm.userData.settleSkip = true; scene.add(hm); solidMeshes.push(hm);
+  }
 }
 // is there room for something r metres across here? (clear of the tracks, the points, the bases, the pads and each other)
 function moonFree(x, z, r) {
@@ -254,6 +271,7 @@ function buildMoonBase(team) {
 }
 function buildMoonExtras() {
   moonLook();
+  if (typeof buildMoonForts === 'function') buildMoonForts();   // the walk-in fortresses and outposts (moonforts.js)
   player.stickies = Math.max(player.stickies || 0, 4);   // everyone starts with crater bombs here (X)
   // the main base, in the bowl in the middle: a big hub dome with three smaller ones round it, a tall mast, tanks and a pad
   moonSite(K => {
@@ -322,6 +340,7 @@ function buildMoonExtras() {
 // rovers and armour at each base (no aircraft: there is no air to fly in)
 function buildMoonVehicles() {
   buildMoonDozers();
+  if (typeof buildTunnelQuads === 'function') buildTunnelQuads();   // pods to ride along the tunnels
   for (const t of TEAMS) {
     const B = BASES[t], s = teamSide(t), yaw = s > 0 ? 0 : Math.PI;
     makeGV('buggy', t, B.x - 21, B.z - s * 38, yaw); makeGV('apc', t, B.x - 8, B.z - s * 38, yaw);
@@ -352,7 +371,7 @@ if (MOON && typeof WEAPONS !== 'undefined') {
   // everything on the Moon is from the future: the rovers and armour are white, with only their team colour on them
   if (typeof VPAINT !== 'undefined') { Object.assign(VPAINT.blue, { a: 0xdfe3e8, b: 0xbcc3cc, c: 0xf2f4f6 }); Object.assign(VPAINT.red, { a: 0xe2e0de, b: 0xc4c0bc, c: 0xf4f2f0 }); if (VPAINT.green) Object.assign(VPAINT.green, { a: 0xdfe3df, b: 0xbcc4bc, c: 0xf2f4f2 }); if (VPAINT.yellow) Object.assign(VPAINT.yellow, { a: 0xe4e2da, b: 0xc6c2b4, c: 0xf4f3ee }); }
   if (VTYPES.buggy) { for (const S of VTYPES.buggy.seats) S.p = [S.p[0], S.p[1] + MOON_BUGGY_LIFT, S.p[2]]; VTYPES.buggy.camDist = 9; }
-  for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank'], ['spacebike', 'Space bike']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
+  for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank'], ['spacebike', 'Space bike'], ['cart', 'Maglev pod']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
 }
 // ===================== more for the Moon: space bikes, starfighters, gas vents, and old visitors =====================
 // ---- the space bike: a hover bike with a laser cannon on the front (flies like the skateboard: Space up, Shift down) ----
@@ -372,6 +391,7 @@ if (typeof makeVehicleModel === 'function') {
       return o;
     }
     if (type === 'dozer') return moonDozerModel(team);
+    if (type === 'cart' && MOON) return moonPodModel(team);
     if (type === 'megadozer') return moonMegaDozerModel(team);
     if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
     const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -528,6 +548,7 @@ function buildMoonVents() {
   });
 }
 function updateMoon(dt) {
+  if (typeof updateForts === 'function') updateForts(dt);
   if (!MOONC.glowDone) { MOONC.glowDone = true; const gm = new THREE.Mesh(MGLOW.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); gm.userData.kept = true; scene.add(gm); }
   updateMoonRes(dt);
   updateMoonMining(dt);
@@ -748,7 +769,7 @@ function buildMoonMining() {
 function buildMoonDozers() {
   MOON_MINES.forEach((M, i) => {
     const team = M.z > 0 ? 'blue' : 'red';
-    for (const sx of [-1, 1]) { const v = makeGV('megadozer', team, M.x + sx * (M.w / 2 + 32), M.z, sx > 0 ? -Math.PI / 2 : Math.PI / 2); v.he = 0; MOON_MEGA.push(v); }
+    // (the mega dozers grew into the walk-in fortresses: see moonforts.js)
     for (const [k, dz] of [[0, -12], [1, 12]]) {
       const x = M.x + (k ? 25 : -25), v = makeGV('dozer', team, x, M.z + dz, k ? -Math.PI / 2 : Math.PI / 2);
       v.mine = M; v.lane = M.z + dz; v.dozDir = k ? 1 : -1; MOON_DOZERS.push(v);
@@ -874,4 +895,29 @@ function updateMoonShuttles(dt) {
     if (S.x <= R.x1) for (const c of [player, ...npcs]) if (c.alive && Math.abs(c.pos.x - S.x) < 4 && Math.abs(c.pos.z - R.z0) < 2.6 && Math.abs(c.pos.y + 1 - y) < 3) damage(c, 400, null, new THREE.Vector3(1, 0.4, 0), 30);
     if (S.x > R.x1 + 900 || S.t > 20) { scene.remove(S.g); MOON_SHUTTLES.splice(i, 1); }
   }
+}
+// the maglev pod: a sleek white capsule that floats over the glowing guide beam in the tunnels (it replaces the
+// minecart on the Moon): pointed at both ends, an open cockpit with a curved windscreen, skirts that wrap down either
+// side of the beam, blue light underneath where it floats, glowing lines down its flanks and a team stripe
+function moonPodModel(team) {
+  const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const geo = vcached('mpod2' + team, () => {
+    const p = new Part(), K = p2Kit(p), W = 0xf2f4f7, W2 = 0xc9d0d8, D = 0x1a1d22;
+    K.body([[0.05, -1.75], [0.35, -1.5], [0.58, -1.0], [0.68, -0.3], [0.68, 0.4], [0.6, 1.0], [0.36, 1.5], [0.05, 1.75]], 1.0, 0.55, W, 18, 0, 0.62);   // the capsule hull
+    p.box(0.95, 0.3, 1.9, D, 0, 0.92, -0.05);   // the open cockpit well
+    p.box(0.5, 0.14, 0.4, D, 0, 0.62, 0.35); p.box(0.5, 0.14, 0.4, D, 0, 0.62, -0.45); p.box(0.5, 0.4, 0.07, W2, 0, 0.88, 0.57); p.box(0.5, 0.4, 0.07, W2, 0, 0.88, -0.23);   // two seats
+    const ws = new THREE.SphereGeometry(0.62, 16, 6, 0, Math.PI * 2, 0, 0.75); ws.rotateX(-0.9); p.add(ws, 0x1d3a50, 0, 0.82, -0.95, 0, 0, 0, 1, 0.8, 1);   // the curved windscreen
+    for (const sx of [-1, 1]) p.box(0.12, 0.35, 2.6, W2, sx * 0.48, 0.22, 0);   // skirts either side of the guide beam
+    p.box(1.38, 0.06, 0.5, P.team, 0, 0.92, 1.05);
+    return p;
+  });
+  const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
+  const gl = new Part();
+  for (const sx of [-1, 1]) { gl.box(0.02, 0.03, 2.6, 0x5ad0ff, sx * 0.69, 0.66, 0); gl.box(0.03, 0.02, 2.4, 0x5ad0ff, sx * 0.4, 0.06, 0); }
+  gl.box(0.6, 0.015, 2.4, 0x7ad8ff, 0, 0.36, 0);   // the float glow over the beam
+  gl.box(0.3, 0.05, 0.03, 0xe8fbff, 0, 0.62, -1.74); gl.box(0.3, 0.05, 0.03, 0xff3a2a, 0, 0.62, 1.74);   // head and tail lights
+  body.add(new THREE.Mesh(gl.build(), VEH_GLOW));
+  const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [] }; body.add(out.rotor, out.tail);
+  g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
+  return out;
 }

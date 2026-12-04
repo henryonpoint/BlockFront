@@ -1090,10 +1090,11 @@ function buildWorld() {
   buildPoints();
   if (ZD30 && typeof buildZD30 === 'function') buildZD30();
   if (COOP && typeof installCoopHooks === 'function') installCoopHooks();
-  if (!NO_TUNNELS) buildTunnels();
+  if (!NO_TUNNELS && !MOON) buildTunnels();
   if (!WAKE && !PACIFIC && !MOON && !REEF) buildNature();
   if (!ZD30 && !MOON && !REEF) buildClouds();   /* a clear, moonless night over Abbottabad */
   if (MOON && typeof buildMoonExtras === 'function') buildMoonExtras();
+  if (MOON) buildTunnels();   /* after the Moon's buildings, so no hatch comes up inside one */
   if (SNOW && typeof buildSnowExtras === 'function') buildSnowExtras();
   if (DESERT && !AFGHAN && !CANYON && typeof buildDesertExtras === 'function') buildDesertExtras();
   if (CANYON && typeof buildCanyonExtras === 'function') buildCanyonExtras();

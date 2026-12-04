@@ -127,6 +127,7 @@ function buildWorld1() {
     if (typeof treasureState === 'function') o.TR = treasureState();
     if (typeof zombieState === 'function') { const zb = zombieState(); if (zb.length) o.ZB = zb; }
     if (typeof SHIPS2 !== 'undefined' && SHIPS2.length) o.SHP = shipState();
+    if (typeof FORTS !== 'undefined' && FORTS.length) o.FRT = fortState();
     if (GERMANY && typeof LEADER !== 'undefined' && LEADER.idx !== undefined) o.LB = LEADER.idx;
     if (DAM && typeof damState === 'function') o.DM = damState();
     o.CHT = net.allowCheats ? 1 : 0; net.cheatsAllowed = !!net.allowCheats;
@@ -152,7 +153,7 @@ function buildWorld2() {
 }
 
 // ---------- connecting ----------
-const GAME_BUILD = 119;   // bump when vehicles or the world change, so mismatched versions never mix
+const GAME_BUILD = 120;   // bump when vehicles or the world change, so mismatched versions never mix
 // the version number on the start screen and pause menu, so everyone can check they are on the same one
 const GAME_DATE = 'Dec 4, 2026';
 setTimeout(() => { const v = document.getElementById('verTag'); if (v) v.textContent = `Version ${GAME_BUILD}  \u00b7  ${GAME_DATE}`; const p = document.getElementById('verPause'); if (p) p.textContent = `Version ${GAME_BUILD}`; }, 0);
@@ -520,6 +521,7 @@ function applySnapshot(P, dt) {
   if (P.TR && typeof applyTreasure === 'function') applyTreasure(P.TR);
   if (P.CHT !== undefined) net.cheatsAllowed = !!P.CHT;
   if (P.SHP && typeof applyShipState === 'function') applyShipState(P.SHP);
+  if (P.FRT && typeof applyFortState === 'function') applyFortState(P.FRT);
   if (P.LB !== undefined && typeof LEADER !== 'undefined') LEADER.idx = P.LB;
   if (P.DM && typeof applyDamState === 'function') applyDamState(P.DM);   /* how damaged the dam is, and whether it has broken */   /* which bunker Hitler is in this game */
   if (typeof applyZombies === 'function') applyZombies(P.ZB);

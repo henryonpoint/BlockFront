@@ -456,7 +456,7 @@ function spawnBall(origin, vel, owner, opts) {
   body.position.set(origin.x, origin.y, origin.z); body.velocity.set(vel.x, vel.y, vel.z);
   if (undergroundAt(origin.x, origin.z, origin.y - 1.5)) { body.collisionFilterMask = 1; body.underground = true; }
   world.addBody(body);
-  const pr = { plasma, ownMat: own ? mat : null, type: opts.type, mesh, body, life: opts.fuse, owner, radius: opts.radius || 6, dmg: opts.dmg || 120, power: opts.power || 32, impact: !!opts.impact, ghost: !!opts.ghost };
+  const pr = { plasma, craterR: opts.craterR, ownMat: own ? mat : null, type: opts.type, mesh, body, life: opts.fuse, owner, radius: opts.radius || 6, dmg: opts.dmg || 120, power: opts.power || 32, impact: !!opts.impact, ghost: !!opts.ghost };
   if (!opts.ghost) netFx(['b', teamIdx(owner.team), ...v3(origin), ...v3(vel), opts.type === 'bomb' ? 1 : 0, opts.fuse, pr.radius]);
   if (pr.impact) body.addEventListener('collide', () => { if (pr.life > 0.02 && pr.age > 0.05) pr.life = 0.01; });
   pr.age = 0;
@@ -524,7 +524,7 @@ function updateProjectiles(dt) {
         }
       }
       if (pr.life <= 0) { const at = pr.mesh.position.clone(); removeProjectile(pr);
-        if (pr.plasma) { const gy = heightAt(at.x, at.z); if (at.y < gy + 2.5 && typeof makeCrater === 'function') makeCrater(new THREE.Vector3(at.x, gy, at.z), 0, { r: 7.5, d: 2.8 }); burst(at, 40, 0xa070ff, 18, 0.5, 1.0); burst(at, 26, 0x6ff0ff, 12, 0.4, 0.8); }   explosion(at, pr.radius, pr.power, pr.owner, pr.dmg, pr.ghost); if (pr.type === 'bomb' && typeof makeCrater === 'function') makeCrater(at, pr.radius); }   // (plasma: a violet flash, and it scoops out a crater)
+        if (pr.plasma) { const gy = heightAt(at.x, at.z); if (at.y < gy + 2.5 && typeof makeCrater === 'function') makeCrater(new THREE.Vector3(at.x, gy, at.z), 0, { r: pr.craterR || 7.5, d: (pr.craterR || 7.5) * 0.37 }); burst(at, 40, 0xa070ff, 18, 0.5, 1.0); burst(at, 26, 0x6ff0ff, 12, 0.4, 0.8); }   explosion(at, pr.radius, pr.power, pr.owner, pr.dmg, pr.ghost); if (pr.type === 'bomb' && typeof makeCrater === 'function') makeCrater(at, pr.radius); }   // (plasma: a violet flash, and it scoops out a crater)
     }
   }
 }

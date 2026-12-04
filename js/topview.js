@@ -192,7 +192,7 @@ function updateMortar(dt) {
     if (!s.whistled && s.t < 1.05) { s.whistled = true; playAt('whistle', new THREE.Vector3(s.x, heightAt(s.x, s.z), s.z), 1.2); }
     if (s.t <= 0.9) {
       const gy = heightAt(s.x, s.z);
-      spawnBall(new THREE.Vector3(s.x, gy + 36, s.z), new THREE.Vector3(0, -40, 0), player, { type: 'bomb', bomb: true, r: 0.16, mass: 8, fuse: 6, color: 0x3d4a2c, radius: MORTAR_BLAST, dmg: 150, power: 42, impact: true });
+      spawnBall(new THREE.Vector3(s.x, gy + 36, s.z), new THREE.Vector3(0, -40, 0), player, { type: 'bomb', bomb: true, r: 0.16, mass: 8, fuse: 6, color: 0x3d4a2c, radius: s.blast || MORTAR_BLAST, dmg: s.dmg || 150, power: 42, impact: true });
       mortarQ.splice(i, 1);
     }
   }

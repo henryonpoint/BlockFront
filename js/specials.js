@@ -624,7 +624,7 @@ function simMiniRocket(v, dt, inp) {
 }
 
 // ---------- minecarts run on rails in the tunnels ----------
-let _rsegs = null, _railsBuilt = false;
+let _rsegs = null, _railsBuilt = false, _railGlow = null;
 function buildRails() {
   _railsBuilt = true;
   if (typeof TNODES === 'undefined' || !TNODES.size || typeof TUN_Y === 'undefined') return;
@@ -634,11 +634,17 @@ function buildRails() {
     const m = TNODES.get(k2); if (!m) continue;
     const dx = m.x - n.x, dz = m.z - n.z, L = Math.hypot(dx, dz); if (L < 0.5) continue;
     const ry = Math.atan2(dx, dz), ux = dx / L, uz = dz / L, rx = uz, rz = -ux;
+    if (MOON) {   // under the Moon: a maglev guide beam down the middle, white with a glowing strip along the top
+      p.box(0.7, 0.32, L + 0.6, 0xdfe4ea, (n.x + m.x) / 2, TUN_Y + 0.16, (n.z + m.z) / 2, 0, ry, 0); p.box(0.9, 0.06, L + 0.6, 0x9aa2ac, (n.x + m.x) / 2, TUN_Y + 0.03, (n.z + m.z) / 2, 0, ry, 0);
+      (_railGlow || (_railGlow = new Part())).box(0.16, 0.03, L + 0.6, 0x5ad0ff, (n.x + m.x) / 2, TUN_Y + 0.335, (n.z + m.z) / 2, 0, ry, 0);
+      continue;
+    }
     for (const s of [-0.55, 0.55]) p.box(0.08, 0.1, L + 0.6, 0x9aa0a6, (n.x + m.x) / 2 + rx * s, TUN_Y + 0.08, (n.z + m.z) / 2 + rz * s, 0, ry, 0);   // the two rails
     for (let t = 0.6; t < L; t += 1.4) p.box(1.6, 0.06, 0.25, 0x5a4024, n.x + ux * t, TUN_Y + 0.02, n.z + uz * t, 0, ry, 0);                       // sleepers
   }
   if (!p.pos.length) return;
   const mesh = new THREE.Mesh(p.build(), VEH_MAT); mesh.receiveShadow = true; scene.add(mesh);
+  if (_railGlow) scene.add(new THREE.Mesh(_railGlow.build(), VEH_GLOW));
 }
 // moves a cart along the tunnel lines. A or D at a junction picks the left or right branch. Returns false off the rails.
 function railStep(v, dt, inp) {

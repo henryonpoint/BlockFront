@@ -37,7 +37,7 @@ const LASERC = { blue: 0x4fd8ff, red: 0xff4a36, green: 0x6aff7a, yellow: 0xffd84
 const GRAV = MOON ? 5.5 : 20;       // how hard things fall (metres per second, every second)
 const ZD30 = WORLD.map === 'zd30';   // Zero Dark 30: the night raid on the Abbottabad compound, 2 May 2011
 const COOP = WORLD.mode === 'coop';   // co-op: every player on blue, against waves of computer enemies, to take down the target
-const NO_TUNNELS = WAKE || PACIFIC || DAM || ZD30 || MOON || CANYON || REEF;   // tunnels sit at a fixed depth: they would break into the dam's gorge
+const NO_TUNNELS = WAKE || PACIFIC || DAM || ZD30 || CANYON || REEF;   // (the Moon has tunnels: built after its bases, see world.js)   // tunnels sit at a fixed depth: they would break into the dam's gorge
 // ===================== core.js : setup, sky, sound, terrain math =====================
 const BIGMAP = DOGFIGHT || CANYON;
 const HALF = BIGMAP ? 1800 : MOON ? 1500 : 560, GRID = CANYON ? 480 : DOGFIGHT ? 400 : MOON ? 640 : 336,   // dogfights get a huge map (3.6 km across) for long canyon runs

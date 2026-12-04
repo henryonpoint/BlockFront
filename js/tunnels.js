@@ -18,6 +18,11 @@ const TMAT = {
   hole: new THREE.MeshBasicMaterial({ color: 0x050505 }),
   lamp: new THREE.MeshBasicMaterial({ color: 0xffe7a8 }), red: new THREE.MeshBasicMaterial({ color: 0xff4040 }),
 };
+if (MOON) {   // under the Moon the tunnels are a clean white base: panelled walls, steel ribs, cool blue lights
+  TMAT.wall.color.setHex(0xd2d7de); TMAT.wall.emissive.setHex(0x3a4048); TMAT.floor.color.setHex(0x8e949c); TMAT.floor.emissive.setHex(0x23272c);
+  TMAT.ceil.color.setHex(0xbfc5cd); TMAT.ceil.emissive.setHex(0x30353c); TMAT.beam.color.setHex(0xe8ebef); TMAT.beam.emissive.setHex(0x2a3a4a); TMAT.lamp.color.setHex(0x9fe6ff);
+  if (typeof BMAT !== 'undefined') { BMAT.wall.color.setHex(0xe2e6eb); BMAT.wall.emissive.setHex(0x3a4048); }
+}
 
 function underFloor(u, x, z) {
   if (!u.ramp) return u.floor;
@@ -36,6 +41,7 @@ function hatchSiteOk(x, z) {
   for (const p of POINTS_DEF) if (Math.hypot(x - p.x, z - p.z) < 20) return false;
   for (const t of ['blue', 'red']) { const r = RUNWAYS[t]; if (Math.abs(x - r.x) < r.len / 2 + 12 && Math.abs(z - r.z) < r.wid / 2 + 12) return false; }
   for (const b of bunkers) if (Math.hypot(x - b.cx, z - b.cz) < 50) return false;
+  if (typeof FORTS !== 'undefined') for (const f of FORTS) if (Math.hypot(x - f.x, z - f.z) < f.R + 8) return false;
   const h = heightAt(x, z);
   if (h < TUN_Y + T_H + 6 || waterDepth(x, z) > 0) return false;
   for (const [ox, oz] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) if (Math.abs(heightAt(x + ox, z + oz) - h) > 1.2) return false;
@@ -75,6 +81,7 @@ function buildTunnels() {
   // ----- hatches -----
   const want = [['C', C.x, C.z, 26, 70], ['E', PD.E.x, PD.E.z, 26, 80], ['F', PD.F.x, PD.F.z, 26, 80],
     ['Blue base', BASES.blue.x, BASES.blue.z, 30, 90], ['Red base', BASES.red.x, BASES.red.z, 30, 90]];
+  if (MOON) for (const n of ['A', 'B', 'D', 'G']) want.push([n, PD[n].x, PD[n].z, 26, 80]);   // the Moon's tunnels reach every point
   for (const [name, x, z, d0, d1] of want) {
     const s = findHatchSite(x, z, d0, d1);
     if (s) { HATCHES.push({ name, x: s.x, z: s.z, h: heightAt(s.x, s.z) }); settlements.push({ x: s.x, z: s.z, r: 6 }); }
@@ -218,6 +225,11 @@ function buildTunnelRect(r) {
   const F = TUN_Y, C = F + T_H;
   tBox(r.minX, r.maxX, r.minZ, r.maxZ, F - 0.4, F, TMAT.floor, true);
   tBox(r.minX - 0.5, r.maxX + 0.5, r.minZ - 0.5, r.maxZ + 0.5, C, C + 0.4, TMAT.ceil, false);
+  if (MOON && !r.stair) {   // under the Moon: glowing light strips run along both walls and down the middle of the ceiling
+    const lx = r.maxX - r.minX > r.maxZ - r.minZ;
+    if (lx) { for (const z of [r.minZ + 0.06, r.maxZ - 0.06]) tBox(r.minX + 0.5, r.maxX - 0.5, z - 0.03, z + 0.03, F + 2.55, F + 2.65, TMAT.lamp, false); tBox(r.minX + 0.5, r.maxX - 0.5, (r.minZ + r.maxZ) / 2 - 0.15, (r.minZ + r.maxZ) / 2 + 0.15, C - 0.05, C - 0.01, TMAT.lamp, false); }
+    else { for (const x of [r.minX + 0.06, r.maxX - 0.06]) tBox(x - 0.03, x + 0.03, r.minZ + 0.5, r.maxZ - 0.5, F + 2.55, F + 2.65, TMAT.lamp, false); tBox((r.minX + r.maxX) / 2 - 0.15, (r.minX + r.maxX) / 2 + 0.15, r.minZ + 0.5, r.maxZ - 0.5, C - 0.05, C - 0.01, TMAT.lamp, false); }
+  }
   // walls: walk each side, leave gaps where another tunnel joins
   const sides = [['z', r.minZ, -1], ['z', r.maxZ, 1], ['x', r.minX, -1], ['x', r.maxX, 1]];
   for (const [ax, at, s] of sides) {
@@ -301,8 +313,8 @@ function buildHub(r) {
   for (const [x, z] of [[-11, -11], [11, -11], [-11, 11], [11, 11], [0, -7], [0, 7], [-7, 0], [7, 0]]) hb(x - 0.6, x + 0.6, z - 0.2, z + 0.2, 0.6 + 2.2, 2.8, TMAT.lamp, false);
   for (let x = -14; x <= 14; x += 7) for (let z = -14; z <= 14; z += 7) hb(x - 0.5, x + 0.5, z - 0.3, z + 0.3, T_H - 0.08, T_H, TMAT.lamp, false);
   // command table and cover
-  hb(-2, 2, -1.2, 1.2, 0, 0.9, MATS.darkWood); hb(-1.8, 1.8, -1, 1, 0.9, 0.93, new THREE.MeshLambertMaterial({ color: 0xd8c9a0 }), false);
-  for (const [x, z, w, d] of [[-11, 3, 0.8, 2.6], [11, -3, 0.8, 2.6], [3, 11, 2.6, 0.8], [-3, -11, 2.6, 0.8]]) hb(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0, 1.0, BM.sand);
+  hb(-2, 2, -1.2, 1.2, 0, 0.9, MOON ? TMAT.beam : MATS.darkWood); hb(-1.8, 1.8, -1, 1, 0.9, 0.93, MOON ? TMAT.lamp : new THREE.MeshLambertMaterial({ color: 0xd8c9a0 }), false);
+  for (const [x, z, w, d] of [[-11, 3, 0.8, 2.6], [11, -3, 0.8, 2.6], [3, 11, 2.6, 0.8], [-3, -11, 2.6, 0.8]]) hb(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0, 1.0, MOON ? TMAT.beam : BM.sand);
   for (const [x, z] of [[13.5, 13.5], [12.5, 13.5], [13.5, 12.5], [-13.5, -13.5]]) hb(x - 0.5, x + 0.5, z - 0.5, z + 0.5, 0, 1, MATS.crate);
   // supplies along one wall: ammo, medical, cache
   const yw = r.minZ + 1;
@@ -323,7 +335,7 @@ function buildHatch(h) {
   for (const s of [-1, 1]) tBox(h.x + 0.85 * s - 0.04, h.x + 0.85 * s + 0.04, h.z - 0.04, h.z + 0.04, y + 0.55, y + 1.5, TMAT.rail, false);
   tBox(h.x - 0.9, h.x + 0.9, h.z - 0.04, h.z + 0.04, y + 1.46, y + 1.54, TMAT.rail, false);
   const sp = { x: h.x + 1.6, z: h.z + 1.6 };
-  addMesh(new THREE.BoxGeometry(0.15, 2.2, 0.15), MATS.darkWood, sp.x, heightAt(sp.x, sp.z) + 1.1, sp.z);
+  addMesh(new THREE.BoxGeometry(0.15, 2.2, 0.15), MOON ? MATS.steel : MATS.darkWood, sp.x, heightAt(sp.x, sp.z) + 1.1, sp.z);
   const sign = addMesh(new THREE.BoxGeometry(1.6, 0.6, 0.08), new THREE.MeshLambertMaterial({ map: tunnelSignTex() }), sp.x, heightAt(sp.x, sp.z) + 2.1, sp.z);
   sign.rotation.y = Math.PI / 4; sign.userData.static = false;
   // in the tunnel: ladder up into a dark shaft
