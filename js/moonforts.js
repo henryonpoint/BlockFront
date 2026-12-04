@@ -73,7 +73,10 @@ function installFortHooks() {
   // spawn choices: your team's forts and outposts
   const _rsc = renderSpawnChoices;
   renderSpawnChoices = function () {
+    // the game's own list would reset a choice it doesn't know (a fort) back to 'Best spot', so keep it across that
+    const keep = player.spawnPref, fk = keep && keep.startsWith('F:') ? FORTS[+keep.slice(2)] : null;
     _rsc.apply(this, arguments);
+    if (fk && fk.alive && fk.team === player.team) { player.spawnPref = keep; for (const c of $('spawnPick').querySelectorAll('.chip')) c.classList.remove('on'); }
     const box = $('spawnPick');
     FORTS.forEach((f, i) => {
       if (f.team !== player.team || !f.alive) return;
