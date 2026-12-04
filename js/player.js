@@ -327,8 +327,8 @@ function updatePlayer(dt) {
   const und = undergroundAt(player.pos.x, player.pos.z, player.pos.y);
   if (und) { const ce = underCeil(und, player.pos.x, player.pos.z); if (player.pos.y + 1.85 > ce) { player.pos.y = ce - 1.85; player.velY = Math.min(player.velY, 0); } }
   bunkerEffects(dt);
-  if (playing && (Math.abs(player.pos.x) > EDGE - 3 || Math.abs(player.pos.z) > EDGE - 3)) showMessage('Edge of the battlefield. Turn back.', 0.6);   // the land carries on past here, but the battle does not
-  player.pos.x = clamp(player.pos.x, -EDGE, EDGE); player.pos.z = clamp(player.pos.z, -EDGE, EDGE);
+  if (playing && outside(player.pos.x, player.pos.z, 3)) showMessage('Edge of the battlefield. Turn back.', 0.6);   // the land carries on past here, but the battle does not
+  keepInside(player.pos);
   if (moving) pushProps(player.pos, mv.x, mv.z, 0.4);
   gliderMesh.visible = !!player.gliding;
   if (player.gliding) poseGlider(gliderMesh, player.pos, player.yaw, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), keys.KeyW ? 1 : keys.KeyS ? -1 : 0);

@@ -312,7 +312,7 @@ function simVehicle(v, dt, inp) {
     v.pos.x = px + dx / k * Math.max(0.05, Math.abs(v.speed) * dt * 0.5 + 0.03); v.pos.z = pz + dz / k * Math.max(0.05, Math.abs(v.speed) * dt * 0.5 + 0.03);
     v.speed *= 0.9; hit = null;
   }
-  if (Math.abs(v.pos.x) > EDGE || Math.abs(v.pos.z) > EDGE) { hit = true; if (player.gv === v) showMessage('Edge of the battlefield. Turn back.', 0.6); }
+  if (outside(v.pos.x, v.pos.z)) { hit = true; if (player.gv === v) showMessage('Edge of the battlefield. Turn back.', 0.6); }
   if (hit) {
     v.pos.x = px; v.pos.z = pz;
     if (Math.abs(v.speed) > 9) { damageVehicle(v, Math.abs(v.speed) * 4, null); burst(v.pos.clone().add(new THREE.Vector3(fx * half, 1, fz * half)), 6, 0x8a7a5a, 4, 0.5, 0.08); }
@@ -564,7 +564,7 @@ function pursuitPoint(v) {
   return { x: a.x + sx / L * along, z: a.z + sz / L * along };
 }
 function vehBlocked(x, z, y, r, self) {
-  if (Math.abs(x) > EDGE - 3 || Math.abs(z) > EDGE - 3) return true;
+  if (outside(x, z, 3)) return true;
   if (self) for (const o of gvehicles) if (o !== self && o.alive && Math.hypot(x - o.pos.x, z - o.pos.z) < r + o.T.radius) return true;
   for (const o of nearbyColliders(x, z)) {
     if (o.kind === 'box') { if (o.maxY > y + 0.8 && o.minY < y + 1.6 && x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r) return true; }
@@ -626,7 +626,7 @@ function npcConsiderVehicle(n) {
   }
   const far = Math.hypot(n.goalPoint.x - n.pos.x, n.goalPoint.z - n.pos.z) > 160;
   for (const v of gvehicles) {
-    if (!v.alive || v.team !== n.team || v.remote || Math.abs(v.speed) > 1) continue;
+    if (!v.alive || v.team !== n.team || v.remote || Math.abs(v.speed) > 1 || v.T.work) continue;
     const d = v.pos.distanceTo(n.pos);
     if ((v.type === 'quad' || v.type === 'cart') && v.spawn.y !== undefined && !(driverOf(v) && driverOf(v).isPlayer)) continue;
     if ((v.T.heli || (v.T.boat && !WAKE)) && !(driverOf(v) && (driverOf(v).isPlayer || driverOf(v).isRemote))) continue;   // on Wake Island soldiers take the boats
@@ -711,15 +711,15 @@ function updateGroundVehicles(dt) {
     else if (v.remote) { /* pose comes from that player */ }
     else if (host) {
       // a parked vehicle that has come to rest sleeps until something moves or hits it
-      const resting = !drv && !v.T.boat && Math.abs(v.speed) < 0.02 && !v.airborne && (v.rotorSpin || 0) < 0.01 && !occupants(v).length;
+      const resting = !drv && !v.T.boat && !v.mine && Math.abs(v.speed) < 0.02 && !v.airborne && (v.rotorSpin || 0) < 0.01 && !occupants(v).length;
       v.restT = resting ? (v.restT || 0) + dt : 0;
       if (v.restT > 1.5) {
         v.idleT += dt;
         if (v.idleT > 120 && Math.hypot(v.pos.x - v.spawn.x, v.pos.z - v.spawn.z) > 60 && v.pos.distanceTo(player.pos) > 80) { resetVehicle(v); placeVehicleModel(v); }
         continue;
       }
-      if (!drv || drv.isRemote) moveVehicle(v, dt, _brakeInp);
-      if (!drv && occupants(v).length === 0) { v.idleT += dt; } else v.idleT = 0;
+      if (!drv || drv.isRemote) moveVehicle(v, dt, !drv && v.mine && typeof moonDozerInput === 'function' && !occupants(v).length ? moonDozerInput(v, dt) : _brakeInp);   // (the Moon's mining dozers drive themselves)
+      if (!drv && occupants(v).length === 0 && !v.mine) { v.idleT += dt; } else v.idleT = 0;
       // abandoned far from base for a long time: send it back
       if (v.idleT > 120 && Math.hypot(v.pos.x - v.spawn.x, v.pos.z - v.spawn.z) > 60 && v.pos.distanceTo(player.pos) > 80) resetVehicle(v);
     }

@@ -36,7 +36,7 @@ function los(a, b) {
   return true;
 }
 function blockedAt(x, z, y, r = 0.45, terrainOk = false) {
-  if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true;
+  if (outside(x, z)) return true;
   if (!terrainOk && groundAt(x, z, y) - y > 1.2) return true;
   for (const o of nearbyColliders(x, z)) {
     if (o.kind === 'box') { if (y + 0.6 < o.maxY && y + 1.6 > o.minY && x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r) return true; }
@@ -212,7 +212,7 @@ function npcThink(n, S) {
 // and if it keeps happening, a whole new objective
 function unstickNPC(n, hard) {
   if (n.tplan) return;
-  const free = (x, z) => !blockedAt(x, z, groundAt(x, z, n.pos.y + 1), 0.5, true) && waterDepth(x, z) < 1.2 && Math.abs(x) < EDGE - 3 && Math.abs(z) < EDGE - 3;
+  const free = (x, z) => !blockedAt(x, z, groundAt(x, z, n.pos.y + 1), 0.5, true) && waterDepth(x, z) < 1.2 && !outside(x, z, 3);
   // a detour point to the side, so the walk goes round whatever is in the way
   const a = (n.moveDir || 0) + n.avoidSide * rand(1.2, 1.9);
   for (const d of [9, 14, 6]) { const x = n.pos.x + Math.sin(a) * d, z = n.pos.z + Math.cos(a) * d; if (free(x, z)) { n.detour = new THREE.Vector3(x, 0, z); n.detourT = 4; break; } }
@@ -361,7 +361,7 @@ function updateNPC(n, dt) {
   if (waterDepth(n.pos.x, n.pos.z) > 1.35) floor = Math.max(floor, WATER_Y - 1.25 + Math.sin(simTime * 2.2 + n.pos.x) * 0.06);   // swimming
   n.pos.y = lerp(n.pos.y, floor, Math.min(1, dt * 12));
   if (Math.abs(n.pos.y - floor) > 3) n.pos.y = floor;
-  n.pos.x = clamp(n.pos.x, -EDGE + 1, EDGE - 1); n.pos.z = clamp(n.pos.z, -EDGE + 1, EDGE - 1);
+  keepInside(n.pos, 1);
 
   // stuck detection
   n.stuckT += dt;

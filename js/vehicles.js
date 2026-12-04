@@ -438,7 +438,7 @@ function easyFly(pl, dt) {
   pl.pos.y -= (1 - clamp(pl.speed / 26, 0, 1)) * 8 * dt;
   if (pl.pullUp && pl.pilot === player && typeof tn === 'function' && actx) { pl.puT = (pl.puT || 0) - dt; if (pl.puT <= 0) { pl.puT = 0.45; tn('square', 880, 880, 0.12, 0.14); tn('square', 660, 660, 0.12, 0.14, 0.15); } }   // a warning tone; no automatic save
   if (pl.pos.y > 260) pl.pos.y = 260;
-  if (Math.max(Math.abs(pl.pos.x), Math.abs(pl.pos.z)) > HALF + 40) { pl.aimYaw = Math.atan2(pl.pos.x, pl.pos.z); showMessage('Return to the battlefield!', 0.5); }
+  if (airOutside(pl.pos.x, pl.pos.z)) { pl.aimYaw = Math.atan2(pl.pos.x, pl.pos.z); showMessage('Return to the battlefield!', 0.5); }
 }
 function updatePlayerPlane(pl, dt) {
   const up = keys.ShiftLeft || keys.ShiftRight || keys.ArrowUp, down = keys.KeyC || keys.ArrowDown;
@@ -500,7 +500,7 @@ function updatePlayerPlane(pl, dt) {
     pl.pos.addScaledVector(f, pl.speed * dt);
     pl.pos.y -= (1 - clamp(pl.speed / 26, 0, 1)) * 12 * dt;
     if (pl.pos.y > 260) pl.pos.y = 260;
-    if (Math.max(Math.abs(pl.pos.x), Math.abs(pl.pos.z)) > HALF + 40) {
+    if (airOutside(pl.pos.x, pl.pos.z)) {
       const toC = Math.atan2(pl.pos.x, pl.pos.z), cur = Math.atan2(-f.x, -f.z);
       pl.quat.premultiply(new THREE.Quaternion().setFromAxisAngle(UPV, clamp(wrapAngle(toC - cur), -1, 1) * dt));
       showMessage('Return to the battlefield!', 0.5);
@@ -553,7 +553,7 @@ function chooseAIWaypoint(pl) {
   if (DOGFIGHT) {   // nothing to bomb: always hunt the nearest enemy plane
     let best = null, bd = Infinity; for (const p of planes) if (p.alive && p.team !== pl.team && !p.onGround) { const d = p.pos.distanceTo(pl.pos); if (d < bd) { bd = d; best = p; } }
     if (best) { pl.wp = { plane: best }; pl.wpT = 8; return; }
-    { const x = rand(-HALF * 0.6, HALF * 0.6), z = rand(-HALF * 0.6, HALF * 0.6); pl.wp = { x, z, alt: Math.max(140, skyAt(x, z) + 70) }; pl.wpT = 12; return; }
+    { let x = rand(-HALF * 0.6, HALF * 0.6), z = rand(-HALF * 0.6, HALF * 0.6); if (RIM) { const p = { x, z }; keepInside(p, 120); x = p.x; z = p.z; } pl.wp = { x, z, alt: Math.max(140, skyAt(x, z) + 70) }; pl.wpT = 12; return; }
   }
   const foes = planes.filter(p => p.alive && p.team !== pl.team && !p.onGround && p.pos.distanceTo(pl.pos) < 320);
   if (foes.length && (Math.random() < 0.5 || pl.bombs === 0)) { pl.wp = { plane: pick(foes) }; pl.wpT = 10; return; }

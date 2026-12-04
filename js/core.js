@@ -40,9 +40,14 @@ const COOP = WORLD.mode === 'coop';   // co-op: every player on blue, against wa
 const NO_TUNNELS = WAKE || PACIFIC || DAM || ZD30 || MOON || CANYON || REEF;   // tunnels sit at a fixed depth: they would break into the dam's gorge
 // ===================== core.js : setup, sky, sound, terrain math =====================
 const BIGMAP = DOGFIGHT || CANYON;
-const HALF = BIGMAP ? 1800 : 560, GRID = CANYON ? 480 : DOGFIGHT ? 400 : 336,   // dogfights get a huge map (3.6 km across) for long canyon runs
+const HALF = BIGMAP ? 1800 : MOON ? 880 : 560, GRID = CANYON ? 480 : DOGFIGHT ? 400 : MOON ? 528 : 336,   // dogfights get a huge map (3.6 km across) for long canyon runs
   CELL = (HALF * 2) / GRID, W1 = GRID + 1;
 const MTN = HALF - 50, EDGE = HALF - 24;   // mountains start, players stay inside
+// the Moon's battlefield is round: the floor of a giant crater, its wall rising all the way round past RIM
+const RIM = MOON ? 700 : 0;
+function outside(x, z, m = 0) { return RIM ? x * x + z * z > (RIM - m) * (RIM - m) : Math.abs(x) > EDGE - m || Math.abs(z) > EDGE - m; }   // past the edge of the battlefield (m: metres of margin)
+function keepInside(p, m = 0) { if (RIM) { const d = Math.hypot(p.x, p.z), R = RIM - m; if (d > R) { p.x *= R / d; p.z *= R / d; } } else { p.x = clamp(p.x, -EDGE + m, EDGE - m); p.z = clamp(p.z, -EDGE + m, EDGE - m); } }
+function airOutside(x, z) { return RIM ? x * x + z * z > (RIM + 110) * (RIM + 110) : Math.max(Math.abs(x), Math.abs(z)) > HALF + 40; }   // for aircraft
 const BLUE = 'blue', RED = 'red';
 const TEAM_COLOR = { blue: 0x2f6fe0, red: 0xd93a3a, green: 0x2fa84f, yellow: 0xe0b020 };
 const TEAM_CSS = { blue: '#4f8ff7', red: '#f05252', green: '#3ecf6a', yellow: '#f5c542' };
@@ -91,7 +96,7 @@ const FOG_COLOR = new THREE.Color(REEF ? 0x5c6670 : MOON ? 0x000000 : ZD30 ? 0x0
 if (SNOW) {
   // snowstorm haze: thickens quickly with distance (near and far are kept for the few custom shaders)
   scene.fog = new THREE.FogExp2(FOG_COLOR, LITE ? 0.013 : 0.0112); scene.fog.near = 8; scene.fog.far = 230;
-} else if (MOON) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 320 : 520, LITE ? 800 : 1250);   // no air: the far ground only fades into the black of space
+} else if (MOON) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 450 : 800, LITE ? 1300 : 2100);   // no air: the far ground only fades into the black of space
 else if (ZD30) scene.fog = new THREE.Fog(FOG_COLOR, 20, LITE ? 220 : 300);   // a moonless night
 else if (REEF) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 40 : 60, LITE ? 380 : 540);   // rain and spray: the far platforms are grey shapes
 else if (CANYON) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 160 : 240, LITE ? 700 : 1150);   // dry clear air: you can see a long way down the canyon
@@ -105,7 +110,7 @@ else if (DAM) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 90 : 140, LITE ? 460 :
 else if (DOGFIGHT) scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 160 : 260, LITE ? 650 : 950);   // clear air: you can see far down the canyons
 else scene.fog = new THREE.Fog(FOG_COLOR, LITE ? 70 : 110, LITE ? 360 : 520);
 
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, BIGMAP ? 3200 : 2000);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, BIGMAP ? 3200 : MOON ? 2600 : 2000);
 camera.rotation.order = 'YXZ';
 
 // ---------- sky dome with sun ----------
@@ -384,7 +389,10 @@ function normTrench(x, z) {
   }
   return dep;
 }
-const POINTS_DEF = REEF ? [   // every point is an oil platform
+const POINTS_DEF = MOON ? [   // the Moon: spread wide over the floor of the giant crater
+  { n: 'A', x: -380, z: 320 }, { n: 'B', x: 380, z: 300 }, { n: 'C', x: 0, z: 0 },
+  { n: 'D', x: -380, z: -300 }, { n: 'E', x: 380, z: -320 }, { n: 'F', x: -560, z: 0 }, { n: 'G', x: 560, z: 0 },
+] : REEF ? [   // every point is an oil platform
   { n: 'A', x: -80, z: 160 }, { n: 'B', x: 80, z: 160 }, { n: 'C', x: 0, z: 0 }, { n: 'D', x: -80, z: -160 }, { n: 'E', x: 80, z: -160 }, { n: 'F', x: -240, z: 0 }, { n: 'G', x: 240, z: 0 },
 ] : CANYON ? [   // all on the floor of the main canyon, between the two bases
   { n: 'A', x: CANYON_X(270) - 85, z: 270 }, { n: 'B', x: CANYON_X(250) + 85, z: 250 }, { n: 'C', x: CANYON_X(0), z: 0 },
@@ -423,11 +431,11 @@ const POINTS_DEF = REEF ? [   // every point is an oil platform
 const PD = Object.fromEntries(POINTS_DEF.map(p => [p.n, p]));
 // where each map's town stands (null: no town)
 const TOWN_AT = ZD30 || MOON || CANYON || REEF || DOGFIGHT || GERMANY || SNOW || HOUSTON || WAKE || PACIFIC || DAM || NORMANDY ? null : AFGHAN ? { x: -170, z: 175 } : DESERT ? { x: PD.G.x, z: PD.G.z } : { x: 0, z: 0 };
-const BASES = REEF ? { blue: { x: -50, z: 320 }, red: { x: 50, z: -320 } } : CANYON ? { blue: { x: CANYON_X(520), z: 520 }, red: { x: CANYON_X(-520), z: -520 } } : ZD30 ? { blue: { x: 0, z: -80 }, red: { x: 0, z: 300 } } : NORMANDY ? { blue: { x: 0, z: 318 }, red: { x: 0, z: -450 } } : DAM ? { blue: { x: 0, z: 455 }, red: { x: 0, z: -455 } } : WAKE ? { blue: { x: 50, z: 470 }, red: { x: -322, z: -262 } } : PACIFIC ? { blue: { x: -20, z: 408 }, red: { x: 20, z: -408 } } : SNOW ? { blue: { x: -250, z: 460 }, red: { x: 250, z: -460 } } : { blue: { x: 0, z: 450 }, red: { x: 0, z: -450 } };
+const BASES = MOON ? { blue: { x: 0, z: 560 }, red: { x: 0, z: -560 } } : REEF ? { blue: { x: -50, z: 320 }, red: { x: 50, z: -320 } } : CANYON ? { blue: { x: CANYON_X(520), z: 520 }, red: { x: CANYON_X(-520), z: -520 } } : ZD30 ? { blue: { x: 0, z: -80 }, red: { x: 0, z: 300 } } : NORMANDY ? { blue: { x: 0, z: 318 }, red: { x: 0, z: -450 } } : DAM ? { blue: { x: 0, z: 455 }, red: { x: 0, z: -455 } } : WAKE ? { blue: { x: 50, z: 470 }, red: { x: -322, z: -262 } } : PACIFIC ? { blue: { x: -20, z: 408 }, red: { x: 20, z: -408 } } : SNOW ? { blue: { x: -250, z: 460 }, red: { x: 250, z: -460 } } : { blue: { x: 0, z: 450 }, red: { x: 0, z: -450 } };
 if (FOUR) { BASES.green = { x: -440, z: -420 }; BASES.yellow = { x: 440, z: 420 }; }
 // which way a team's base faces: +1 looks north (towards -z), -1 looks south
 const teamSide = t => Math.sign(BASES[t].z) || 1;
-const RUNWAYS = REEF ? { blue: { x: 20, z: 340, len: 170, wid: 14, dir: -1, deck: true }, red: { x: -20, z: -340, len: 170, wid: 14, dir: 1, deck: true } }   // the flight decks
+const RUNWAYS = MOON ? { blue: { x: 210, z: 545, len: 160, wid: 18, dir: -1 }, red: { x: -210, z: -545, len: 160, wid: 18, dir: 1 } } : REEF ? { blue: { x: 20, z: 340, len: 170, wid: 14, dir: -1, deck: true }, red: { x: -20, z: -340, len: 170, wid: 14, dir: 1, deck: true } }   // the flight decks
   : CANYON ? { blue: { x: CANYON_X(520) + 150, z: 565, len: 170, wid: 18, dir: -1 }, red: { x: CANYON_X(-520) - 150, z: -565, len: 170, wid: 18, dir: 1 } }   // each strip lies along a side canyon, so planes take off down it
   : NORMANDY ? { blue: { x: 410, z: 475, len: 160, wid: 18, dir: -1, carrier: true },   // Normandy: blue has no strip on the beach, its planes fly from the carrier
   red: { x: -170, z: -470, len: 160, wid: 18, dir: 1 } } : DAM ? { blue: { x: 175, z: 470, len: 160, wid: 18, dir: -1 }, red: { x: -175, z: -470, len: 160, wid: 18, dir: 1 } } : WAKE ? { blue: { x: -15, z: 470, len: 170, wid: 16, dir: -1 }, red: { x: 0, z: 262, len: 170, wid: 18, dir: 1 } } : PACIFIC ? { blue: { x: 0, z: 448, len: 180, wid: 18, dir: -1 }, red: { x: 0, z: -448, len: 180, wid: 18, dir: 1 } } : SNOW ? { blue: { x: -20, z: 468, len: 160, wid: 18, dir: -1 }, red: { x: 20, z: -468, len: 160, wid: 18, dir: 1 } }

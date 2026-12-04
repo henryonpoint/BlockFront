@@ -5,21 +5,34 @@
 const MOONC = { craters: [], sites: [], earth: null };
 const MNC = { white: 0xe8eaee, shade: 0xc4c8d0, grey: 0x8f959e, dark: 0x3a3e46, panel: 0x1c2f5c, gold: 0xc9a03a, glass: 0x244a5c, orange: 0xe07a2a, copper: 0xb5693a, lamp: 0xfff2b0, red: 0xd93a3a, rock: 0x77787c, rock2: 0x66676b };
 // ---------- the ground ----------
+const MOON_RIDGES = [[-520, -150, -140, 220, 7], [120, -620, 520, -120, 6], [-60, 330, 300, 480, 5], [-480, -480, -150, -360, 5]];
+const MOON_MINES = [{ x: -120, z: 330, w: 120, d: 50 }, { x: 120, z: -330, w: 120, d: 50 }];   // the helium-3 strip mines, where the dozers scrape
+const moonMineMask = (M, x, z) => smooth(M.w / 2 + 7, M.w / 2, Math.abs(x - M.x)) * smooth(M.d / 2 + 7, M.d / 2, Math.abs(z - M.z));
+const MOON_MASSIFS = [{ x: -560, z: 340, r: 120, h: 62 }, { x: 560, z: -340, r: 120, h: 62 }];
 (function () {   // the craters: the same on every computer
   if (!MOON) return;
   let seed = 1969; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const keep = [...POINTS_DEF, BASES.blue, BASES.red];
   // two great craters, in the open ground east and west of the middle: deep bowls with a peak standing in the centre, the way big craters on the real Moon look
-  MOONC.craters.push({ x: -245, z: -12, r: 92, d: 26, peak: 1 }, { x: 250, z: 14, r: 74, d: 20, peak: 1 });
-  for (let i = 0; i < 900 && MOONC.craters.length < 130; i++) {
-    const r = 4.5 + rnd() * rnd() * rnd() * 60, x = (rnd() * 2 - 1) * (HALF - 80), z = (rnd() * 2 - 1) * (HALF - 80);
+  MOONC.craters.push({ x: -275, z: -12, r: 100, d: 28, peak: 1 }, { x: 280, z: 14, r: 82, d: 22, peak: 1 }, { x: 180, z: -430, r: 58, d: 15, peak: 1 }, { x: -190, z: 440, r: 54, d: 14, peak: 1 });
+  for (let i = 0; i < 2000 && MOONC.craters.length < 220; i++) {
+    const r = 4.5 + rnd() * rnd() * rnd() * 60, x = (rnd() * 2 - 1) * (RIM - 50), z = (rnd() * 2 - 1) * (RIM - 50);
+    if (outside(x, z, 50 + r)) continue;
     if (keep.some(p => Math.hypot(p.x - x, p.z - z) < r * 1.6 + 34)) continue;
-    if (pathDist(x, z) < r * 1.5 + 7 || Math.hypot(x, z) < 190) continue;
+    if (pathDist(x, z) < r * 1.5 + 7 || Math.hypot(x, z) < 190 || moonRille(x, z) < r * 1.4 + 20) continue;
     if (Object.values(RUNWAYS).some(R => R && Math.abs(x - R.x) < R.len / 2 + r * 1.6 + 12 && Math.abs(z - R.z) < R.wid / 2 + r * 1.6 + 12)) continue;
     if (MOONC.craters.some(c => Math.hypot(c.x - x, c.z - z) < (c.r + r) * 1.25)) continue;
+    if (MOON_MINES.some(M => Math.abs(x - M.x) < M.w / 2 + r * 1.6 + 12 && Math.abs(z - M.z) < M.d / 2 + r * 1.6 + 12)) continue;
     MOONC.craters.push({ x, z, r, d: Math.min(8, r * 0.22) });
   }
 })();
+// distance to the rilles: two winding channels, one on each side, running from out past the great craters to the crater wall
+function moonRille(x, z) {
+  let X = x, Z = z; if (x < 0) { X = -x; Z = -z; }   // the west one is the east one turned round
+  if (X < 150 || X > 660) return 999;
+  const zc = -150 - (X - 150) * 0.06 + Math.sin(X * 0.021) * 22 + Math.sin(X * 0.0067 + 1) * 14;
+  return Math.abs(Z - zc) + (X < 190 ? (190 - X) * 1.5 : 0);   // (it starts narrow and shallow)
+}
 function moonHeight(x, z) {
   let h = 6 + (fbm(x, z) - 0.5) * 11 + (vnoise(x * 0.004 + 3, z * 0.004 - 2) - 0.5) * 10 + (vnoise(x * 0.05 + 9, z * 0.05 + 31) - 0.5) * 1.1;   // rolling plains of dust
   const dc = Math.hypot(x, z);
@@ -30,7 +43,20 @@ function moonHeight(x, z) {
     if (c.peak) { if (d < 0.32) h += c.d * 0.8 * Math.pow(1 - d / 0.32, 1.6) * (0.8 + 0.4 * vnoise(x * 0.06, z * 0.06)); if (d > 0.45 && d < 1) h += c.d * 0.14 * (vnoise(x * 0.045 + 3, z * 0.045 - 5) - 0.5) * Math.sin((d - 0.45) / 0.55 * Math.PI);   // the central peak, and rock slumped in heaps down the inner wall
       if (d > 1 && d < 1.5) h += c.d * 0.18 * (vnoise(x * 0.04 + 7, z * 0.04) - 0.3); }
   }
-  h += Math.pow(smooth(HALF - 85, HALF, Math.max(Math.abs(x), Math.abs(z))), 1.3) * 48 * (0.65 + 0.35 * vnoise(x * 0.02, z * 0.02));   // the wall of the great crater all this lies in
+  // wrinkle ridges: long low humps snaking across the plains
+  for (const R of MOON_RIDGES) { const d = distToSeg(x, z, R[0], R[1], R[2], R[3]); if (d < 45) h += R[4] * Math.pow(1 - d / 45, 2) * (0.75 + 0.5 * vnoise(x * 0.02 + R[0], z * 0.02)); }
+  // the massifs: two big rounded mountains standing inside the crater, one on each side
+  for (const M of MOON_MASSIFS) { const d = Math.hypot(x - M.x, z - M.z) / M.r; if (d < 1) h += M.h * Math.pow(1 - d * d, 1.6) * (0.8 + 0.4 * vnoise(x * 0.03 + M.x, z * 0.03)); }
+  for (const M of MOON_MINES) { const m = moonMineMask(M, x, z); if (m > 0) h -= 2 * m; }   // the strip mines are scraped down into the dust
+  // the rille: a winding channel cut in the plains, steep sided and flat bottomed
+  const rd = moonRille(x, z); if (rd < 26) h -= 9 * smooth(26, 13, rd) * (pathDist(x, z) < 18 ? 0.3 : 1);   // (shallow where a track crosses it)
+  // the wall of the giant crater all of this lies in: round, terraced, towering over everything
+  const rr = Math.hypot(x, z);
+  if (rr > RIM - 25) {
+    const t = smooth(RIM - 25, RIM + 115, rr), n = vnoise(x * 0.01 + 4, z * 0.01 - 9);
+    h += Math.pow(t, 1.45) * 150 * (0.72 + 0.4 * n) + Math.floor(t * 4) * 6 * t + t * 14 * (vnoise(x * 0.045 + 11, z * 0.045 - 3) - 0.5);
+    if (rr > RIM + 115) h -= (rr - RIM - 115) * 0.22;   // and over the crest it falls away outside
+  }
   return Math.max(h, -40);
 }
 function terrainColorMoon(x, z, h, slope) {
@@ -38,8 +64,9 @@ function terrainColorMoon(x, z, h, slope) {
   let g = lerp(0.47, 0.6, n) * (0.93 + nf * 0.14);                                   // pale grey dust
   g *= lerp(1, 0.74, smooth(0.5, 0.62, vnoise(x * 0.0045 + 40, z * 0.0045 + 9)));    // the darker "sea" plains
   g *= 1 - clamp(slope * 0.55, 0, 0.34);                                              // crater walls in shadow
-  for (const k of MOONC.craters) { const d = Math.hypot(x - k.x, z - k.z) / k.r; if (d > 0.85 && d < 1.7) g = lerp(g, 0.66, smooth(1.7, 1.0, d) * smooth(0.85, 1.0, d) * 0.5); }   // bright dust thrown out round the rims
+  for (const k of MOONC.craters) { const dx = x - k.x, dz = z - k.z, R = k.r * 1.7; if (dx > R || dx < -R || dz > R || dz < -R) continue; const d = Math.hypot(dx, dz) / k.r; if (d > 0.85 && d < 1.7) g = lerp(g, 0.66, smooth(1.7, 1.0, d) * smooth(0.85, 1.0, d) * 0.5); }   // bright dust thrown out round the rims
   if (pathDist(x, z) < 3.2) g *= 0.84;                                                // rover tracks
+  for (const M of MOON_MINES) { const m = moonMineMask(M, x, z); if (m > 0) g = lerp(g, (Math.floor((z - M.z + 100) / 8) % 2 ? 0.3 : 0.4) * (0.92 + nf * 0.16), m); }   // scraped stripes, darker fresh dust
   return c.setRGB(g, g * 0.99, g * 0.965);
 }
 // ---------- the sky and the light ----------
@@ -108,7 +135,7 @@ function moonSite(build) {
 }
 // is there room for something r metres across here? (clear of the tracks, the points, the bases, the pads and each other)
 function moonFree(x, z, r) {
-  if (Math.max(Math.abs(x), Math.abs(z)) > EDGE - 40 - r || pathDist(x, z) < r + 5) return false;
+  if (outside(x, z, 40 + r) || pathDist(x, z) < r + 5) return false;
   for (const p of POINTS_DEF) if (Math.hypot(p.x - x, p.z - z) < r + 22) return false;
   for (const t of TEAMS) { const B = BASES[t], s = teamSide(t); if (Math.hypot(B.x - x, B.z - z) < r + 13) return false; if (Math.abs(x - B.x) < 34 + r && (z - B.z) * -s > 26 - r && (z - B.z) * -s < 50 + r) return false; }
   for (const k of MOONC.sites) if (Math.hypot(k.x - x, k.z - z) < r + k.r + 2.5) return false;
@@ -251,7 +278,7 @@ function buildMoonExtras() {
   });
   // the launch rail: cargo is shot into orbit along it. It climbs from a loading shed in the west to its muzzle high over the east
   moonSite(K => {
-    const z0 = 128, x0 = -330, x1 = 330, yA = heightAt(x0, z0) + 6, yB = Math.max(heightAt(x1, z0), heightAt(0, z0)) + 44, yAt = x => lerp(yA, yB, (x - x0) / (x1 - x0));
+    const z0 = 128, x0 = -420, x1 = 420, yA = heightAt(x0, z0) + 6, yB = Math.max(heightAt(x1, z0), heightAt(0, z0)) + 44, yAt = x => lerp(yA, yB, (x - x0) / (x1 - x0));
     for (const o of [-1.3, 1.3]) K.beam(V3(x0, yA, z0 + o), V3(x1, yB, z0 + o), 0.5, MNC.shade);
     K.beam(V3(x0, yA - 0.9, z0), V3(x1, yB - 0.9, z0), 0.7, MNC.grey);
     for (let x = x0 + 9; x < x1; x += 13.2) { const y = yAt(x); for (const o of [-2.1, 2.1]) K.P.box(0.35, 4.2, 0.35, MNC.copper, x, y + 0.2, z0 + o); K.P.box(0.35, 0.35, 4.55, MNC.copper, x, y + 2.3, z0); K.P.box(0.35, 0.35, 4.55, MNC.copper, x, y - 1.9, z0); }
@@ -259,13 +286,14 @@ function buildMoonExtras() {
     const sx = x0 + 60, sy = yAt(sx) + 0.5; K.P.cyl(1.0, 1.0, 5, MNC.orange, sx, sy + 0.6, z0, 0, 0, Math.PI / 2 - 0.066, 1, 10); K.P.cyl(0.1, 1.0, 1.6, MNC.white, sx + 3.2, sy + 0.82, z0, 0, 0, -Math.PI / 2 - 0.066, 1, 10);   // a cargo pod on its way up
     const sh = moonSpot(x0 - 10, z0, 11); if (sh) { const y = heightAt(sh.x, sh.z) - 0.3; K.box(sh.x, y, sh.z, 16, 9.5, 12, MNC.white); K.P.box(16.1, 1.0, 12.1, MNC.orange, sh.x, y + 7, sh.z); K.box(sh.x - 4, y + 9.5, sh.z, 5, 2.4, 6, MNC.shade); }
   });
+  buildMoonMining();
   buildMoonVisitors(); buildMoonVents();
   // boulders scattered over the plains: the bigger ones are cover
   let seed = 4711; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (let q = 0; q < 4; q++) moonSite(K => {
     const qx = q % 2 ? 1 : -1, qz = q < 2 ? 1 : -1;
-    for (let i = 0; i < 46; i++) {
-      const x = qx * rnd() * (EDGE - 30), z = qz * rnd() * (EDGE - 30), r = 0.5 + rnd() * rnd() * 2.6; if (!moonFree(x, z, r + 1)) continue;
+    for (let i = 0; i < 110; i++) {
+      const x = qx * rnd() * RIM, z = qz * rnd() * RIM, r = 0.5 + rnd() * rnd() * 2.6; if (!moonFree(x, z, r + 1)) continue;
       const y = heightAt(x, z), g = new THREE.DodecahedronGeometry(r, 0); K.P.add(g, rnd() < 0.5 ? MNC.rock : MNC.rock2, x, y + r * 0.45, z, rnd() * 3, rnd() * 3, 0, 1, 0.7 + rnd() * 0.3, 0.75 + rnd() * 0.5);
       if (r > 1.1) { K.circ(x, z, r * 0.85, y + r * 1.1); MOONC.sites.push({ x, z, r }); }
     }
@@ -273,6 +301,7 @@ function buildMoonExtras() {
 }
 // rovers and armour at each base (no aircraft: there is no air to fly in)
 function buildMoonVehicles() {
+  buildMoonDozers();
   for (const t of TEAMS) {
     const B = BASES[t], s = teamSide(t), yaw = s > 0 ? 0 : Math.PI;
     makeGV('buggy', t, B.x - 21, B.z - s * 38, yaw); makeGV('apc', t, B.x - 8, B.z - s * 38, yaw);
@@ -283,7 +312,11 @@ function buildMoonVehicles() {
 }
 // ---------- lasers and suit sleeves ----------
 // Every bullet gun becomes a laser here: same slots and strength, new name, a beam in the team's colour and a laser sound.
-const MOON_BUGGY_LIFT = 0.42;   // how far the moon buggy's body sits up on its big tyres
+const MOON_BUGGY_LIFT = 0.42;
+if (typeof VTYPES !== 'undefined') VTYPES.dozer = {   // the mining dozers: slow, heavy, they scrape the strip mines all day (anyone can climb in and drive one)
+  name: 'Mining dozer', hp: 900, maxSpeed: 9, accel: 5, turn: 0.8, radius: 2.9, len: 6.4, wid: 3.8, bulletMult: 0.25, expMult: 0.8, camDist: 12, work: true,
+  seats: [{ p: [0, 2.75, 0.55], role: 'drive', pose: 'sit', exposed: false }],
+};   // how far the moon buggy's body sits up on its big tyres
 if (MOON && typeof WEAPONS !== 'undefined') {
   const NAMES = { pistol: 'Laser Pistol', rifle: 'Pulse Rifle', smg: 'Pulse SMG', shotgun: 'Scatter Laser', sniper: 'Beam Rifle', minigun: 'Plasma Repeater', m16: 'Burst Laser', fifty: 'Heavy Beam Rifle' };
   for (const w of WEAPONS) if (w.type === 'hit' && NAMES[w.id]) { w.name = NAMES[w.id]; w.laser = true; }
@@ -311,6 +344,7 @@ if (typeof makeVehicleModel === 'function') {
       if (o.mgBase) o.mgBase += L;
       return o;
     }
+    if (type === 'dozer') return moonDozerModel(team);
     if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
     const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
     // shaped like a sport motorbike with no wheels, floating: a tank, a seat, an engine, exhausts that end in blue thrusters, and the laser cannon under the headlight
@@ -330,7 +364,7 @@ if (typeof makeVehicleModel === 'function') {
       return p;
     });
     const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
-    const gl = new Part(); for (const [z, y, w, l] of [[-0.85, 0.655, 0.16, 0.24], [-0.25, 0.385, 0.26, 0.5], [0.45, 0.385, 0.26, 0.5]]) gl.box(w, 0.02, l, 0x58c8ff, 0, y, z);   // the hover emitters glowing underneath for (const sx of [-1, 1]) gl.cyl(0.06, 0.06, 0.02, 0x8fd0ff, sx * 0.22, 0.47, 1.09, Math.PI / 2, 0, 0, 1, 10);   // the rings glow inside, and the thrusters
+    const gl = new Part(); for (const [z, y, w, l] of [[-0.85, 0.655, 0.16, 0.24], [-0.25, 0.385, 0.26, 0.5], [0.45, 0.385, 0.26, 0.5]]) gl.box(w, 0.02, l, 0x58c8ff, 0, y, z);   for (const sx of [-1, 1]) gl.cyl(0.06, 0.06, 0.02, 0x8fd0ff, sx * 0.22, 0.47, 1.09, Math.PI / 2, 0, 0, 1, 10);   // the hover emitters glowing underneath, and the thruster glows
     body.add(new THREE.Mesh(gl.build(), typeof VEH_GLOW !== 'undefined' ? VEH_GLOW : new THREE.MeshBasicMaterial({ vertexColors: true })));
     const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [new THREE.Object3D(), new THREE.Object3D()] };
     body.add(out.rotor, out.tail, ...out.pods); out.pods[0].position.set(-0.3, 0.75, -1.2); out.pods[1].position.set(0.3, 0.75, -1.2);
@@ -435,6 +469,7 @@ function buildMoonVents() {
 }
 function updateMoon(dt) {
   updateMoonRes(dt);
+  updateMoonMining(dt);
   const t = simTime;
   for (const v of MOON_VENTS) {
     const c = ((t + v.phase) % v.period), on = c < 2.6, warn = c > v.period - 1.2;
@@ -506,7 +541,7 @@ function starfighterFly(pl, dt) {
     } else if (Math.hypot(pl.pos.x - o.x, pl.pos.z - o.z) < o.r + 1.5 && pl.pos.y - 1 < o.top) { if (pl.speed > 40) { destroyPlane(pl, pl.lastAttacker); return false; } pl.pos.addScaledVector(pl.sv, -dt * 1.5); pl.sv.multiplyScalar(-0.3); }
   }
   if (pl.pos.y > 260) { pl.pos.y = 260; pl.sv.y = Math.min(0, pl.sv.y); }
-  if (Math.max(Math.abs(pl.pos.x), Math.abs(pl.pos.z)) > HALF + 40) { pl.aimYaw = Math.atan2(pl.pos.x, pl.pos.z); showMessage('Return to the battlefield!', 0.5); }
+  if (airOutside(pl.pos.x, pl.pos.z)) { pl.aimYaw = Math.atan2(pl.pos.x, pl.pos.z); showMessage('Return to the battlefield!', 0.5); }
   return true;
 }
 // ===================== crater bombs and the crystals they dig up =====================
@@ -561,5 +596,121 @@ function updateMoonRes(dt) {
     if (r.gold) { addMoney(400, 'moonstone'); player.stickies = (player.stickies || 0) + 1; showMessage('Gold moonstone! +$400 and a crater bomb', 2); }
     else { addMoney(120, 'helium-3'); player.hp = Math.min(100, player.hp + 15); }
     if (typeof tn === 'function' && typeof actx !== 'undefined' && actx) { tn('sine', r.gold ? 1320 : 990, r.gold ? 1760 : 1320, 0.12, 0.12); }
+  }
+}
+// ===================== the helium-3 mining operation =====================
+// Two strip mines (MOON_MINES) where dozers scrape the dust back and forth into heaps, a refinery on each side that
+// cooks the helium-3 out of it (tall distillation columns, round storage tanks, a hall, a hopper and a conveyor),
+// lattice radio towers round the crater with blinking red lights, and floodlight masts over the mines.
+function moonDozerModel(team) {
+  const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const geo = vcached('dozer' + team, () => {
+    const p = new Part(), Y = 0xe2a52a, D = 0x2a2c30, S = 0x80868e, G = MNC.glass, T = P.team;
+    for (const sx of [-1, 1]) { p.box(0.9, 1.1, 5.2, D, sx * 1.45, 0.55, 0.3); for (let i = 0; i < 5; i++) p.cyl(0.42, 0.42, 0.95, S, sx * 1.45, 0.5, -1.6 + i * 0.95, 0, 0, Math.PI / 2, 1, 10); p.box(0.92, 0.12, 5.3, 0x1a1b1e, sx * 1.45, 1.12, 0.3); }   // the tracks
+    p.box(2.2, 1.3, 4.6, Y, 0, 1.55, 0.4); p.box(2.0, 0.9, 2.2, Y, 0, 2.6, -0.9);   // the body and the engine hood
+    p.box(0.3, 1.0, 0.3, D, 0.6, 3.4, -1.3); p.cyl(0.16, 0.16, 0.25, 0x111111, 0.6, 4.0, -1.3);   // exhaust
+    p.box(2.0, 1.9, 2.0, Y, 0, 3.15, 1.0); p.box(1.85, 1.3, 2.05, G, 0, 3.3, 1.0); p.box(2.05, 1.3, 1.85, G, 0, 3.3, 1.0); p.box(2.15, 0.14, 2.15, Y, 0, 4.15, 1.0);   // the cab, glass all round
+    p.box(2.22, 0.3, 4.62, T, 0, 2.2, 0.4);   // a team stripe
+    // the blade: wide, curved, on two push arms
+    const bl = new THREE.CylinderGeometry(2.6, 2.6, 4.6, 16, 1, true, -0.55, 1.1); bl.rotateZ(Math.PI / 2); bl.rotateY(Math.PI / 2); bl.scale(1, 0.6, 0.4);
+    p.add(bl, Y, 0, 1.2, -2.6); p.box(4.6, 0.22, 0.3, S, 0, 0.12, -3.05); for (const sx of [-1, 1]) { p.box(0.25, 0.25, 2.2, D, sx * 1.6, 0.9, -1.8, 0.25, 0, 0); p.cyl(0.1, 0.1, 1.6, S, sx * 0.8, 1.9, -2.0, 1.0, 0, 0); }
+    p.box(1.6, 0.25, 0.8, D, 0, 1.1, 3.0); for (const sx of [-0.55, 0, 0.55]) p.box(0.14, 1.1, 0.3, S, sx, 0.55, 3.3, -0.3, 0, 0);   // the rippers at the back
+    for (const sx of [-0.7, 0.7]) p.box(0.3, 0.2, 0.1, MNC.lamp, sx, 3.95, -0.02);
+    return p;
+  });
+  const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
+  const bcn = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa020 })); bcn.position.set(0, 4.35, 1.0); body.add(bcn);   // the amber beacon on the roof
+  const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [], beacon: bcn };
+  body.add(out.rotor, out.tail);
+  g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
+  return out;
+}
+const _zAxis = new THREE.Vector3(0, 0, 1), _mssv = new THREE.Vector3();
+const MOON_BLINK = new THREE.MeshBasicMaterial({ color: 0xff2a1a }), MOON_DOZERS = [], MOON_STARS = [];
+function moonLatticeTower(K, x, z, h) {   // a tall radio tower: four legs leaning in, cross bracing, dishes, and a red light on top
+  const y = heightAt(x, z) - 0.3, w = 3.2, legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [sx, sz] of legs) K.beam(V3(x + sx * w, y, z + sz * w), V3(x + sx * 0.5, y + h, z + sz * 0.5), 0.3, MNC.grey);
+  for (let k = 0; k < 7; k++) {
+    const t0 = k / 7, t1 = (k + 1) / 7, a = lerp(w, 0.5, t0), b = lerp(w, 0.5, t1), y0 = y + h * t0, y1 = y + h * t1;
+    for (let i = 0; i < 4; i++) { const [ax, az] = legs[i], [bx, bz] = legs[(i + 1) % 4]; K.beam(V3(x + ax * a, y0, z + az * a), V3(x + bx * b, y1, z + bz * b), 0.12, MNC.shade); K.beam(V3(x + ax * b, y1, z + az * b), V3(x + bx * b, y1, z + bz * b), 0.12, MNC.shade); }
+  }
+  K.P.cyl(0.1, 0.1, 6, MNC.white, x, y + h + 3, z);
+  for (const [a, e] of [[0.6, 0.62], [2.8, 0.5]]) { const d = new THREE.SphereGeometry(1.4, 12, 5, 0, Math.PI * 2, 0, 0.9); d.rotateX(-Math.PI / 2 + e); d.rotateY(a); K.P.add(d, MNC.white, x + Math.sin(a) * 1.2, y + h * 0.72, z + Math.cos(a) * 1.2); }
+  K.circ(x, z, w * 0.8, y + h);
+  const l = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), MOON_BLINK); l.position.set(x, y + h + 6.2, z); l.userData.kept = true; scene.add(l);
+}
+function moonRefinery(K, x, z, s) {   // s: +1 faces south, -1 faces north (towards the middle)
+  const y = heightAt(x, z) - 0.4, P = K.P;
+  K.box(x, y, z, 30, 13, 16, MNC.white); P.box(30.1, 1.4, 16.1, MNC.orange, x, y + 10.5, z); K.box(x - 6, y + 13, z, 12, 3, 9, MNC.shade);   // the processing hall
+  for (let i = -3; i <= 3; i++) P.box(2.6, 1.6, 0.12, MNC.glass, x + i * 4, y + 7.5, z + s * 8.06);
+  P.box(5, 5.5, 0.12, MNC.dark, x + 9, y + 0.3 + 2.75, z + s * 8.07);   // the big door
+  // the distillation columns
+  for (const [dx, dz, h, r] of [[-11, -s * 15, 40, 2.4], [-4, -s * 16, 32, 2.1], [3, -s * 15, 26, 1.8]]) {
+    const cx = x + dx, cz = z + dz; P.cyl(r, r, h, MNC.shade, cx, y + h / 2, cz, 0, 0, 0, 1, 14); K.circ(cx, cz, r + 0.2, y + h);
+    for (let k = 1; k < h / 7; k++) { P.cyl(r + 0.9, r + 0.9, 0.18, MNC.grey, cx, y + k * 7, cz, 0, 0, 0, 1, 14); P.cyl(r + 0.95, r + 0.95, 0.9, MNC.grey, cx, y + k * 7 + 0.5, cz, 0, 0, 0, 1, 14); }   // walkways round it
+    P.cyl(r * 0.9, r, 1.2, MNC.orange, cx, y + h + 0.6, cz, 0, 0, 0, 1, 14); P.ball(0.35, MNC.lamp, cx, y + h + 1.4, cz);
+    K.beam(V3(cx, y + h * 0.6, cz), V3(x - 8, y + 12, z - s * 6), 0.5, MNC.copper);   // a pipe down into the hall
+  }
+  // the helium tanks: white balls on legs
+  for (const [dx, dz] of [[12, -s * 13], [18, -s * 13], [12, -s * 19], [18, -s * 19]]) {
+    const cx = x + dx, cz = z + dz; P.add(new THREE.SphereGeometry(2.6, 14, 10), MNC.white, cx, y + 5.4, cz); P.cyl(2.65, 2.65, 0.3, MNC.orange, cx, y + 5.4, cz, 0, 0, 0, 1, 14);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; K.beam(V3(cx + Math.sin(a) * 2.3, y, cz + Math.cos(a) * 2.3), V3(cx + Math.sin(a) * 1.9, y + 5, cz + Math.cos(a) * 1.9), 0.25, MNC.grey); }
+    K.circ(cx, cz, 2.6, y + 8);
+  }
+  K.beam(V3(x + 12, y + 5.4, z - s * 13), V3(x + 18, y + 5.4, z - s * 19), 0.4, MNC.copper); K.beam(V3(x + 15, y + 5.4, z - s * 16), V3(x + 14, y + 9, z - s * 7.5), 0.45, MNC.copper);
+  // the hopper the dust is tipped into, and the conveyor that climbs to the hall roof
+  const hx = x - 24, hz = z + s * 4; P.cyl(4.2, 1.4, 4.5, MNC.grey, hx, y + 6.2, hz, 0, 0, 0, 1, 8); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.beam(V3(hx + a * 2.4, y, hz + b * 2.4), V3(hx + a * 2.4, y + 4.2, hz + b * 2.4), 0.3, MNC.dark);
+  K.circ(hx, hz, 3.6, y + 8.5);
+  K.beam(V3(hx + 2, y + 4.3, hz), V3(x - 15, y + 12.5, z), 1.1, MNC.dark); K.beam(V3(hx + 2, y + 4.9, hz), V3(x - 15, y + 13.1, z), 0.25, MNC.orange);
+  // the vent stack, with a hot glow at the top
+  const fx = x + 13, fz = z + s * 3; P.cyl(0.9, 1.3, 24, MNC.grey, fx, y + 12, fz, 0, 0, 0, 1, 10); P.cyl(1.0, 1.0, 1.2, MNC.red, fx, y + 22, fz, 0, 0, 0, 1, 10); K.circ(fx, fz, 1.3, y + 24);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 6), new THREE.MeshBasicMaterial({ color: 0xffb060 })); glow.position.set(fx, y + 24.6, fz); glow.userData.kept = true; scene.add(glow);
+}
+function buildMoonMining() {
+  // the strip mines: heaps of scraped dust at both ends, floodlight masts on the corners, and a refinery near each
+  MOON_MINES.forEach((M, i) => {
+    moonSite(K => {
+      for (const sx of [-1, 1]) for (let k = -1; k <= 1; k++) { const hx = M.x + sx * (M.w / 2 + 6), hz = M.z + k * 15, y = heightAt(hx, hz); const r = 8 + (k === 0 ? 3 : 0); K.P.add(new THREE.ConeGeometry(r, r * 0.65, 9), 0x6c6c69, hx, y + r * 0.3, hz, 0, k, 0); K.circ(hx, hz, r * 0.75, y + r * 0.6); }
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const mx = M.x + sx * (M.w / 2 + 3), mz = M.z + sz * (M.d / 2 + 6); if (moonFree(mx, mz, 1.5)) moonMast(K, mx, mz, 16, 0); }
+      const s = M.z > 0 ? 1 : -1, r = moonSpot(M.x - s * 120, M.z - s * 90, 30); if (r) { r.r = 30; moonRefinery(K, r.x, r.z, s); }
+    });
+    MOONC.sites.push({ x: M.x, z: M.z, r: Math.hypot(M.w, M.d) / 2 + 12 });
+  });
+  // radio towers round the crater
+  moonSite(K => { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.35, R = i % 2 ? 470 : 610, p = moonSpot(Math.sin(a) * R, Math.cos(a) * R, 4); if (p) moonLatticeTower(K, p.x, p.z, 38 + (i % 3) * 8); } });
+}
+function buildMoonDozers() {
+  MOON_MINES.forEach((M, i) => {
+    const team = M.z > 0 ? 'blue' : 'red';
+    for (const [k, dz] of [[0, -12], [1, 12]]) {
+      const x = M.x + (k ? 25 : -25), v = makeGV('dozer', team, x, M.z + dz, k ? -Math.PI / 2 : Math.PI / 2);
+      v.mine = M; v.lane = M.z + dz; v.dozDir = k ? 1 : -1; MOON_DOZERS.push(v);
+    }
+  });
+}
+// the dozers drive themselves (on the host) when nobody is in them: push along the mine to the heap, back up, shift a lane, again
+function moonDozerInput(v, dt) {
+  const M = v.mine, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), endX = M.x + v.dozDir * (M.w / 2 - 4);
+  if (v.backT > 0) { v.backT -= dt; if (v.backT <= 0) { v.lane = M.z + (Math.random() * 2 - 1) * (M.d / 2 - 6); } return { thr: -0.6, steer: 0, brake: false }; }
+  if ((endX - v.pos.x) * v.dozDir < 2) { v.backT = 6 + Math.random() * 4; return { thr: -0.6, steer: 0, brake: false }; }
+  const tx = endX, tz = v.lane, want = Math.atan2(-(tx - v.pos.x), -(tz - v.pos.z)), err = wrapAngle(want - v.yaw);
+  return { thr: Math.abs(err) > 1.2 ? 0.25 : 0.45, steer: clamp(-err * 1.5, -1, 1), brake: false };
+}
+function updateMoonMining(dt) {
+  const t = (MOONC.t = (MOONC.t || 0) + dt);
+  MOON_BLINK.color.setHex(Math.floor(t * 1.2) % 2 ? 0xff2a1a : 0x3a0a06);
+  for (const v of MOON_DOZERS) { if (v.model && v.model.beacon) v.model.beacon.material.color.setHex((t * 3 + v.lane) % 1 < 0.5 ? 0xffa020 : 0x553000); }
+  // shooting stars: every few seconds one streaks across the black sky and burns out (just for looks, each computer its own)
+  if (typeof sky !== 'undefined' && sky && Math.random() < dt * 0.35 && MOON_STARS.length < 3) {
+    const a = Math.random() * 6.283, e = 0.35 + Math.random() * 0.6, dir = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 1), new THREE.MeshBasicMaterial({ color: 0xeaf4ff, transparent: true, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.position.copy(dir).multiplyScalar(1250); const side = new THREE.Vector3(-Math.sin(a), -0.35 - Math.random() * 0.4, Math.cos(a)).normalize();
+    m.renderOrder = -8; m.frustumCulled = false; m.userData.kept = true; sky.add(m);
+    MOON_STARS.push({ m, v: side.multiplyScalar(500 + Math.random() * 400), life: 0.8 + Math.random() * 0.9, t: 0, len: 110 + Math.random() * 120 });
+  }
+  for (let i = MOON_STARS.length - 1; i >= 0; i--) {
+    const S = MOON_STARS[i]; S.t += dt; const k = S.t / S.life;
+    if (k >= 1) { sky.remove(S.m); S.m.geometry.dispose(); S.m.material.dispose(); MOON_STARS.splice(i, 1); continue; }
+    S.m.position.addScaledVector(S.v, dt); S.m.quaternion.setFromUnitVectors(_zAxis, _mssv.copy(S.v).normalize()); S.m.scale.set(6, 6, S.len * Math.min(1, k * 4)); S.m.material.opacity = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
   }
 }
