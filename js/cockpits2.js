@@ -86,3 +86,62 @@ CK.defs.sr71 = { build(K) { ckAnalogJet(K, { wall: 0x2e3236, sill: 0x44494e, con
 CK.defs.a10 = { build(K) { ckAnalogJet(K, { wall: 0x5a6150, sill: 0x737a68, cons: 0x3b4136, consCol: '#343a30', consPlate: '#41483c', frame: 0x2a2d2a, mirrors: [-0.34, 0.34], hud: true, bg: '#262a25', plate: '#30352f', sub: '#2a2e28', asiMax: 900,
   warn: ['MASTER CAUT', 'GUN UNSAFE', 'LASTE'], extra: ['HYD L', 'HYD R'], fuel: '10650', sw: ['GEN L', 'GEN R', 'BATT', 'APU', 'GUN ARM', 'GUN RATE', 'TGP', 'CMS', 'PITOT', 'NAV', 'LAND', 'SAS'] }); } };
 // (the cockpit list in cockpits.js lent these planes the nearest cockpit; they now have their own)
+// ---------- the Talon starfighter: a clean white cockpit from the future ----------
+// White moulded walls with glowing blue strips, a black glass dashboard holding three big screens (sensor sweep, a
+// flight and ship status display, and a tactical display), a strip of glowing touch keys under them, touch screens on the side
+// consoles instead of switches, a side stick and a throttle, and a blue holographic HUD.
+function ckFutureKeys(c, x, y, n, w, h, gap, labels, col) {
+  for (let i = 0; i < n; i++) { const bx = x + i * (w + gap); c.fillStyle = 'rgba(80,200,255,0.10)'; ckRR(c, bx, y, w, h, 5); c.fill(); c.strokeStyle = col || '#5ad0ff'; c.lineWidth = 1.5; ckRR(c, bx + 0.5, y + 0.5, w - 1, h - 1, 5); c.stroke(); if (labels && labels[i]) ckLabel(c, labels[i], bx + w / 2, y + h / 2, Math.min(11, h * 0.42), col || '#9fe6ff'); }
+}
+function ckFutureStatus(c, r, S) {   // the middle screen: speed and height, throttle, hull, heading, and the ship seen from above
+  const w = r.w, h = r.h; c.fillStyle = '#020910'; c.fillRect(0, 0, w, h);
+  const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.7); g.addColorStop(0, 'rgba(40,140,220,0.18)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(90,208,255,0.25)'; c.lineWidth = 1; for (let i = 1; i < 6; i++) { c.beginPath(); c.moveTo(0, h * i / 6); c.lineTo(w, h * i / 6); c.stroke(); }
+  ckFont(c, 13, 700); c.fillStyle = '#7fe8ff'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('TALON  //  SHIP STATUS', 12, 10);
+  // the hull ring: how much damage the ship can still take
+  const cx = w * 0.3, cy = h * 0.55, R = Math.min(w, h) * 0.26; c.lineWidth = 10; c.strokeStyle = 'rgba(90,208,255,0.15)'; c.beginPath(); c.arc(cx, cy, R, Math.PI * 0.75, Math.PI * 2.25); c.stroke();
+  c.strokeStyle = S.hp > 0.5 ? '#5ad0ff' : S.hp > 0.25 ? '#ffc040' : '#ff4a3a'; c.beginPath(); c.arc(cx, cy, R, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * S.hp)); c.stroke();
+  c.fillStyle = '#dff8ff'; c.textAlign = 'center'; c.textBaseline = 'middle'; ckFont(c, 26, 800); c.fillText(Math.round(S.hp * 100) + '%', cx, cy - 6); ckFont(c, 11, 700); c.fillStyle = '#7fe8ff'; c.fillText('HULL', cx, cy + 18);
+  // the ship from above, in the middle of the ring
+  c.save(); c.translate(cx, cy + R * 0.62); c.fillStyle = 'rgba(160,230,255,0.7)'; c.beginPath(); c.moveTo(0, -12); c.lineTo(10, 8); c.lineTo(3, 5); c.lineTo(0, 9); c.lineTo(-3, 5); c.lineTo(-10, 8); c.closePath(); c.fill(); c.restore();
+  // speed, height and climb on the right
+  const tx = w * 0.6; ckFont(c, 11, 700); c.textAlign = 'left'; c.fillStyle = '#7fe8ff';
+  const row = (lab, val, y) => { c.fillStyle = '#7fe8ff'; ckFont(c, 11, 700); c.fillText(lab, tx, y); c.fillStyle = '#ffffff'; ckFont(c, 24, 800); c.fillText(val, tx, y + 20); };
+  row('SPEED  km/h', String(Math.round(S.spd)), h * 0.2); row('HEIGHT  m', String(Math.round(S.alt)), h * 0.42); row('CLIMB  m/s', (S.vs >= 0 ? '+' : '') + (S.vs || 0).toFixed(1), h * 0.64);
+  // the throttle bar along the bottom
+  const bx = 12, by = h - 22, bw = w - 24; c.fillStyle = 'rgba(90,208,255,0.15)'; c.fillRect(bx, by, bw, 10); c.fillStyle = '#5ad0ff'; c.fillRect(bx, by, bw * S.thr, 10); ckFont(c, 10, 700); c.fillStyle = '#9fe6ff'; c.textAlign = 'left'; c.fillText('THRUST ' + Math.round(S.thr * 100) + '%', bx, by - 10);
+  ckFont(c, 12, 800); c.textAlign = 'right'; c.fillStyle = '#ffffff'; c.fillText(String(Math.round(S.hdg)).padStart(3, '0') + '°', w - 12, 18);
+}
+CK.defs.starfighter = {
+  build(K) {
+    const W = 0xeef1f4, W2 = 0xdde2e8, W3 = 0xc9d0d8;
+    ckJetTub(K, { wall: W, sill: 0xf8f9fb, cons: W2, dark: W3, hw: 0.68, noHandle: true });
+    const S = K.S;
+    S.box(0.56, 1.1, 0.12, W2, 0, 1.35, 0.2); S.box(0.56, 0.12, 0.56, W2, 0, 0.82, -0.1); S.box(0.06, 1.0, 0.13, 0x2f6fe0, 0, 1.38, 0.19);   // a white seat with a blue stripe
+    ckStick(K, true); ckThrottle(K, 1); ckBow(K, { col: W, t: 0.03 });
+    ckHud(K, { w: 0.5, h: 0.4, tint: 0x6fd8ff, op: 0.1, col: W3 });
+    // glowing strips along the sills and under the dashboard
+    const glow = new THREE.MeshBasicMaterial({ color: 0x5ad0ff });
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 2.3), glow); m.position.set(s * 0.64, 1.335, -0.45); K.g.add(m); const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 1.3), glow); m2.position.set(s * 0.43, 1.07, 0); K.g.add(m2); }
+    const gb = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.01, 0.01), glow); gb.position.set(0, 0.83, -0.86); K.g.add(gb);
+    ckJetPanel(K, (c, P, S) => {
+      c.fillStyle = '#e9edf1'; c.fillRect(0, 0, 1024, 512);
+      const gg = c.createLinearGradient(0, 0, 0, 512); gg.addColorStop(0, '#0b1016'); gg.addColorStop(1, '#05080c'); c.fillStyle = gg; ckRR(c, 40, 10, 944, 470, 26); c.fill();   // the black glass
+      c.strokeStyle = 'rgba(90,208,255,0.55)'; c.lineWidth = 2; ckRR(c, 41, 11, 942, 468, 26); c.stroke();
+      const L = { x: 64, y: 34, w: 270, h: 300 }, M = { x: 362, y: 26, w: 300, h: 330 }, R = { x: 690, y: 34, w: 270, h: 300 };
+      for (const q of [L, M, R]) { c.strokeStyle = 'rgba(90,208,255,0.4)'; c.lineWidth = 1.5; ckRR(c, q.x - 4, q.y - 4, q.w + 8, q.h + 8, 10); c.stroke(); }
+      ckLiveScr(P, L, '#020910', (c, r, S) => pgRadar(c, r, '#5ad0ff', S, 'SENSORS'));
+      P.live(M.x, M.y, M.w, M.h, (c, S) => ckFutureStatus(c, { w: M.w, h: M.h }, S));
+      ckLiveScr(P, R, '#020910', (c, r, S) => pgTsd(c, r, S, { ring: '#5ad0ff', title: 'TACTICAL' }));
+      ckFutureKeys(c, 70, 374, 8, 98, 34, 11, ['SHIELD', 'LASERS', 'TARGET', 'COMMS', 'NAV', 'LIGHTS', 'DAMPERS', 'EJECT'], '#5ad0ff');
+      ckFutureKeys(c, 70, 422, 5, 160, 34, 21, ['POWER 100%', 'COOLANT OK', 'O2 98%', 'GRAV 0.17 G', 'LINK: BASE'], '#7fe8ff');
+    });
+    // touch screens on the side consoles
+    for (const s of [-1, 1]) K.panel(128, 512, 0.23, 0.92, [s * (0.68 - 0.17), 1.062, -0.02], [-Math.PI / 2, 0, 0], (c) => {
+      c.fillStyle = '#dfe4ea'; c.fillRect(0, 0, 128, 512); c.fillStyle = '#060b10'; ckRR(c, 8, 8, 112, 496, 12); c.fill();
+      ckFutureKeys(c, 18, 22, 1, 92, 40, 0, [s > 0 ? 'WEAPONS' : 'ENGINES'], '#5ad0ff');
+      for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(90,208,255,' + (0.12 + (i % 3) * 0.12) + ')'; ckRR(c, 18, 80 + i * 56, 92, 44, 6); c.fill(); ckLabel(c, ['PWR', 'TRIM', 'AUX', 'RCS', 'CAM', 'SYS'][i], 64, 102 + i * 56, 12, '#cff4ff'); }
+      for (let i = 0; i < 12; i++) { c.fillStyle = i % 4 === 0 ? '#5ad0ff' : 'rgba(90,208,255,0.25)'; c.fillRect(20 + (i % 6) * 15, 430 + Math.floor(i / 6) * 22, 10, 14); }
+    });
+  },
+};

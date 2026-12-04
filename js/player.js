@@ -113,7 +113,7 @@ function toggleCrouch(force) {
 }
 let crouchK = 0;
 function throwGrenade() {
-  if (player.grenades <= 0) { showMessage('No grenades. Buy more in the shop (B)', 1.2); return; }
+  if (player.grenades <= 0) { showMessage(MOON ? 'No plasma grenades. Buy more in the shop (B)' : 'No grenades. Buy more in the shop (B)', 1.2); return; }
   player.grenades--; sfxGrenade();
   const dir = aimDir(0);
   spawnBall(camera.position.clone().addScaledVector(dir, 0.6), dir.multiplyScalar(26).add(new THREE.Vector3(0, 5.5, 0)).add(new THREE.Vector3(player.vel.x, 0, player.vel.z)), player, { type: 'grenade', r: 0.13, mass: 0.6, fuse: 2.8, color: 0x2e7d32, radius: 10.5, dmg: 155, power: 40 });   // longer throw, bigger bang
@@ -698,7 +698,7 @@ const GEAR = [
   { id: 'vest', name: 'Bulletproof Vest', desc: 'Take twice as much damage before you go down. Yours until you go down', price: 600, buy: () => { if ((player.vest || 0) >= 4) { showMessage('You already have super body armor', 2); return; } player.vest = 2; showMessage('Bulletproof vest on: you can take twice the damage', 2.5); } },
   { id: 'superarmor', name: 'Super Body Armor', desc: 'Take four times as much damage before you go down. Yours until you go down', price: 1800, buy: () => { player.vest = 4; showMessage('Super body armor on: you can take four times the damage', 2.5); } },
   { id: 'ammo', name: 'Ammo Crate', desc: 'Refill all your ammo', price: 100, buy: () => { WEAPONS.forEach(w => { player.ammo[w.id].reserve = w.reserve; }); } },
-  { id: 'nades', name: 'Grenades x3', desc: 'Throw with G', price: 200, buy: () => { player.grenades += 3; } },
+  { id: 'nades', name: MOON ? 'Plasma Grenades x3' : 'Grenades x3', desc: MOON ? 'Throw with G. A ball of plasma that blasts a crater' : 'Throw with G', price: 200, buy: () => { player.grenades += 3; } },
   { id: 'squad', name: 'Recruit Soldier', desc: 'A new soldier joins your team', price: 400, buy: () => { if (net.active && !net.isHost) netRequest(['rec', player.team]); else recruitNPC(player.team); } },
   { id: 'sticky', name: MOON ? 'Crater Bombs x2' : 'Sticky Bombs x2', desc: MOON ? 'Throw with X. They blast a crater and dig up moon crystals' : 'Throw with X. They stick to tanks and blow up hard', price: 300, buy: () => { player.stickies = (player.stickies || 0) + 2; } },
   { id: 'nuke', name: 'Mini Nuke', desc: 'Press Y, pick a spot from above. Huge blast with a mushroom cloud', price: 3000, buy: () => { player.nukes = (player.nukes || 0) + 1; } },
@@ -925,7 +925,7 @@ function updateHUD(dt) {
   $('wname').textContent = w.name + (reloadLeft > 0 ? '  (reloading)' : '');
   setHTML('wammo', `${a.mag}<small> / ${a.reserve === Infinity ? '∞' : a.reserve}</small>`);
   const inv = BUILD_KEYS.filter(k => player.inventory[k] > 0).map(k => `${BUILDS[k].name} x${player.inventory[k]}`).join(', ');
-  $('extras').textContent = `Grenades (G): ${player.grenades}   ${MOON ? 'Crater bombs' : 'Sticky'} (X): ${player.stickies || 0}   Airstrikes (T): ${player.airstrikes}${player.nukes ? `   Nukes (Y): ${player.nukes}` : ''}` + (inv ? `   Build (V): ${inv}` : '');
+  $('extras').textContent = `${MOON ? 'Plasma grenades' : 'Grenades'} (G): ${player.grenades}   ${MOON ? 'Crater bombs' : 'Sticky'} (X): ${player.stickies || 0}   Airstrikes (T): ${player.airstrikes}${player.nukes ? `   Nukes (Y): ${player.nukes}` : ''}` + (inv ? `   Build (V): ${inv}` : '');
   [...slotsEl.children].forEach((d, i) => { const own = player.owned[WEAPONS[i].id]; d.className = (i === player.cur ? 'on ' : '') + (own ? '' : 'locked'); d.style.display = own || i < 10 ? '' : 'none'; });   // the extra weapons only show once you have them (scroll wheel picks them)
   points.forEach((p, i) => {
     const d = pointsEl.children[i];

@@ -439,7 +439,12 @@ function spawnBall(origin, vel, owner, opts) {
   const own = opts.type === 'grenade';     // grenades blink, so each has its own colour
   const mat = own ? new THREE.MeshBasicMaterial({ color: 0x2e7d32 }) : PJ.ballMats[opts.color] || (PJ.ballMats[opts.color] = new THREE.MeshLambertMaterial({ color: opts.color }));
   let mesh;
-  if (own) {
+  const plasma = own && typeof MOON !== 'undefined' && MOON;   // on the Moon a grenade is a ball of plasma
+  if (plasma) {
+    mesh = new THREE.Group(); mat.color.setHex(0xb08cff); const core = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mat); core.scale.setScalar(opts.r * 1.1); mesh.add(core);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0x7ad8ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(opts.r * 2.4); mesh.add(halo);
+    mesh.material = mat;
+  } else if (own) {
     mesh = new THREE.Group(); mesh.scale.setScalar(opts.r * 1.05);
     const gb = new THREE.Mesh(grenadeGeo(), VEH_MAT); gb.castShadow = true; mesh.add(gb);
     const light = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat); light.position.set(0, 1.62, 0); mesh.add(light);
@@ -451,7 +456,7 @@ function spawnBall(origin, vel, owner, opts) {
   body.position.set(origin.x, origin.y, origin.z); body.velocity.set(vel.x, vel.y, vel.z);
   if (undergroundAt(origin.x, origin.z, origin.y - 1.5)) { body.collisionFilterMask = 1; body.underground = true; }
   world.addBody(body);
-  const pr = { ownMat: own ? mat : null, type: opts.type, mesh, body, life: opts.fuse, owner, radius: opts.radius || 6, dmg: opts.dmg || 120, power: opts.power || 32, impact: !!opts.impact, ghost: !!opts.ghost };
+  const pr = { plasma, ownMat: own ? mat : null, type: opts.type, mesh, body, life: opts.fuse, owner, radius: opts.radius || 6, dmg: opts.dmg || 120, power: opts.power || 32, impact: !!opts.impact, ghost: !!opts.ghost };
   if (!opts.ghost) netFx(['b', teamIdx(owner.team), ...v3(origin), ...v3(vel), opts.type === 'bomb' ? 1 : 0, opts.fuse, pr.radius]);
   if (pr.impact) body.addEventListener('collide', () => { if (pr.life > 0.02 && pr.age > 0.05) pr.life = 0.01; });
   pr.age = 0;
@@ -512,10 +517,14 @@ function updateProjectiles(dt) {
       pr.mesh.position.copy(pr.body.position); pr.mesh.quaternion.copy(pr.body.quaternion);
       if (pr.type === 'bomb') { const v = pr.body.velocity; pr.mesh.lookAt(pr.mesh.position.x + v.x, pr.mesh.position.y + v.y, pr.mesh.position.z + v.z); if (pr.mesh.position.y < heightAt(pr.mesh.position.x, pr.mesh.position.z) + 0.6) pr.life = 0; }
       if (pr.type === 'grenade') {
+        if (pr.plasma) { pr.mesh.material.color.setHex(Math.floor(pr.life * (pr.life < 1 ? 14 : 6)) % 2 ? 0xb08cff : 0x7af0ff); pr.trT = (pr.trT || 0) - dt; if (pr.trT <= 0 && pr.body.velocity.length() > 3) { pr.trT = 0.03; smokePuff(pr.mesh.position.clone(), 0x9a7cff, 0.12, 0.35, 0.1); } }   // a crackling plasma trail
+        else {
         pr.mesh.material.color.setHex(Math.floor(pr.life * (pr.life < 1 ? 14 : 6)) % 2 ? 0x2e7d32 : 0xff3333);
         pr.trT = (pr.trT || 0) - dt; if (pr.trT <= 0 && pr.body.velocity.length() > 3) { pr.trT = 0.04; smokePuff(pr.mesh.position.clone(), 0xb8b8b8, 0.08, 0.5, 0.2); }   // a thin fuse trail while it flies
+        }
       }
-      if (pr.life <= 0) { const at = pr.mesh.position.clone(); removeProjectile(pr); explosion(at, pr.radius, pr.power, pr.owner, pr.dmg, pr.ghost); if (pr.type === 'bomb' && typeof makeCrater === 'function') makeCrater(at, pr.radius); }
+      if (pr.life <= 0) { const at = pr.mesh.position.clone(); removeProjectile(pr);
+        if (pr.plasma) { const gy = heightAt(at.x, at.z); if (at.y < gy + 2.5 && typeof makeCrater === 'function') makeCrater(new THREE.Vector3(at.x, gy, at.z), 0, { r: 7.5, d: 2.8 }); burst(at, 40, 0xa070ff, 18, 0.5, 1.0); burst(at, 26, 0x6ff0ff, 12, 0.4, 0.8); }   explosion(at, pr.radius, pr.power, pr.owner, pr.dmg, pr.ghost); if (pr.type === 'bomb' && typeof makeCrater === 'function') makeCrater(at, pr.radius); }   // (plasma: a violet flash, and it scoops out a crater)
     }
   }
 }
