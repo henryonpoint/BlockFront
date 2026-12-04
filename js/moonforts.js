@@ -64,7 +64,7 @@ function installFortHooks() {
   explosion = function (pos, radius, power, attacker, dmg = 130, ghost = false) {
     const r = _ex.apply(this, arguments);
     if (!ghost && (!net.active || net.isHost)) for (const f of FORTS) {
-      if (!f.alive || (attacker && attacker.team === f.team)) continue;
+      if (!f.alive || f.nodmg || (attacker && attacker.team === f.team)) continue;
       const { u, v } = fortLocal(f, pos.x, pos.z);
       if (Math.abs(u) < f.L / 2 + radius && Math.abs(v) < f.B / 2 + radius && pos.y > f.baseY - 4 && pos.y < f.baseY + f.top + 4) fortDamage(f, dmg * 0.55);
     }
@@ -121,16 +121,19 @@ function fortTurretHead(kind, team) {   // a station's moving part: yaw group > 
 }
 // a crawler (big = true) or an outpost bunker. Built in local space: x = u (forward), z = v (to the right), y up from the base
 function buildFort(kind, x, z, yaw, team, label) {
-  const crawler = kind === 'crawler', L = crawler ? 64 : 36, B = crawler ? 34 : 30, H1 = crawler ? FORT_H1 : 0.6, H2 = crawler ? FORT_H2 : 7.5;
+  // crawler: the fortress; dozer: a mining dozer the size of a building (it moves too); outpost: a fixed bunker with
+  // weapons; hab: a habitat block anyone can walk into (no weapons, can't be destroyed)
+  const dozer = kind === 'dozer', hab = kind === 'hab', crawler = kind === 'crawler' || dozer;
+  const L = dozer ? 50 : crawler ? 64 : hab ? 30 : 36, B = dozer ? 26 : crawler ? 34 : hab ? 24 : 30, H1 = dozer ? 5 : crawler ? FORT_H1 : 0.6, H2 = dozer ? 11 : crawler ? FORT_H2 : 7.5;
   const f = { kind, label, team, x, z, yaw, L, B, H1, H2, top: crawler ? 21 : 9, home: { x, z, yaw }, decks: [], walls: [], stations: [], heads: [], speed: 0, throttle: 0, turn: 0,
-    hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, alive: true, he: 0, R: Math.hypot(L / 2 + 20, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
+    hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, nodmg: hab, alive: true, he: 0, R: Math.hypot(L / 2 + 20, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
   f.baseY = fortGround(f, x, z, yaw);
   const g = new THREE.Group(); g.userData.settleSkip = true; g.userData.kept = true; scene.add(g); f.g = g;
-  const P = new Part(), GL = new Part(), W = 0xeef1f4, W2 = 0xd3d9e0, W3 = 0xb4bcc6, D = 0x22252a, D2 = 0x30343a, T = (VPAINT[team] || VPAINT.blue).team, GLOW = 0x5ad0ff;
+  const P = new Part(), GL = new Part(), W = dozer ? 0xe8b23a : 0xeef1f4, W2 = dozer ? 0xd29a28 : 0xd3d9e0, W3 = dozer ? 0x8a8f96 : 0xb4bcc6, D = 0x22252a, D2 = 0x30343a, T = (VPAINT[team] || VPAINT.blue).team || 0x5ad0ff, GLOW = 0x5ad0ff;
   const hw = B / 2;
   if (crawler) {
     // four huge track units, the belly between them, and the blade at the front
-    for (const sv of [-1, 1]) for (const k of [0, 1]) {
+    for (const sv of [-1, 1]) for (const k of (dozer ? [0] : [0, 1])) {
       const v = sv * (hw - 2.5 - k * 7.2), len = L - 6;
       P.box(len, 7.4, 5.6, D, 0, 2.2, v); P.box(len + 0.2, 0.5, 5.7, 0x16181b, 0, 6.0, v);
       for (let i = 0; i < 9; i++) P.cyl(2.0, 2.0, 5.7, D2, -len / 2 + 3 + i * (len - 6) / 8, 0.6, v, Math.PI / 2, 0, 0, 1, 14);
@@ -140,7 +143,7 @@ function buildFort(kind, x, z, yaw, team, label) {
     // the blade: a curved plate across the whole front, hollow side forward, drawn as an arc and stretched across the width
     { const sh = new THREE.Shape(), N = 10, pts = []; for (let i = 0; i <= N; i++) { const a = -0.9 + i * 1.6 / N; pts.push([Math.cos(a) * 5 - 5, Math.sin(a) * 5 + 3]); }
       pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); for (let i = N; i >= 0; i--) sh.lineTo(pts[i][0] + 0.8, pts[i][1]); sh.closePath();
-      const bl = new THREE.ExtrudeGeometry(sh, { depth: B + 4, bevelEnabled: false }); bl.translate(0, 0, -(B + 4) / 2); bl.scale(-1, 1, 1); P.add(bl, 0xe2a52a, L / 2 + 4.5, 0, 0); } P.box(1.2, 0.8, B + 4, D, L / 2 + 8.7, -1.2, 0); for (let i = -8; i <= 8; i++) P.box(1.0, 1.0, 1.2, D, L / 2 + 9.2, -1.6, i * 2.1);
+      const bl = new THREE.ExtrudeGeometry(sh, { depth: B + 4, bevelEnabled: false }); bl.translate(0, 0, -(B + 4) / 2); bl.scale(-1, 1, 1); P.add(bl, dozer ? 0x6a7078 : 0xe2a52a, L / 2 + 4.5, 0, 0); } P.box(1.2, 0.8, B + 4, D, L / 2 + 8.7, -1.2, 0); for (let i = -8; i <= 8; i++) P.box(1.0, 1.0, 1.2, D, L / 2 + 9.2, -1.6, i * 2.1);
     for (const sv of [-1, 1]) P.box(9, 1.6, 1.6, D, L / 2, 2.4, sv * (hw - 3), 0, 0, -0.2);
   } else {
     P.box(L + 2, 1.2, B + 2, D2, 0, -0.1, 0);   // the outpost's footing
@@ -178,7 +181,7 @@ function buildFort(kind, x, z, yaw, team, label) {
   P.cyl(4, 4, 0.05, T, 0, H1 + 0.03, 0, 0, 0, 0, 1, 6);
   // the bridge at the front of the top deck (crawlers only), with its own walls and a doorway at the back
   if (crawler) {
-    const b0 = L / 2 - 15, b1 = L / 2 - 1, bh = 7;
+    const b0 = L / 2 - (dozer ? 13 : 15), b1 = L / 2 - 1, bh = dozer ? 6 : 7;
     P.box(b1 - b0, bh, 1, W, (b0 + b1) / 2, H2 + bh / 2, -8.5); P.box(b1 - b0, bh, 1, W, (b0 + b1) / 2, H2 + bh / 2, 8.5); P.box(1, bh, 18, W, b1 - 0.5, H2 + bh / 2, 0);
     for (const sv of [-1, 1]) P.box(1, bh, 6.5, W, b0 + 0.5, H2 + bh / 2, sv * 5.75);
     P.box(1, bh - 3, 5, W, b0 + 0.5, H2 + 3 + (bh - 3) / 2, 0);
@@ -191,6 +194,11 @@ function buildFort(kind, x, z, yaw, team, label) {
     f.walls.push({ u0: b0, u1: b0 + 1, v0: -9, v1: -2.5, y0: H2, y1: H2 + bh }, { u0: b0, u1: b0 + 1, v0: 2.5, v1: 9, y0: H2, y1: H2 + bh });
     f.decks.push({ u0: b0, u1: b1, v0: -9, v1: 9, y: H2 + bh + 0.6 });
     f.stations.push({ kind: 'helm', u: b1 - 4.6, v: 0, y: H2, name: 'Drive the fortress' });
+    if (dozer) for (const sv of [-1, 1]) { P.cyl(0.6, 0.6, 7, D, -L / 2 + 8, H2 + 3.5, sv * 6); P.cyl(0.7, 0.7, 0.4, 0x111111, -L / 2 + 8, H2 + 7.1, sv * 6); }   // exhaust stacks
+  } else if (hab) {
+    // a habitat: two domes on the roof, a big window band all round, a mast
+    for (const [u, v, r] of [[-6, -4, 5], [7, 3, 4]]) { P.add(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), W, u, H2, v); GL.cyl(r * 0.9, r * 0.9, 0.08, GLOW, u, H2 + 0.6, v, 0, 0, 0, 1, 18); f.walls.push({ u0: u - r * 0.8, u1: u + r * 0.8, v0: v - r * 0.8, v1: v + r * 0.8, y0: H2, y1: H2 + r }); }
+    P.cyl(0.2, 0.35, 14, W3, -L / 2 + 3, H2 + 7, -hw + 3); GL.ball(0.35, 0xff3a2a, -L / 2 + 3, H2 + 14.3, -hw + 3);
   } else {
     // an outpost has a lookout dome on the roof and a radio mast
     P.add(new THREE.SphereGeometry(5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), W, L / 2 - 8, H2, -hw + 7); P.box(10, 1.4, 0.2, fortGlass(), L / 2 - 8, H2 + 2.4, -hw + 2.1);
@@ -205,7 +213,13 @@ function buildFort(kind, x, z, yaw, team, label) {
       const h = fortTurretHead(kind, team); h.yaw.position.set(u, y + 1.9, v); g.add(h.yaw); f.heads.push(h); f.stations[f.stations.length - 1].head = h;
     } else if (kind === 'mortar') { P.box(1.6, 1.1, 1.0, D2, u, y + 0.55, v); GL.box(1.4, 0.7, 0.05, 0xffc040, u, y + 1.15, v + (v < 0 ? 0.52 : -0.52)); }
   };
-  if (crawler) {
+  if (dozer) {
+    st('laser', L / 2 - 17, -hw + 3.5, H2, 'Laser turret'); st('laser', L / 2 - 17, hw - 3.5, H2, 'Laser turret');
+    st('missile', -L / 2 + 5, -hw + 4, H2, 'Missile launcher');
+    f.spawn = { u: -L / 2 + 6, v: 0, y: H1 };
+  } else if (hab) {
+    f.spawn = { u: 0, v: 0, y: H1 };
+  } else if (crawler) {
     st('laser', L / 2 - 20, -hw + 4, H2, 'Laser turret'); st('laser', L / 2 - 20, hw - 4, H2, 'Laser turret');
     st('laser', -L / 2 + 5, -hw + 4, H2, 'Laser turret'); st('laser', -L / 2 + 5, hw - 4, H2, 'Laser turret');
     st('missile', -8, -hw + 4, H2, 'Missile launcher'); st('missile', -8, hw - 10, H2, 'Missile launcher');
@@ -326,7 +340,7 @@ function updateForts(dt) {
       placeFort(f); continue;
     }
     if (host && !f.fixed) fortDrive(f, dt);
-    if (host) fortAuto(f, dt);
+    if (host && !f.nodmg) fortAuto(f, dt);
     placeFort(f);
   }
   fortPlayer(dt);
@@ -334,6 +348,12 @@ function updateForts(dt) {
 function fortDrive(f, dt) {
   let thr = 0, steer = 0;
   if (f.driver === player) { thr = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 0.5 : 0); steer = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0); }
+  else if (!f.driver && f.mine) {   // a mining dozer with nobody at the helm: push along the mine, back up, push again
+    const M = f.mine, b = fortBasis(f), endF = M.x + Math.sign(b.fx || 1) * (M.w / 2 - f.L / 2 - 8), endB = M.x - Math.sign(b.fx || 1) * (M.w / 2 - f.L / 2 - 8);
+    if (f.backing) { thr = -0.45; if ((f.x - endB) * Math.sign(b.fx || 1) < 1) f.backing = false; }
+    else { thr = 0.4; if ((endF - f.x) * Math.sign(b.fx || 1) < 1) f.backing = true; }
+    steer = clamp(wrapAngle(f.home.yaw - f.yaw) * 2, -1, 1);
+  }
   else if (!f.driver) {   // nobody at the helm: roam its side of the crater slowly between a few spots
     const W = f.route[f.wp % f.route.length], dx = W.x - f.x, dz = W.z - f.z, d = Math.hypot(dx, dz);
     if (d < 40) f.wp++;
@@ -422,6 +442,7 @@ function fortPlayer(dt) {
 // ---------- building them ----------
 function buildMoonForts() {
   installFortHooks();
+  if (typeof buildMoonColonies === 'function') buildMoonColonies();
   const sideRoute = (s, sx) => [{ x: sx * 420, z: s * 650 }, { x: sx * 330, z: s * 300 }, { x: sx * 640, z: s * 230 }, { x: sx * 620, z: s * 560 }];
   for (const t of ['blue', 'red']) {
     const s = BASES[t].z > 0 ? 1 : -1;
@@ -430,6 +451,9 @@ function buildMoonForts() {
       if (typeof MOONC !== 'undefined') MOONC.sites.push({ x: f.x, z: f.z + s * 10, r: 50 });
       f.route = sideRoute(s, sx);
     }
+    // a mining dozer on its team's strip mine
+    const M = typeof MOON_MINES !== 'undefined' && MOON_MINES.find(m => Math.sign(m.z) === s);
+    if (M) { const d = buildFort('dozer', M.x - 20, M.z, -Math.PI / 2, t, 'Mega Dozer'); d.mine = M; d.route = [{ x: M.x, z: M.z }]; }
     for (const sx of [-1, 1]) {
       const p = typeof moonSpot === 'function' ? moonSpot(sx * 640, s * 720, 26) : { x: sx * 640, z: s * 720 };
       if (!p) continue;
@@ -439,6 +463,26 @@ function buildMoonForts() {
       if (typeof terrainEdit === 'function') terrainEdit(p.x - R - 10, p.x + R + 10, p.z - R - 10, p.z + R + 10, (px, pz, hh) => lerp(hh, lv, smooth(R + 10, R, Math.max(Math.abs(px - p.x), Math.abs(pz - p.z)))));
       buildFort('outpost', p.x, p.z, s > 0 ? 0 : Math.PI, t, sx < 0 ? 'Outpost West' : 'Outpost East');
     }
+  }
+}
+// ---------- colonies: clusters of domes and towers round a habitat block anyone can walk into ----------
+function buildMoonColonies() {
+  const want = [[-260, 240], [260, -240], [-780, -640], [780, 640], [-960, 300], [960, -300], [-120, -560], [120, 560]];
+  for (const [tx, tz] of want) {
+    const c = moonSpot(tx, tz, 42); if (!c) continue;
+    let sum = 0, n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { sum += heightAt(c.x + i * 7, c.z + j * 7); n++; }
+    const lv = sum / n, R = 24;
+    if (typeof terrainEdit === 'function') terrainEdit(c.x - R - 8, c.x + R + 8, c.z - R - 8, c.z + R + 8, (px, pz, hh) => lerp(hh, lv, smooth(R + 8, R, Math.max(Math.abs(px - c.x), Math.abs(pz - c.z)))));
+    const yaw = Math.atan2(c.x, c.z);   // the door at the back faces out, away from the middle
+    buildFort('hab', c.x, c.z, yaw, 'none', 'Habitat');
+    moonSite(K => {
+      const b = { yaw }, at = (u, v) => fortWorld({ x: c.x, z: c.z, yaw }, u, v);
+      const d1 = at(4, 30), d2 = at(-12, -30), d3 = at(26, -8);
+      // (inside the colony's own spot, so only the tracks are checked)
+      for (const [p, r] of [[d1, 9], [d2, 7], [d3, 6]]) if (pathDist(p.x, p.z) > r + 4) moonDome(K, p.x, p.z, r, 0x2f6fe0, null);
+      const m = at(-24, 18); if (pathDist(m.x, m.z) > 4) moonMast(K, m.x, m.z, 22, 2.4);
+      const sp = at(18, 22); moonSolar(K, sp.x, sp.z, 4, true);
+    });
   }
 }
 // ---------- online: the host sends where the crawlers are ----------

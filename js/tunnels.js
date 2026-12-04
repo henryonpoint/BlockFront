@@ -81,7 +81,12 @@ function buildTunnels() {
   // ----- hatches -----
   const want = [['C', C.x, C.z, 26, 70], ['E', PD.E.x, PD.E.z, 26, 80], ['F', PD.F.x, PD.F.z, 26, 80],
     ['Blue base', BASES.blue.x, BASES.blue.z, 30, 90], ['Red base', BASES.red.x, BASES.red.z, 30, 90]];
-  if (MOON) for (const n of ['A', 'B', 'D', 'G']) want.push([n, PD[n].x, PD[n].z, 26, 80]);   // the Moon's tunnels reach every point
+  if (MOON) {   // the Moon's tunnels reach every point, every outpost and habitat, both refineries, and a ring of open ground
+    for (const n of ['A', 'B', 'D', 'G']) want.push([n, PD[n].x, PD[n].z, 26, 80]);
+    if (typeof FORTS !== 'undefined') for (const f of FORTS) if (f.fixed) want.push([f.label, f.x, f.z, f.R + 4, f.R + 50]);
+    if (typeof MOONC !== 'undefined' && MOONC.refs) for (const r of MOONC.refs) want.push(['Refinery', r.x, r.z, 40, 100]);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.4, R = 640; want.push(['Crater ' + (i + 1), Math.sin(a) * R, Math.cos(a) * R, 0, 70]); }
+  }
   for (const [name, x, z, d0, d1] of want) {
     const s = findHatchSite(x, z, d0, d1);
     if (s) { HATCHES.push({ name, x: s.x, z: s.z, h: heightAt(s.x, s.z) }); settlements.push({ x: s.x, z: s.z, r: 6 }); }
@@ -338,6 +343,11 @@ function buildHatch(h) {
   addMesh(new THREE.BoxGeometry(0.15, 2.2, 0.15), MOON ? MATS.steel : MATS.darkWood, sp.x, heightAt(sp.x, sp.z) + 1.1, sp.z);
   const sign = addMesh(new THREE.BoxGeometry(1.6, 0.6, 0.08), new THREE.MeshLambertMaterial({ map: tunnelSignTex() }), sp.x, heightAt(sp.x, sp.z) + 2.1, sp.z);
   sign.rotation.y = Math.PI / 4; sign.userData.static = false;
+  if (MOON) {   // on the Moon: a glowing ring round the shaft, a blue beacon on the post, and a glowing sign
+    for (const [x0, x1, z0, z1] of [[-1.25, 1.25, -1.25, -1.15], [-1.25, 1.25, 1.15, 1.25], [-1.25, -1.15, -1.15, 1.15], [1.15, 1.25, -1.15, 1.15]]) tBox(h.x + x0, h.x + x1, h.z + z0, h.z + z1, y + 0.56, y + 0.62, TMAT.lamp, false);
+    const bcn = addMesh(new THREE.SphereGeometry(0.18, 10, 8), TMAT.lamp, sp.x, heightAt(sp.x, sp.z) + 2.55, sp.z); bcn.userData.static = false;
+    sign.material = new THREE.MeshBasicMaterial({ map: tunnelSignTex(), color: 0xbfefff });
+  }
   // in the tunnel: ladder up into a dark shaft
   const F = TUN_Y, C = F + T_H;
   tBox(h.x - 0.8, h.x + 0.8, h.z - 0.8, h.z + 0.8, C - 0.02, C + 0.02, TMAT.hole, false);

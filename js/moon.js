@@ -22,6 +22,7 @@ const MOON_MASSIFS = [{ x: -900, z: 560, r: 150, h: 80 }, { x: 900, z: -560, r: 
     const x = (rnd() * 2 - 1) * RIM, z = (rnd() * 2 - 1) * RIM, r = 35 + rnd() * 45; if (outside(x, z, 80 + r)) continue;
     if (keep.some(p => Math.hypot(p.x - x, p.z - z) < r + 70) || pathDist(x, z) < r * 0.8 + 12 || MOON_MASSIFS.some(M => Math.hypot(M.x - x, M.z - z) < M.r + r)) continue;
     if (MOONC.hills.some(h => Math.hypot(h.x - x, h.z - z) < h.r + r + 20)) continue;
+    if (MOON_MINES.some(M => Math.abs(x - M.x) < M.w / 2 + r + 25 && Math.abs(z - M.z) < M.d / 2 + r + 25)) continue;   // (never on a strip mine)
     MOONC.hills.push({ x, z, r, h: r * (0.25 + rnd() * 0.25) });
   }
   for (let i = 0; i < 5000 && MOONC.craters.length < 520; i++) {
@@ -347,11 +348,26 @@ function buildMoonVehicles() {
     makeGV('tank', t, B.x + 8, B.z - s * 38, yaw); makeGV('buggy', t, B.x + 21, B.z - s * 38, yaw);
     makeGV('spacebike', t, B.x - 30, B.z - s * 32, yaw); makeGV('spacebike', t, B.x + 30, B.z - s * 32, yaw);   // the Moon's bikes float: no wheels (jet sleds only come from the cheat menu)
     for (const dx of [-42, -48, 42, 48]) makeGV('spacebike', t, B.x + dx, B.z - s * 22, yaw);   // space bikes with laser cannons
+    for (const dx of [-40, -28, -16, 16, 28, 40]) makeGV('buggy', t, B.x + dx, B.z - s * 54, yaw);   // a whole row of big-wheel buggies
+    for (const dx of [-18, 0, 18]) makeGV('rover6', t, B.x + dx, B.z - s * 70, yaw);   // and the six-wheel assault rovers
+  }
+  // more at each outpost and habitat: two buggies and an assault rover beside every outpost
+  if (typeof FORTS !== 'undefined') for (const f of FORTS) {
+    if (f.kind !== 'outpost') continue;
+    const sy = f.yaw, at = (u, v) => fortWorld(f, u, v);
+    for (const u of [-6, 6]) { const p = at(u, f.B / 2 + 8); makeGV('buggy', f.team, p.x, p.z, sy); }
+    const q = at(0, -f.B / 2 - 10); makeGV('rover6', f.team, q.x, q.z, sy);
   }
 }
 // ---------- lasers and suit sleeves ----------
 // Every bullet gun becomes a laser here: same slots and strength, new name, a beam in the team's colour and a laser sound.
 const MOON_BUGGY_LIFT = 0.42;
+if (typeof VTYPES !== 'undefined') VTYPES.rover6 = {   // the assault rover: six big wheels, six seats, four gun posts
+  name: 'Assault rover', hp: 900, maxSpeed: 30, accel: 12, turn: 1.5, radius: 2.6, len: 6.6, wid: 3.4, bulletMult: 0.5, expMult: 0.8, camDist: 12,
+  seats: [{ p: [-0.55, 1.55, -1.7], role: 'drive', pose: 'sit', exposed: true }, { p: [0, 1.75, -0.6], role: 'gun', pose: 'stand', exposed: true },
+    { p: [0, 1.75, 2.4], role: 'gun', gun: 1, pose: 'stand', exposed: true }, { p: [-1.0, 1.6, 0.9], role: 'gun', gun: 2, pose: 'stand', exposed: true },
+    { p: [1.0, 1.6, 0.9], role: 'gun', gun: 3, pose: 'stand', exposed: true }, { p: [0.55, 1.55, -1.7], role: 'ride', pose: 'sit', exposed: true }],
+};
 if (typeof VTYPES !== 'undefined') VTYPES.dozer = {   // the mining dozers: slow, heavy, they scrape the strip mines all day (anyone can climb in and drive one)
   name: 'Mining dozer', hp: 900, maxSpeed: 9, accel: 5, turn: 0.8, radius: 2.9, len: 6.4, wid: 3.8, bulletMult: 0.25, expMult: 0.8, camDist: 12, work: true,
   seats: [{ p: [0, 2.75, 0.55], role: 'drive', pose: 'sit', exposed: false }],
@@ -371,7 +387,7 @@ if (MOON && typeof WEAPONS !== 'undefined') {
   // everything on the Moon is from the future: the rovers and armour are white, with only their team colour on them
   if (typeof VPAINT !== 'undefined') { Object.assign(VPAINT.blue, { a: 0xdfe3e8, b: 0xbcc3cc, c: 0xf2f4f6 }); Object.assign(VPAINT.red, { a: 0xe2e0de, b: 0xc4c0bc, c: 0xf4f2f0 }); if (VPAINT.green) Object.assign(VPAINT.green, { a: 0xdfe3df, b: 0xbcc4bc, c: 0xf2f4f2 }); if (VPAINT.yellow) Object.assign(VPAINT.yellow, { a: 0xe4e2da, b: 0xc6c2b4, c: 0xf4f3ee }); }
   if (VTYPES.buggy) { for (const S of VTYPES.buggy.seats) S.p = [S.p[0], S.p[1] + MOON_BUGGY_LIFT, S.p[2]]; VTYPES.buggy.camDist = 9; }
-  for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank'], ['spacebike', 'Space bike'], ['cart', 'Maglev pod']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
+  for (const [k, n] of [['buggy', 'Moon buggy'], ['apc', 'Armoured rover'], ['bike', 'Moon bike'], ['hoverboard', 'Jet sled'], ['tank', 'Laser tank'], ['spacebike', 'Space bike'], ['cart', 'Maglev pod'], ['rover6', 'Assault rover']]) if (typeof VTYPES !== 'undefined' && VTYPES[k]) VTYPES[k].name = n;
 }
 // ===================== more for the Moon: space bikes, starfighters, gas vents, and old visitors =====================
 // ---- the space bike: a hover bike with a laser cannon on the front (flies like the skateboard: Space up, Shift down) ----
@@ -391,6 +407,7 @@ if (typeof makeVehicleModel === 'function') {
       return o;
     }
     if (type === 'dozer') return moonDozerModel(team);
+    if (type === 'rover6') return moonRover6Model(team);
     if (type === 'cart' && MOON) return moonPodModel(team);
     if (type === 'megadozer') return moonMegaDozerModel(team);
     if (type !== 'spacebike') return makeVehicleModelPreMoon(type, team);
@@ -766,16 +783,7 @@ function buildMoonMining() {
   // radio towers round the crater
   moonSite(K => { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.35, R = i % 2 ? 700 : 1000, p = moonSpot(Math.sin(a) * R, Math.cos(a) * R, 4); if (p) moonLatticeTower(K, p.x, p.z, 38 + (i % 3) * 8); } });
 }
-function buildMoonDozers() {
-  MOON_MINES.forEach((M, i) => {
-    const team = M.z > 0 ? 'blue' : 'red';
-    // (the mega dozers grew into the walk-in fortresses: see moonforts.js)
-    for (const [k, dz] of [[0, -12], [1, 12]]) {
-      const x = M.x + (k ? 25 : -25), v = makeGV('dozer', team, x, M.z + dz, k ? -Math.PI / 2 : Math.PI / 2);
-      v.mine = M; v.lane = M.z + dz; v.dozDir = k ? 1 : -1; MOON_DOZERS.push(v);
-    }
-  });
-}
+function buildMoonDozers() { }   // (the mining dozers are now building-sized: see buildFort('dozer') in moonforts.js)
 // the dozers drive themselves (on the host) when nobody is in them: push along the mine to the heap, back up, shift a lane, again
 function moonDozerInput(v, dt) {
   const M = v.mine, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), endX = M.x + v.dozDir * (M.w / 2 - 4);
@@ -918,6 +926,40 @@ function moonPodModel(team) {
   gl.box(0.3, 0.05, 0.03, 0xe8fbff, 0, 0.62, -1.74); gl.box(0.3, 0.05, 0.03, 0xff3a2a, 0, 0.62, 1.74);   // head and tail lights
   body.add(new THREE.Mesh(gl.build(), VEH_GLOW));
   const out = { g, body, wheels: [], rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [] }; body.add(out.rotor, out.tail);
+  g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
+  return out;
+}
+// the assault rover: a long white six-wheeler on big balloon tyres, an open deck with a roll cage, and four gun posts
+// (front and back on the cage, one each side), a driver and a passenger up front
+function moonRover6Model(team) {
+  const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const geo = vcached('rover6' + team, () => {
+    const p = new Part(), W = 0xeef1f4, W2 = 0xc9d0d8, D = 0x23262b, T = P.team;
+    p.box(2.7, 0.5, 6.4, W2, 0, 1.15, 0.2); p.box(2.6, 0.5, 6.0, W, 0, 1.55, 0.2);   // the chassis and the deck
+    p.box(2.62, 0.18, 6.02, T, 0, 1.35, 0.2);   // team stripe
+    p.box(2.4, 0.9, 1.4, W, 0, 2.2, -2.5); p.box(2.2, 0.55, 0.06, 0x1d3a50, 0, 2.35, -3.22);   // the nose cowl and its screen
+    for (const sx of [-1, 1]) { p.box(0.1, 0.55, 5.6, W2, sx * 1.3, 2.05, 0.4); for (const z of [-1.4, 3.2]) p.cyl(0.06, 0.06, 1.5, D, sx * 1.15, 2.55, z); p.cyl(0.06, 0.06, 4.6, D, sx * 1.15, 3.3, 0.9, Math.PI / 2, 0, 0, 1, 8); }   // side rails and the roll cage
+    for (const z of [-1.4, 3.2]) p.cyl(0.06, 0.06, 2.3, D, 0, 3.3, z, 0, 0, Math.PI / 2, 1, 8);
+    for (const [x, z] of [[-0.55, -1.7], [0.55, -1.7]]) { p.box(0.5, 0.12, 0.5, D, x, 1.6, z); p.box(0.5, 0.6, 0.1, D, x, 1.95, z + 0.28); }   // two seats up front
+    for (const sx of [-1, 1]) for (const z of [-2.2, 0.2, 2.6]) p.box(0.5, 0.9, 1.6, W2, sx * 1.42, 2.0, z);   // the mudguards over each wheel
+    p.box(1.4, 0.6, 0.6, D, 0, 1.95, 3.25);   // an ammo bin at the back
+    for (const z of [-0.6, 2.4]) p.cyl(0.35, 0.45, 0.6, D, 0, 2.15, z, 0, 0, 0, 1, 10);   // gun mounts
+    for (const sx of [-1, 1]) p.cyl(0.25, 0.3, 0.6, D, sx * 1.35, 2.15, 0.9, 0, 0, 0, 1, 10);
+    return p;
+  });
+  const m = new THREE.Mesh(geo, VEH_MAT); m.castShadow = true; body.add(m);
+  const gl = new Part(); for (const sx of [-1, 1]) gl.box(0.02, 0.05, 5.6, 0x5ad0ff, sx * 1.36, 1.7, 0.2); gl.box(0.5, 0.12, 0.03, 0xe8fbff, -0.7, 2.1, -3.22); gl.box(0.5, 0.12, 0.03, 0xe8fbff, 0.7, 2.1, -3.22);
+  body.add(new THREE.Mesh(gl.build(), VEH_GLOW));
+  // six big wheels
+  const wg = new THREE.CylinderGeometry(0.95, 0.95, 0.75, 18); wg.rotateZ(Math.PI / 2); const wm = new THREE.MeshLambertMaterial({ color: 0x2a2c30 });
+  const hub = new THREE.CylinderGeometry(0.42, 0.42, 0.78, 12); hub.rotateZ(Math.PI / 2); const hm = new THREE.MeshLambertMaterial({ color: 0xc9d0d8 });
+  const wheels = [];
+  for (const sx of [-1, 1]) for (const z of [-2.2, 0.2, 2.6]) { const w = new THREE.Group(); w.add(new THREE.Mesh(wg, wm)); w.add(new THREE.Mesh(hub, hm)); w.position.set(sx * 1.55, 0.95, z); body.add(w); wheels.push(w); }
+  // the four gun posts
+  const gun = (x, y, z) => { const yaw = new THREE.Group(); yaw.position.set(x, y, z); body.add(yaw); const pitch = new THREE.Group(); yaw.add(pitch); const gm = new THREE.Mesh(hmgGeo(true, P), VEH_MAT); pitch.add(gm); const mz = new THREE.Object3D(); mz.position.z = -1.0; pitch.add(mz); return { yaw, pitch, muzzle: mz }; };
+  const g0 = gun(0, 2.75, -0.6), g1 = gun(0, 2.75, 2.4), g2 = gun(-1.35, 2.75, 0.9), g3 = gun(1.35, 2.75, 0.9);
+  const out = { g, body, wheels, rotor: new THREE.Object3D(), tail: new THREE.Object3D(), pods: [], mgYaw: g0.yaw, mgPitch: g0.pitch, mgMuzzle: g0.muzzle, mgBase: 2.75, mg2Yaw: g1.yaw, mg2Pitch: g1.pitch, mg2Muzzle: g1.muzzle, mgx: [g2, g3] };
+  body.add(out.rotor, out.tail);
   g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; }); scene.add(g);
   return out;
 }

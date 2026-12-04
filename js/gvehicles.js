@@ -198,6 +198,15 @@ function placeVehicleModel(v) {
 // some vehicles have a second gun (a seat with gun: 1). While that seat's code runs, its gun's aim, timer and
 // model are swapped into the main gun's fields, so all the gun code works on whichever gun the seat uses.
 function withGun(v, k, fn) {
+  if (k >= 2) {   // a third, fourth... gun post (the Moon's assault rover): its parts sit in model.mgx, its aim in v.mgx
+    const m = v.model, g = m.mgx && m.mgx[k - 2]; if (!g) return fn();
+    v.mgx = v.mgx || []; const a = v.mgx[k - 2] || (v.mgx[k - 2] = { yaw: v.yaw, pitch: 0, t: 0 });
+    const sw = () => {
+      let t = v.mgYaw; v.mgYaw = a.yaw; a.yaw = t; t = v.mgPitch; v.mgPitch = a.pitch; a.pitch = t; t = v.mgT; v.mgT = a.t; a.t = t;
+      t = m.mgYaw; m.mgYaw = g.yaw; g.yaw = t; t = m.mgPitch; m.mgPitch = g.pitch; g.pitch = t; t = m.mgMuzzle; m.mgMuzzle = g.muzzle; g.muzzle = t;
+    };
+    sw(); try { return fn(); } finally { sw(); }
+  }
   if (!k || !v.model.mg2Yaw) return fn();
   const m = v.model, sw = () => {
     let t = v.mgYaw; v.mgYaw = v.mg2Yaw; v.mg2Yaw = t; t = v.mgPitch; v.mgPitch = v.mg2Pitch; v.mg2Pitch = t; t = v.mgT; v.mgT = v.mg2T; v.mg2T = t;
@@ -329,7 +338,7 @@ function simVehicle(v, dt, inp) {
   const g2 = GH(v.pos.x, v.pos.z);
   if (!v.airborne) { v.vy = clamp((g2 - v.lastGround) / Math.max(dt, 0.001), -30, 9); v.pos.y = g2; }
   else { v.vy -= GRAV * dt; v.pos.y += v.vy * dt; }
-  const moonHop = MOON && (v.type === 'buggy' || v.type === 'quad' || v.type === 'jeep');   // on the Moon the light vehicles bounce: they fly off every bump and bounce when they land
+  const moonHop = MOON && (v.type === 'buggy' || v.type === 'quad' || v.type === 'jeep' || v.type === 'rover6');   // on the Moon the light vehicles bounce: they fly off every bump and bounce when they land
   if (v.airborne && v.pos.y <= g2) {
     if (moonHop && v.vy < -3.5) { v.pos.y = g2; v.vy = -v.vy * 0.5; }   // a bounce
     else { if (v.vy < (moonHop ? -24 : -14)) damageVehicle(v, (-v.vy - (moonHop ? 24 : 14)) * 12, null); v.airborne = false; v.pos.y = g2; v.vy = 0; }
