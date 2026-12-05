@@ -314,17 +314,8 @@ function buildMoonExtras() {
     const p = moonSpot(Q.x + sgn * 34, Q.z - 6, 12); if (p) { moonPad(K, p.x, p.z, 10); if (n === 'G') moonLander(K, p.x, p.z, 1.1); }
     moonCases(K, Q.x + sgn * 9, Q.z + 13, 2, n === 'F' ? 53 : 63);
   });
-  // the launch rail: cargo is shot into orbit along it. It climbs from a loading shed in the west to its muzzle high over the east
-  moonSite(K => {
-    const z0 = 185, x0 = -600, x1 = 600, yA = heightAt(x0, z0) + 6, yB = Math.max(heightAt(x1, z0), heightAt(0, z0)) + 44, yAt = x => lerp(yA, yB, (x - x0) / (x1 - x0));
-    MOONC.rail = { x0, x1, z0, yA, yB };
-    for (const o of [-1.3, 1.3]) K.beam(V3(x0, yA, z0 + o), V3(x1, yB, z0 + o), 0.5, MNC.shade);
-    K.beam(V3(x0, yA - 0.9, z0), V3(x1, yB - 0.9, z0), 0.7, MNC.grey);
-    for (let x = x0 + 9; x < x1; x += 13.2) { const y = yAt(x); for (const o of [-2.1, 2.1]) K.P.box(0.35, 4.2, 0.35, MNC.copper, x, y + 0.2, z0 + o); K.P.box(0.35, 0.35, 4.55, MNC.copper, x, y + 2.3, z0); K.P.box(0.35, 0.35, 4.55, MNC.copper, x, y - 1.9, z0); }
-    for (let x = x0 + 30; x <= x1; x += 30) { const g = heightAt(x, z0), y = yAt(x); if (!moonFree(x, z0, 2.2)) continue; MOONC.sites.push({ x, z: z0, r: 2.2 }); K.beam(V3(x, g - 0.3, z0 - 2.4), V3(x, y - 1.2, z0 - 0.5), 0.45, MNC.grey); K.beam(V3(x, g - 0.3, z0 + 2.4), V3(x, y - 1.2, z0 + 0.5), 0.45, MNC.grey); K.P.box(1.2, 0.6, 6.4, MNC.dark, x, g, z0); K.circ(x, z0 - 2.2, 0.6, g + 5); K.circ(x, z0 + 2.2, 0.6, g + 5); }
-    const sx = x0 + 60, sy = yAt(sx) + 0.5; K.P.cyl(1.0, 1.0, 5, MNC.orange, sx, sy + 0.6, z0, 0, 0, Math.PI / 2 - 0.066, 1, 10); K.P.cyl(0.1, 1.0, 1.6, MNC.white, sx + 3.2, sy + 0.82, z0, 0, 0, -Math.PI / 2 - 0.066, 1, 10);   // a cargo pod on its way up
-    const sh = moonSpot(x0 - 10, z0, 11); if (sh) { const y = heightAt(sh.x, sh.z) - 0.3; K.box(sh.x, y, sh.z, 16, 9.5, 12, MNC.white); K.P.box(16.1, 1.0, 12.1, MNC.orange, sh.x, y + 7, sh.z); K.box(sh.x - 4, y + 9.5, sh.z, 5, 2.4, 6, MNC.shade); }
-  });
+  // the launch rails: one behind each base, sweeping up into the sky, with a shuttle you can ride (moonlaunch.js)
+  if (typeof buildMoonLaunch === 'function') buildMoonLaunch();
   buildMoonMining();
   buildMoonVisitors(); buildMoonVents();
   // boulders scattered over the plains: the bigger ones are cover
@@ -569,6 +560,7 @@ function updateMoon(dt) {
   if (!MOONC.glowDone) { MOONC.glowDone = true; const gm = new THREE.Mesh(MGLOW.build(), new THREE.MeshBasicMaterial({ vertexColors: true })); gm.userData.kept = true; scene.add(gm); }
   updateMoonRes(dt);
   updateMoonBolts(dt);
+  if (typeof updateMoonLaunch === 'function') updateMoonLaunch(dt);
   updateMoonMining(dt);
   const t = simTime;
   for (const v of MOON_VENTS) {

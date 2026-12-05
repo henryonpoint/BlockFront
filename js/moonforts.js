@@ -58,7 +58,7 @@ function installFortHooks() {
   };
   // at a station the click fires the station, not your own gun
   const _fw = fireWeapon;
-  fireWeapon = function () { if (player.fortSt) return; return _fw.apply(this, arguments); };
+  fireWeapon = function () { if (player.fortSt || player.launchRide) return; return _fw.apply(this, arguments); };
   // a blast that lands on a fort damages it (the host keeps the score)
   const _ex = explosion;
   explosion = function (pos, radius, power, attacker, dmg = 130, ghost = false) {
