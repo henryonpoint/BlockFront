@@ -289,10 +289,18 @@ function cartRail(v, dt, inp) {
 }
 function simVehicle(v, dt, inp) {
   const T = v.T, vy0 = v.pos.y + 0.5, GH = (x, z) => groundAt(x, z, vy0), under = !!undergroundAt(v.pos.x, v.pos.z, vy0);
-  const target = inp.thr > 0 ? T.maxSpeed * inp.thr : inp.thr < 0 ? -T.maxSpeed * 0.4 * -inp.thr : 0;
+  // the jet bike: Shift fires the jet (a burst of speed while the tank lasts, it fills up again after), Space pops a jump
+  let jetOn = false;
+  if (T.jet) {
+    if (v.jet === undefined) v.jet = 1;
+    jetOn = !!inp.down && v.jet > 0.02 && inp.thr >= 0;
+    v.jet = clamp(v.jet + (jetOn ? -dt / 3.2 : dt / 5.5), 0, 1); v.boosting = jetOn;
+    inp = Object.assign({}, inp, { brake: false, thr: jetOn ? 1 : inp.thr });
+  }
+  const target = jetOn ? T.boostSpeed : inp.thr > 0 ? T.maxSpeed * inp.thr : inp.thr < 0 ? -T.maxSpeed * 0.4 * -inp.thr : 0;
   if (inp.brake) { v.speed *= Math.exp(-dt * 4); if (Math.abs(v.speed) < 0.4 && !v.airborne) v.speed = 0; }
   else if (inp.thr === 0) v.speed *= Math.exp(-dt * 0.9);
-  else v.speed += clamp(target - v.speed, -T.accel * dt * 1.8, T.accel * dt);
+  else v.speed += clamp(target - v.speed, -(jetOn ? T.boostAccel : T.accel) * dt * 1.8, (jetOn ? T.boostAccel : T.accel) * dt);
   const gh = GH(v.pos.x, v.pos.z);
   if (waterDepth(v.pos.x, v.pos.z) > 0.6) v.speed = clamp(v.speed, -3, 4);
   const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), half = T.len / 2;
@@ -354,6 +362,22 @@ function simVehicle(v, dt, inp) {
   }
   // ground, jumps and tilt
   const g2 = GH(v.pos.x, v.pos.z);
+  if (T.jet) {   // the jet bike: launches off the top of anything steep at the speed it hit it, falls a bit harder than the rest, lands soft
+    const sNow = (GH(v.pos.x + fx * half, v.pos.z + fz * half) - GH(v.pos.x - fx * half, v.pos.z - fz * half)) / T.len, sp = Math.abs(v.speed), was = v._slope || 0;
+    if (!v.airborne) {
+      const crest = sp > 9 && was > 0.08 && was - sNow > 0.09, drop = sp > 9 && v.lastGround - g2 > sp * dt * 0.6 + 0.1, hop = inp.up && !v._hopHeld && sp > 1;
+      if (crest || drop || hop) { v.airborne = true; v.vy = clamp(sp * Math.max(0, was), 0, 19) + (hop ? 7 : 1.2); v.pos.y = Math.max(g2, v.lastGround) + 0.05; }
+      else { v.pos.y = g2; v.vy = 0; }
+    } else {
+      v.vy -= GRAV * 1.8 * dt; v.pos.y += v.vy * dt;
+      if (v.pos.y <= g2) {
+        if (v.vy < -40) damageVehicle(v, (-v.vy - 40) * 10, null);
+        if (player.gv === v && v.vy < -14) camShake = Math.max(camShake, Math.min(0.05, -v.vy * 0.0015));
+        v.airborne = false; v.pos.y = g2; v.vy = 0;
+      }
+    }
+    v._slope = v.airborne ? 0 : sNow; v._hopHeld = !!inp.up; v.lastGround = g2;
+  } else {
   if (!v.airborne) { v.vy = clamp((g2 - v.lastGround) / Math.max(dt, 0.001), -30, 9); v.pos.y = g2; }
   else { v.vy -= GRAV * dt; v.pos.y += v.vy * dt; }
   const moonHop = MOON && (v.type === 'buggy' || v.type === 'quad' || v.type === 'jeep' || v.type === 'rover6');   // on the Moon the light vehicles bounce: they fly off every bump and bounce when they land
@@ -368,6 +392,7 @@ function simVehicle(v, dt, inp) {
   }
   v._pvy = v.airborne ? 0 : v.vy;
   v.lastGround = g2;
+  }
   if (!v.airborne) {
     const lx = Math.cos(v.yaw), lz = -Math.sin(v.yaw), hw = T.wid / 2;
     const hF2 = GH(v.pos.x + fx * half, v.pos.z + fz * half), hB2 = GH(v.pos.x - fx * half, v.pos.z - fz * half);
