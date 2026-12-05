@@ -87,7 +87,7 @@ function showAchievements() {
   const mk = () => { const b = document.createElement('div'); b.className = 'btn'; b.textContent = '🏆 Achievements'; b.style.background = '#4a3a10'; b.addEventListener('click', e => { e.stopPropagation(); showAchievements(); }); return b; };
   const pb = document.querySelector('#pause .pauseBtns'); if (pb) pb.appendChild(mk());
   const start = document.getElementById('start');
-  if (start) { const row = start.querySelector('.btnRow') || start.querySelector('.box') || start; const b = mk(); b.style.marginTop = '8px'; row.appendChild(b); }
+  if (start) { const row = document.getElementById('extraRow') || start.querySelector('.btnRow') || start.querySelector('.box') || start; const b = mk(); b.style.marginTop = '8px'; row.appendChild(b); }
 })();
 
 // ---------- what unlocks them ----------

@@ -7,6 +7,7 @@ let hostVis = 'pub', listTimer = null;
 function openPanel(id) { closeLobbyPanels(); $(id).classList.add('on'); }
 function closeLobbyPanels() {
   $('hostPanel').classList.remove('on'); $('joinPanel').classList.remove('on');
+  const fp = $('featPanel'); if (fp) fp.classList.remove('on');
   if (listTimer) { clearInterval(listTimer); listTimer = null; }
 }
 function setupSummary() {

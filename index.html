@@ -153,6 +153,47 @@
   #start .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; }
   #start .keys b { color: #fde68a; white-space: nowrap; }
   #start .keys span { color: #d5deea; }
+  /* two columns on the home screen: you, your buttons | battle setup */
+  #start .startWrap { grid-template-columns: minmax(400px, 980px) 1fr; }
+  #start .leftPanel { display: grid; grid-template-columns: minmax(330px, 1fr) minmax(400px, 1.15fr); gap: 0 36px; align-content: center; padding: 8.5vh 40px; }
+  #start .leftPanel > :first-child, #start .leftPanel > :last-child { margin: 0; }
+  #start .colA, #start .colB { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  #start .colB { padding: 14px 16px 10px; border-radius: 14px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08); align-self: center; }
+  #start .setupHead { color: #e8c46a; margin-top: 0; }
+  #start #battleSetup .fieldLabel { margin-top: 4px; font-size: 11px; }
+  #start #battleSetup .chips { gap: 6px; margin: 1px 0 3px; }
+  #start #battleSetup .chip { padding: 5px 11px; font-size: 14px; border-width: 2px; }
+  #start #battleMap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #start #battleMap .chip { text-align: center; padding: 5px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #start #battleSetup .small { font-size: 12px; margin: 2px 0 0; line-height: 1.35; }
+  #start #extraRow .btn { padding: 10px 8px; font-size: 15px; margin-top: 0 !important; }
+  #start #featBtn { background: #1f4a5a; }
+  #start #featBtn:hover { background: #26606f; }
+  #start textarea { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(201,162,74,0.6); background: rgba(10,16,26,0.9); color: #fff; width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; outline: none; }
+  #start textarea:focus { border-color: #e8c46a; box-shadow: 0 0 0 3px rgba(232,196,106,0.25); }
+  #start .featBox { width: 560px; }
+  #start .featHead { margin-top: 12px; }
+  #featList { display: flex; flex-direction: column; gap: 6px; max-height: 34vh; overflow: auto; }
+  #featList .idea { padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); }
+  #featList .idea .t { color: #fff; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #featList .idea .m { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 5px; font-size: 12px; color: #aab8c8; }
+  #featList .tag { padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; letter-spacing: .5px; text-transform: uppercase; background: rgba(255,255,255,0.1); color: #dfe7f1; }
+  #featList .tag.yes { background: rgba(80,200,120,0.22); color: #9ff0b8; } #featList .tag.maybe { background: rgba(232,196,106,0.22); color: #f5d98a; }
+  #featList .tag.no { background: rgba(255,110,110,0.2); color: #ffb0b0; } #featList .tag.done { background: rgba(90,208,255,0.22); color: #a8e8ff; }
+  #featList .tag.local { background: rgba(255,255,255,0.06); color: #c0c8d2; text-transform: none; font-weight: 600; }
+  #featList .pick { margin-left: auto; display: flex; gap: 4px; }
+  #featList .pick span { cursor: pointer; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); color: #dfe7f1; }
+  #featList .pick span.on { border-color: #e8c46a; color: #f1d999; background: rgba(232,196,106,0.15); }
+  @media (min-width: 1500px) {
+    #start .startWrap { grid-template-columns: minmax(400px, 1080px) 1fr; }
+    #start .leftPanel { grid-template-columns: minmax(380px, 1fr) 470px; }
+  }
+  @media (max-width: 1180px) {
+    #start .startWrap { grid-template-columns: minmax(400px, 520px) 1fr; }
+    #start .leftPanel { display: flex; flex-direction: column; align-content: normal; padding: 8vh 44px; }
+    #start .leftPanel > :first-child { margin-top: auto; } #start .leftPanel > :last-child { margin-bottom: auto; }
+    #start .colB { padding: 0; background: none; border: 0; }
+  }
   @media (max-height: 860px) and (min-width: 901px) {
     #start .vehTags, #start .tagline { display: none; }
     #start .emblem { width: 92px; height: 101px; }
@@ -364,6 +405,7 @@
   <div class="letterbox top"></div><div class="letterbox bottom"></div>
   <div class="startWrap">
     <div class="leftPanel">
+     <div class="colA">
       <div class="brand">
         <svg class="emblem" viewBox="0 0 200 220" aria-label="Blockfront emblem">
       <defs>
@@ -406,11 +448,15 @@
       <input id="nameIn" maxlength="16" placeholder="Type your name" autocomplete="off">
       <div class="fieldLabel">Team</div>
       <div class="chips" id="teamPick"><div class="chip on" data-t="auto">Auto team</div><div class="chip" data-t="blue" style="color:#6ea3ff">Blue</div><div class="chip" data-t="red" style="color:#ff7070">Red</div><div class="chip four" data-t="green" style="color:#3ecf6a">Green</div><div class="chip four" data-t="yellow" style="color:#f5c542">Yellow</div></div>
-      <div class="fieldLabel" style="margin-top:12px;color:#e8c46a">Battle setup</div>
-      <div id="battleSetup"></div>
       <div class="btnRow"><div class="btn big" id="hostBtn">Host a game</div><div class="btn big" id="joinBtn">Join a game</div></div>
       <div class="btnRow"><div class="btn alt" id="playSolo">Play solo</div><div class="btn alt" id="fullBtn">Full screen</div></div>
+      <div class="btnRow" id="extraRow"><div class="btn" id="featBtn">💡 Feature request</div></div>
       <p class="small">Host a public game (anyone can find it) or a private one (only people with your code). Computer soldiers fill the empty spots, and the host's setup is used for everyone.</p>
+     </div>
+     <div class="colB">
+      <div class="fieldLabel setupHead">Battle setup</div>
+      <div id="battleSetup"></div>
+     </div>
     </div>
     <div class="rightSide">
       <details class="card howTo foldCard">
@@ -442,6 +488,20 @@
       <div class="btnRow"><div class="btn alt" id="hostBack">Back</div><div class="btn big" id="hostGo">Start game</div></div>
     </div>
   </div>
+  <div class="lobbyPanel" id="featPanel">
+    <div class="lobbyBox featBox">
+      <h2>💡 Feature request</h2>
+      <p class="small">What should we add to Blockfront? A new map, a vehicle, a weapon, a fix? Write it here and it goes on the list.</p>
+      <label class="fieldLabel" for="featName">Your name</label>
+      <input id="featName" maxlength="16" autocomplete="off">
+      <label class="fieldLabel" for="featText">Your idea</label>
+      <textarea id="featText" maxlength="600" rows="4" placeholder="Example: a space station map with zero gravity"></textarea>
+      <p class="small" id="featMsg"></p>
+      <div class="btnRow"><div class="btn alt" id="featBack">Back</div><div class="btn big" id="featSend">Send idea</div></div>
+      <div class="fieldLabel featHead">Ideas so far <span id="featCount"></span></div>
+      <div id="featList"><p class="small">Loading...</p></div>
+    </div>
+  </div>
   <div class="lobbyPanel" id="joinPanel">
     <div class="lobbyBox">
       <h2>Join a game</h2>
@@ -464,73 +524,74 @@
 <script src="lib/three.min.js"></script>
 <script src="lib/cannon.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
-<script src="js/core.js?v=124"></script>
-<script src="js/world.js?v=124"></script>
-<script src="js/bunker.js?v=124"></script>
-<script src="js/trenches.js?v=124"></script>
-<script src="js/tunnels.js?v=124"></script>
-<script src="js/chars.js?v=124"></script>
-<script src="js/fx.js?v=124"></script>
-<script src="js/models.js?v=124"></script>
-<script src="js/weapons.js?v=124"></script>
-<script src="js/ww2w.js?v=124"></script>
-<script src="js/vehicles.js?v=124"></script>
-<script src="js/gvehicles.js?v=124"></script>
-<script src="js/vmodels.js?v=124"></script>
-<script src="js/heliboat.js?v=124"></script>
-<script src="js/specials.js?v=124"></script>
-<script src="js/planes2.js?v=124"></script>
-<script src="js/snowmap.js?v=124"></script>
-<script src="js/houston.js?v=124"></script>
-<script src="js/suburbs.js?v=124"></script>
-<script src="js/levels.js?v=124"></script>
-<script src="js/zd30.js?v=124"></script>
-<script src="js/covert.js?v=124"></script>
-<script src="js/wake.js?v=124"></script>
-<script src="js/pacific.js?v=124"></script>
-<script src="js/moon.js?v=124"></script>
-<script src="js/moonforts.js?v=124"></script>
-<script src="js/moonlaunch.js?v=124"></script>
-<script src="js/canyon.js?v=124"></script>
-<script src="js/reef.js?v=124"></script>
-<script src="js/missiles.js?v=124"></script>
-<script src="js/ai.js?v=124"></script>
-<script src="js/build.js?v=124"></script>
-<script src="js/relaynet.js?v=124"></script>
-<script src="js/peernet.js?v=124"></script>
-<script src="js/net.js?v=124"></script>
-<script src="js/player.js?v=124"></script>
-<script src="js/grapple.js?v=124"></script>
-<script src="js/b17.js?v=124"></script>
-<script src="js/setup.js?v=124"></script>
-<script src="js/wonders.js?v=124"></script>
-<script src="js/main.js?v=124"></script>
-<script src="js/lobby.js?v=124"></script>
-<script src="js/polish.js?v=124"></script>
-<script src="js/clown.js?v=124"></script>
-<script src="js/craters.js?v=124"></script>
-<script src="js/topview.js?v=124"></script>
-<script src="js/animals.js?v=124"></script>
-<script src="js/loot.js?v=124"></script>
-<script src="js/sticky.js?v=124"></script>
-<script src="js/nuke.js?v=124"></script>
-<script src="js/city.js?v=124"></script>
-<script src="js/towers.js?v=124"></script>
-<script src="js/treasure.js?v=124"></script>
-<script src="js/zombies.js?v=124"></script>
-<script src="js/achievements.js?v=124"></script>
-<script src="js/ships.js?v=124"></script>
-<script src="js/hangar.js?v=124"></script>
-<script src="js/sound.js?v=124"></script>
-<script src="js/controls.js?v=124"></script>
-<script src="js/chat.js?v=124"></script>
-<script src="js/console.js?v=124"></script>
-<script src="js/touch.js?v=124"></script>
-<script src="js/cockpits.js?v=124"></script>
-<script src="js/cockpits2.js?v=124"></script>
-<script src="js/look.js?v=124"></script>
-<script src="js/grand.js?v=124"></script>
-<script src="js/perf.js?v=124"></script>
-<script src="js/intro.js?v=124"></script>
+<script src="js/core.js?v=125"></script>
+<script src="js/world.js?v=125"></script>
+<script src="js/bunker.js?v=125"></script>
+<script src="js/trenches.js?v=125"></script>
+<script src="js/tunnels.js?v=125"></script>
+<script src="js/chars.js?v=125"></script>
+<script src="js/fx.js?v=125"></script>
+<script src="js/models.js?v=125"></script>
+<script src="js/weapons.js?v=125"></script>
+<script src="js/ww2w.js?v=125"></script>
+<script src="js/vehicles.js?v=125"></script>
+<script src="js/gvehicles.js?v=125"></script>
+<script src="js/vmodels.js?v=125"></script>
+<script src="js/heliboat.js?v=125"></script>
+<script src="js/specials.js?v=125"></script>
+<script src="js/planes2.js?v=125"></script>
+<script src="js/snowmap.js?v=125"></script>
+<script src="js/houston.js?v=125"></script>
+<script src="js/suburbs.js?v=125"></script>
+<script src="js/levels.js?v=125"></script>
+<script src="js/zd30.js?v=125"></script>
+<script src="js/covert.js?v=125"></script>
+<script src="js/wake.js?v=125"></script>
+<script src="js/pacific.js?v=125"></script>
+<script src="js/moon.js?v=125"></script>
+<script src="js/moonforts.js?v=125"></script>
+<script src="js/moonlaunch.js?v=125"></script>
+<script src="js/canyon.js?v=125"></script>
+<script src="js/reef.js?v=125"></script>
+<script src="js/missiles.js?v=125"></script>
+<script src="js/ai.js?v=125"></script>
+<script src="js/build.js?v=125"></script>
+<script src="js/relaynet.js?v=125"></script>
+<script src="js/peernet.js?v=125"></script>
+<script src="js/net.js?v=125"></script>
+<script src="js/player.js?v=125"></script>
+<script src="js/grapple.js?v=125"></script>
+<script src="js/b17.js?v=125"></script>
+<script src="js/setup.js?v=125"></script>
+<script src="js/wonders.js?v=125"></script>
+<script src="js/main.js?v=125"></script>
+<script src="js/lobby.js?v=125"></script>
+<script src="js/polish.js?v=125"></script>
+<script src="js/clown.js?v=125"></script>
+<script src="js/craters.js?v=125"></script>
+<script src="js/topview.js?v=125"></script>
+<script src="js/animals.js?v=125"></script>
+<script src="js/loot.js?v=125"></script>
+<script src="js/sticky.js?v=125"></script>
+<script src="js/nuke.js?v=125"></script>
+<script src="js/city.js?v=125"></script>
+<script src="js/towers.js?v=125"></script>
+<script src="js/treasure.js?v=125"></script>
+<script src="js/zombies.js?v=125"></script>
+<script src="js/achievements.js?v=125"></script>
+<script src="js/feedback.js?v=125"></script>
+<script src="js/ships.js?v=125"></script>
+<script src="js/hangar.js?v=125"></script>
+<script src="js/sound.js?v=125"></script>
+<script src="js/controls.js?v=125"></script>
+<script src="js/chat.js?v=125"></script>
+<script src="js/console.js?v=125"></script>
+<script src="js/touch.js?v=125"></script>
+<script src="js/cockpits.js?v=125"></script>
+<script src="js/cockpits2.js?v=125"></script>
+<script src="js/look.js?v=125"></script>
+<script src="js/grand.js?v=125"></script>
+<script src="js/perf.js?v=125"></script>
+<script src="js/intro.js?v=125"></script>
 </body>
 </html>
