@@ -499,10 +499,12 @@ function updateProjectiles(dt) {
         }
         if (best) {
           const sp = pr.vel.length();
-          const want = best.pos.clone().sub(pr.mesh.position).normalize().multiplyScalar(sp);
+          const isMan = typeof chars !== 'undefined' && chars.indexOf(best) >= 0, want = best.pos.clone(); if (isMan) want.y += 1;   // (a locked-on soldier: aim at the body, not the feet)
+          if (isMan) bd = want.distanceTo(pr.mesh.position);
+          want.sub(pr.mesh.position).normalize().multiplyScalar(sp);
           pr.vel.lerp(want, Math.min(1, dt * 2.6)).setLength(sp);
           pr.mesh.lookAt(pr.mesh.position.clone().add(pr.vel));
-          if (bd < (pr.target ? 7 : 4.5)) { const at = pr.mesh.position.clone(); removeProjectile(pr); if (pr.target && !pr.ghost) { if (pr.target.T) damageVehicle(pr.target, pr.dmg * 2, pr.owner); else damagePlane(pr.target, pr.dmg, pr.owner); } explosion(at, pr.radius, 30, pr.owner, pr.dmg, pr.ghost); continue; }
+          if (bd < (pr.target ? 7 : 4.5)) { const at = pr.mesh.position.clone(); removeProjectile(pr); if (pr.target && !pr.ghost) { if (pr.target.T) damageVehicle(pr.target, pr.dmg * 2, pr.owner); else if (planes.indexOf(pr.target) >= 0) damagePlane(pr.target, pr.dmg, pr.owner); } explosion(at, pr.radius, 30, pr.owner, pr.dmg, pr.ghost); continue; }
         }
       }
       const step = pr.vel.clone().multiplyScalar(dt), len = step.length(), dir = step.clone().normalize();

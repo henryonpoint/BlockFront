@@ -142,7 +142,7 @@ function buildFort(kind, x, z, yaw, team, label) {
       for (let i = 0; i < 9; i++) P.cyl(2.0, 2.0, 5.7, D2, -len / 2 + 3 + i * (len - 6) / 8, 0.6, v, Math.PI / 2, 0, 0, 1, 14);
       P.box(len - 2, 0.6, 5.72, T, 0, 4.9, v);
     }
-    P.box(L - 8, 4, 10, W3, 0, 4, 0);   // the belly
+    P.box(L - 8, H1 - 2.6, 10, W3, 0, 2 + (H1 - 2.6) / 2, 0);   // the belly (its top stays under the hall floor: it used to poke up through the Mega Dozer's floor)
     if (dozer) for (const sv of [-1, 1]) { P.box(L - 4, 3.2, 1, W3, 0, 3.4, sv * (hw - 0.5)); P.box(L - 4, 0.5, 1.02, T, 0, 4.6, sv * (hw - 0.5)); }   // side skirts down between the wheels
     // the blade: a curved plate across the whole front, hollow side forward, drawn as an arc and stretched across the width
     { const sh = new THREE.Shape(), N = 10, pts = []; for (let i = 0; i <= N; i++) { const a = -0.9 + i * 1.6 / N; pts.push([Math.cos(a) * 5 - 5, Math.sin(a) * 5 + 3]); }
@@ -170,19 +170,33 @@ function buildFort(kind, x, z, yaw, team, label) {
   f.decks.push({ u0: S.u0, u1: S.u1, v0: S.v0, v1: S.v1, ramp: 'u', ya: H1, yb: H2 });
   // the hall floor, and the ramp (or the step) up to the door
   f.decks.push({ u0: -L / 2 + 0.3, u1: L / 2 - 0.3, v0: -hw + 1.2, v1: hw - 1.2, y: H1 });
-  const RL = crawler ? 20 : 6;
-  f.decks.push({ u0: -L / 2 - RL, u1: -L / 2 + 1.2, v0: -4.8, v1: 4.8, ramp: 'u', ya: crawler ? -2.6 : -1.2, yb: H1 });
-  { const ya = crawler ? -2.6 : -1.2, sl = new THREE.BoxGeometry(Math.hypot(RL + 1.2, H1 - ya), 0.5, 9.6); sl.rotateZ(Math.atan2(H1 - ya, RL + 1.2)); P.add(sl, W3, -L / 2 - RL / 2 + 0.6, (H1 + ya) / 2 - 0.2, 0); for (const sv of [-1, 1]) GL.box(RL, 0.1, 0.1, 0xffc040, -L / 2 - RL / 2 + 0.6, (H1 + ya) / 2 + 0.15, sv * 4.75, 0, 0, Math.atan2(H1 - ya, RL + 1.2)); }
+  const RL = crawler ? 24 : 6;
+  if (crawler) {   // a hinged ramp at the back door: it swings down until its foot rests on the ground, whatever the ground does
+    const rp = new THREE.Group(); rp.position.set(-L / 2 + 0.6, H1, 0); g.add(rp);
+    const RP = new Part(), RG = new Part();
+    RP.box(RL + 0.6, 0.5, 9.6, W3, -(RL + 0.6) / 2, -0.25, 0);
+    for (let i = 1; i < RL; i += 1.6) RP.box(0.14, 0.12, 9.0, D2, -i, 0.05, 0);   // grip ribs
+    for (const sv of [-1, 1]) { RP.box(RL, 0.7, 0.3, W, -RL / 2, 0.35, sv * 4.65); RG.box(RL, 0.1, 0.12, 0xffc040, -RL / 2, 0.72, sv * 4.65); }
+    const rm = new THREE.Mesh(RP.build(), fortMat()); rm.castShadow = true; rp.add(rm); rp.add(new THREE.Mesh(RG.build(), VEH_GLOW));
+    f.ramp = { g: rp, L: RL, a: 0.35, deck: { u0: -L / 2 - RL, u1: -L / 2 + 0.6, v0: -4.8, v1: 4.8, ramp: 'u', ya: H1 - RL * Math.sin(0.35), yb: H1 } };
+    f.decks.push(f.ramp.deck);
+  } else {
+    f.decks.push({ u0: -L / 2 - RL, u1: -L / 2 + 1.2, v0: -4.8, v1: 4.8, ramp: 'u', ya: -1.2, yb: H1 });
+    const ya = -1.2, sl = new THREE.BoxGeometry(Math.hypot(RL + 1.2, H1 - ya), 0.5, 9.6); sl.rotateZ(Math.atan2(H1 - ya, RL + 1.2)); P.add(sl, W3, -L / 2 - RL / 2 + 0.6, (H1 + ya) / 2 - 0.2, 0); for (const sv of [-1, 1]) GL.box(RL, 0.1, 0.1, 0xffc040, -L / 2 - RL / 2 + 0.6, (H1 + ya) / 2 + 0.15, sv * 4.75, 0, 0, Math.atan2(H1 - ya, RL + 1.2));
+  }
   // the hall's walls and the solid hull under it, for anyone on the ground or inside
   f.walls.push({ u0: -L / 2, u1: L / 2, v0: -hw, v1: hw, y0: -5, y1: H1 });
   for (const sv of [-1, 1]) f.walls.push({ u0: -L / 2, u1: L / 2, v0: sv > 0 ? hw - 1.2 : -hw, v1: sv > 0 ? hw : -hw + 1.2, y0: H1, y1: H2 });
   f.walls.push({ u0: L / 2 - 1.2, u1: L / 2, v0: -hw, v1: hw, y0: H1, y1: H2 });
   for (const sv of [-1, 1]) f.walls.push({ u0: -L / 2, u1: -L / 2 + 1.2, v0: sv > 0 ? 5 : -hw, v1: sv > 0 ? hw : -5, y0: H1, y1: H2 });
   // inside: ceiling lights, consoles, crates, a big team emblem on the floor
-  for (let u = -L / 2 + 6; u < L / 2 - 4; u += 8) GL.box(3, 0.1, 1.2, 0xe8fbff, u, H2 - 0.65, -hw / 2);
-  for (let u = -L / 2 + 8; u < L / 2 - 8; u += 12) { P.box(1.6, 1.0, 0.8, D2, u, H1 + 0.5, -hw + 2.2); GL.box(1.4, 0.5, 0.05, GLOW, u, H1 + 1.0, -hw + 2.62); }
-  for (const [u, v] of [[-L / 2 + 4, -hw + 3], [-L / 2 + 5.5, -hw + 3], [-L / 2 + 4, -hw + 4.5]]) P.box(1.3, 1.3, 1.3, W2, u, H1 + 0.65, v);
-  P.cyl(4, 4, 0.05, T, 0, H1 + 0.03, 0, 0, 0, 0, 1, 6);
+  if (!dozer) for (let u = -L / 2 + 6; u < L / 2 - 4; u += 8) GL.box(3, 0.1, 1.2, 0xe8fbff, u, H2 - 0.65, -hw / 2);
+  if (dozer) fortClub(f, P, GL, IN, g);   // the Mega Dozer's hall is a nightclub
+  else {
+    for (let u = -L / 2 + 8; u < L / 2 - 8; u += 12) { P.box(1.6, 1.0, 0.8, D2, u, H1 + 0.5, -hw + 2.2); GL.box(1.4, 0.5, 0.05, GLOW, u, H1 + 1.0, -hw + 2.62); }
+    for (const [u, v] of [[-L / 2 + 4, -hw + 3], [-L / 2 + 5.5, -hw + 3], [-L / 2 + 4, -hw + 4.5]]) P.box(1.3, 1.3, 1.3, W2, u, H1 + 0.65, v);
+    P.cyl(4, 4, 0.05, T, 0, H1 + 0.03, 0, 0, 0, 0, 1, 6);
+  }
   // the bridge at the front of the top deck (crawlers only), with its own walls and a doorway at the back
   if (crawler) {
     const b0 = L / 2 - (dozer ? 13 : 15), b1 = L / 2 - 1, bh = dozer ? 6 : 7;
@@ -197,7 +211,12 @@ function buildFort(kind, x, z, yaw, team, label) {
     f.walls.push({ u0: b0, u1: b1, v0: -9, v1: -8, y0: H2, y1: H2 + bh }, { u0: b0, u1: b1, v0: 8, v1: 9, y0: H2, y1: H2 + bh }, { u0: b1 - 1, u1: b1, v0: -9, v1: 9, y0: H2, y1: H2 + bh });
     f.walls.push({ u0: b0, u1: b0 + 1, v0: -9, v1: -2.5, y0: H2, y1: H2 + bh }, { u0: b0, u1: b0 + 1, v0: 2.5, v1: 9, y0: H2, y1: H2 + bh });
     f.decks.push({ u0: b0, u1: b1, v0: -9, v1: 9, y: H2 + bh + 0.6 });
-    f.stations.push({ kind: 'helm', u: b1 - 4.6, v: 0, y: H2, name: 'Drive the fortress' });
+    f.stations.push({ kind: 'helm', u: b1 - 4.6, v: 0, y: H2, name: dozer ? 'Drive the Mega Dozer' : 'Drive the fortress' });
+    // a lift just inside the door: one press takes you up to the bridge and puts you at the helm
+    f.stations.push({ kind: 'lift', u: -L / 2 + 4, v: -6.8, y: H1, name: 'Lift up to the bridge and drive' });
+    P.cyl(1.3, 1.3, 0.12, D2, -L / 2 + 4, H1 + 0.06, -6.8, 0, 0, 0, 1, 18); GL.cyl(1.1, 1.1, 0.04, 0x39ff9a, -L / 2 + 4, H1 + 0.14, -6.8, 0, 0, 0, 1, 18);
+    for (const a of [0, 1, 2, 3]) { const ang = a * Math.PI / 2 + Math.PI / 4; P.box(0.18, H2 - H1 - 0.6, 0.18, W3, -L / 2 + 4 + Math.cos(ang) * 1.35, (H1 + H2) / 2 - 0.3, -6.8 + Math.sin(ang) * 1.35); }
+    GL.box(0.05, 0.6, 1.6, 0x39ff9a, -L / 2 + 4 + 1.45, H1 + 2.2, -6.8);   // the lift's sign glows green
     if (dozer) for (const sv of [-1, 1]) { P.cyl(0.6, 0.6, 7, D, -L / 2 + 8, H2 + 3.5, sv * 6); P.cyl(0.7, 0.7, 0.4, 0x111111, -L / 2 + 8, H2 + 7.1, sv * 6); }   // exhaust stacks
   } else if (hab) {
     // a habitat: two domes on the roof, a big window band all round, a mast
@@ -260,11 +279,22 @@ function buildFort(kind, x, z, yaw, team, label) {
 }
 // the base height: the highest ground under the tracks (so it never sinks into a hill), and it can only change slowly
 function fortGround(f, x, z, yaw) {
-  const t = { x, z, yaw }; let hi = -Infinity;
-  for (const u of [-f.L / 2, 0, f.L / 2]) for (const v of [-f.B / 2, 0, f.B / 2]) { const p = fortWorld(t, u, v); hi = Math.max(hi, heightAt(p.x, p.z)); }
-  return hi - (f.fixed ? 0.3 : 0.6);
+  const t = { x, z, yaw }; let hi = -Infinity, sum = 0, n = 0;
+  for (const u of [-f.L / 2, -f.L / 4, 0, f.L / 4, f.L / 2]) for (const v of [-f.B / 2, 0, f.B / 2]) { const p = fortWorld(t, u, v), h = heightAt(p.x, p.z); hi = Math.max(hi, h); sum += h; n++; }
+  if (f.fixed) return hi - 0.3;
+  // a moving one sits down on the ground under it (the tracks and wheels sink into the dust over a bump) instead of
+  // perching on the highest point and floating over everything else
+  return Math.max(sum / n, hi - 4) - 0.5;
 }
-function placeFort(f) { f.g.position.set(f.x, f.baseY, f.z); f.g.rotation.set(0, f.yaw + Math.PI / 2, 0); f.g.visible = f.alive; }
+function placeFort(f) {
+  f.g.position.set(f.x, f.baseY, f.z); f.g.rotation.set(0, f.yaw + Math.PI / 2, 0); f.g.visible = f.alive;
+  const R = f.ramp; if (!R) return;
+  // swing the ramp so its foot sits on the ground behind the fort (it is the fort's own ground, so nobody has to jump to get on)
+  const foot = fortWorld(f, -f.L / 2 + 0.6 - R.L * Math.cos(R.a), 0), gy = heightAt(foot.x, foot.z) - f.baseY;
+  const want = Math.asin(clamp((f.H1 - gy + 0.15) / R.L, Math.sin(0.06), Math.sin(0.8)));
+  R.a += (want - R.a) * 0.25; R.g.rotation.z = R.a;
+  R.deck.u0 = -f.L / 2 + 0.6 - R.L * Math.cos(R.a); R.deck.ya = f.H1 - R.L * Math.sin(R.a);
+}
 function fortDamage(f, d) {
   if (!f.alive) return;
   f.hp -= d;
@@ -284,7 +314,7 @@ function nearStation() {
   if (!player.alive || player.gv || player.vehicle || player.turret) return null;
   for (const f of FORTS) {
     if (!f.alive || f.team !== player.team || Math.abs(player.pos.x - f.x) > f.R || Math.abs(player.pos.z - f.z) > f.R) continue;
-    for (const s of f.stations) { const w = stationWorld(f, s), d = Math.hypot(player.pos.x - w.x, player.pos.z - w.z); if (d < (s.head ? 3.2 : 2.6) && Math.abs(player.pos.y - w.y) < 1.4) return { f, s }; }
+    for (const s of f.stations) { const w = stationWorld(f, s), d = Math.hypot(player.pos.x - w.x, player.pos.z - w.z); if (d < (s.head ? 3.2 : s.kind === 'helm' ? 6.5 : 2.6) && Math.abs(player.pos.y - w.y) < 1.4) return { f, s }; }   // (the helm: anywhere on the bridge)
   }
   return null;
 }
@@ -293,6 +323,14 @@ function fortKey(e) {
   if (player.fortSt) { leaveFortStation(); e.stopImmediatePropagation(); return; }
   const n = nearStation(); if (!n) return;
   e.stopImmediatePropagation();
+  if (n.s.kind === 'lift') {   // up to the bridge, and straight onto the helm if it is free
+    const h = n.f.stations.find(q => q.kind === 'helm'), w = stationWorld(n.f, h), b = fortBasis(n.f);
+    player.pos.set(w.x - b.fx * 1.5, w.y + 0.1, w.z - b.fz * 1.5); player.velY = 0; player.yaw = n.f.yaw;
+    if ((net.active && !net.isHost) || (h.user && h.user !== player)) { showMessage('Up on the bridge', 1.5); return; }
+    player.fortSt = { f: n.f, s: h, t: 0 }; h.user = player; n.f.driver = player;
+    showMessage(`Driving the ${n.f.kind === 'dozer' ? 'Mega Dozer' : 'fortress'}: W/S speed, A/D steer, the mouse swings the camera. E to step away`, 4);
+    return;
+  }
   if (n.s.kind === 'helm' && net.active && !net.isHost) { showMessage('Online, only the host can drive the fortresses. Man a weapon station instead', 2.5); return; }
   if (FORTS.some(f => f.stations.some(s => s.user && s.user !== player && s === n.s))) { showMessage('Someone is already on that station', 1.5); return; }
   player.fortSt = { f: n.f, s: n.s, t: 0 }; n.s.user = player;
@@ -323,7 +361,7 @@ function openFortMortar(f, s) {
 }
 // where the station aims: straight out of your view
 function fortAimDir() { const d = new THREE.Vector3(); camera.getWorldDirection(d); return d; }
-function fortFire(f, s, dir, owner, auto) {
+function fortFire(f, s, dir, owner, auto, lock) {
   const head = s.head; if (!head) return;
   const base = stationWorld(f, s); base.y += 1.9;
   const o = base.clone().addScaledVector(dir, 3.8);
@@ -335,7 +373,11 @@ function fortFire(f, s, dir, owner, auto) {
     burst(o, 3, 0x7af0ff, 4, 0.15, 0.1); playAt('mg', o, 0.6);
   } else if (s.kind === 'missile') {
     s.cool = auto ? 7 : 2.6;
-    for (let i = 0; i < 4; i++) { const d2 = dir.clone(); d2.x += rand(-0.06, 0.06); d2.y += rand(0.02, 0.08); d2.z += rand(-0.06, 0.06); d2.normalize(); spawnRocket(o.clone().add(new THREE.Vector3(rand(-0.6, 0.6), rand(-0.3, 0.3), rand(-0.6, 0.6))), d2, owner, { speed: 70, homing: true, dmg: 170, radius: 8 }); }
+    for (let i = 0; i < 4; i++) {
+      const d2 = dir.clone(); d2.x += rand(-0.06, 0.06); d2.y += rand(0.02, 0.08) + (lock ? 0.12 : 0); d2.z += rand(-0.06, 0.06); d2.normalize();
+      spawnRocket(o.clone().add(new THREE.Vector3(rand(-0.6, 0.6), rand(-0.3, 0.3), rand(-0.6, 0.6))), d2, owner, { speed: lock ? 95 : 70, homing: true, dmg: 170, radius: 8 });
+      if (lock) { const pr = projectiles[projectiles.length - 1]; pr.target = lock; pr.life = 9; }   // locked on: every missile chases the target
+    }
     burst(o, 10, 0xff9a5a, 6, 0.3, 0.2);
   } else if (s.kind === 'plasma') {
     s.cool = auto ? 6 : 1.8;
@@ -358,6 +400,7 @@ function updateForts(dt) {
     if (host && !f.fixed) fortDrive(f, dt);
     if (host && !f.nodmg) fortAuto(f, dt);
     placeFort(f);
+    if (f.club) fortClubAnim(f, dt);
   }
   fortPlayer(dt);
 }
@@ -385,7 +428,7 @@ function fortDrive(f, dt) {
   // stay inside the crater and off cliffs and other forts
   let ok = !outside(nx, nz, f.L / 2 + 20);
   const t = { x: nx, z: nz, yaw: ny };
-  if (ok) { let lo = Infinity, hi = -Infinity; for (const [u, v] of [[f.L / 2 + 6, 0], [f.L / 2, -f.B / 2], [f.L / 2, f.B / 2], [-f.L / 2, -f.B / 2], [-f.L / 2, f.B / 2]]) { const p = fortWorld(t, u, v), h = heightAt(p.x, p.z); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo > 13) ok = false; }
+  if (ok) { let lo = Infinity, hi = -Infinity; for (const [u, v] of [[f.L / 2 + 6, 0], [f.L / 2, -f.B / 2], [f.L / 2, f.B / 2], [-f.L / 2, -f.B / 2], [-f.L / 2, f.B / 2]]) { const p = fortWorld(t, u, v), h = heightAt(p.x, p.z); lo = Math.min(lo, h); hi = Math.max(hi, h); } if (hi - lo > 9) ok = false; }
   if (ok) for (const o of FORTS) if (o !== f && o.alive && Math.hypot(o.x - nx, o.z - nz) < (f.L + o.L) / 2 + 6) ok = false;
   if (!ok) { f.speed *= -0.3; if (!f.driver) f.stuckT = 3; else if (f.driver === player) showMessage('The fortress cannot go that way', 1); return; }
   const want = fortGround(f, nx, nz, ny), dy = clamp(want - f.baseY, -3 * dt, 3 * dt);
@@ -414,10 +457,10 @@ function fortMove(f, dx, dz, dyaw, dy) {
 function fortAuto(f, dt) {
   f.scanT = (f.scanT || 0) - dt;
   if (f.scanT <= 0) {
-    f.scanT = 0.5; f.target = null; let best = 300 * 300;
-    for (const c of chars) if (c.alive && c.team !== f.team && !c.vehicle) { const d = (c.pos.x - f.x) ** 2 + (c.pos.z - f.z) ** 2; if (d < best) { best = d; f.target = c.pos; } }
-    for (const v of gvehicles) if (v.alive && v.team !== f.team && occupants(v).length) { const d = (v.pos.x - f.x) ** 2 + (v.pos.z - f.z) ** 2; if (d < best * 1.5) { best = d; f.target = v.pos; } }
-    for (const pl of planes) if (pl.alive !== false && pl.team !== f.team && !pl.onGround) { const d = (pl.pos.x - f.x) ** 2 + (pl.pos.z - f.z) ** 2; if (d < 420 * 420) { f.airTarget = pl.pos; break; } else f.airTarget = null; }
+    f.scanT = 0.5; f.target = null; f.targetObj = null; f.airTarget = null; f.airObj = null; let best = 300 * 300;
+    for (const c of chars) if (c.alive && c.team !== f.team && !c.vehicle && !c.gv) { const d = (c.pos.x - f.x) ** 2 + (c.pos.z - f.z) ** 2; if (d < best) { best = d; f.target = c.pos; f.targetObj = c; } }
+    for (const v of gvehicles) if (v.alive && v.team !== f.team && occupants(v).length) { const d = (v.pos.x - f.x) ** 2 + (v.pos.z - f.z) ** 2; if (d < best * 1.5) { best = d; f.target = v.pos; f.targetObj = v; } }
+    for (const pl of planes) if (pl.alive !== false && pl.team !== f.team && !pl.onGround) { const d = (pl.pos.x - f.x) ** 2 + (pl.pos.z - f.z) ** 2; if (d < 420 * 420) { f.airTarget = pl.pos; f.airObj = pl; break; } }
   }
   for (const s of f.stations) {
     if (!s.head || s.user) continue;
@@ -426,7 +469,7 @@ function fortAuto(f, dt) {
     if (!tgt) { s.head.yaw.rotation.y += dt * 0.2; continue; }
     const to = new THREE.Vector3(tgt.x - base.x, tgt.y + 1 - base.y, tgt.z - base.z), dist = to.length(); to.normalize();
     s.head.yaw.rotation.y = Math.atan2(-to.x, -to.z) - f.yaw - Math.PI / 2; s.head.pitch.rotation.x = Math.asin(clamp(to.y, -0.6, 0.9));
-    if ((s.cool || 0) <= 0 && dist < (s.kind === 'missile' ? 420 : 260)) fortFire(f, s, to, f.owner, true);
+    if ((s.cool || 0) <= 0 && dist < (s.kind === 'missile' ? 420 : 260)) fortFire(f, s, to, f.owner, true, s.kind === 'missile' ? (f.airTarget ? f.airObj : f.targetObj) : null);
   }
 }
 // you, at a station: locked in place, the station follows your aim, the click fires; at the helm a camera from behind
@@ -435,6 +478,7 @@ function fortPlayer(dt) {
   const n = !fs && playing ? nearStation() : null;
   if (!_fortPrompt) { _fortPrompt = document.createElement('div'); _fortPrompt.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(8,14,22,.78);color:#bfefff;font:600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;border:1px solid rgba(90,208,255,.6);pointer-events:none;z-index:6;display:none'; document.body.appendChild(_fortPrompt); }
   _fortPrompt.style.display = n ? 'block' : 'none'; if (n) _fortPrompt.textContent = `Press E: ${n.s.name}`;
+  if (_lockBox && (!fs || fs.s.kind !== 'missile')) _lockBox.style.display = 'none';
   if (!fs) return;
   const { f, s } = fs;
   if (!f.alive || !player.alive) { leaveFortStation(); return; }
@@ -458,7 +502,11 @@ function fortPlayer(dt) {
     camera.position.copy(piv).addScaledVector(dir, -back); camera.position.y += 3.4 + Math.max(0, -dir.y) * 2;
     vmHolder.visible = false;   // (your own gun stays out of the way while you're on the turret)
     s.head.yaw.rotation.y = Math.atan2(-dir.x, -dir.z) - f.yaw - Math.PI / 2; s.head.pitch.rotation.x = Math.asin(clamp(dir.y, -0.6, 0.95));
-    if (mouse.left && (s.cool || 0) <= 0) {
+    const lock = s.kind === 'missile' ? fortLockOn(s, dir, dt) : null;
+    if (mouse.left && (s.cool || 0) <= 0 && s.kind === 'missile' && lock) {   // locked on: the missiles go to the target
+      const muzzle = piv.clone().addScaledVector(dir, 3.8), tp = lock.pos.clone(); tp.y += 1.5;
+      fortFire(f, s, tp.sub(muzzle).normalize(), player, false, lock); s.lockT = 0; s.lockObj = null;
+    } else if (mouse.left && (s.cool || 0) <= 0) {
       const hit = rayHit(camera.position, dir, 700, player.team, { player: false, includeRemote: true, ignoreGV: null });
       const tgt = hit && hit.dist > back + 3 ? hit.point : camera.position.clone().addScaledVector(dir, 450);
       const muzzle = piv.clone().addScaledVector(dir, 3.8), fdir = tgt.sub(muzzle).normalize();
@@ -521,4 +569,195 @@ function applyFortState(st) {
     if (f.alive) fortMove(f, nx - f.x, nz - f.z, ny - f.yaw, nb - f.baseY); else { f.x = nx; f.z = nz; f.yaw = ny; f.baseY = nb; }
     const wasAlive = f.alive; f.alive = !!a[4]; f.hp = a[5]; if (wasAlive && !f.alive) fortDestroyed(f);
   });
+}
+// ---------- the Mega Dozer's nightclub ----------
+// The hall becomes a club: a dark floor and walls with neon strips, a bar down the left wall with glowing bottles and
+// people having drinks, a lit dance floor full of dancers under a mirror ball, a lounge by the door, and a band on a
+// stage at the front (singer, guitar, bass, drums) in front of a big screen. The people are scenery: shots pass
+// through them and nobody can hurt them. You hear the band when you are inside.
+const CLUB_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
+function clubPerson(top, o = {}) {
+  const g = new THREE.Group(), P = new Part();
+  const skins = [0xf1c8a8, 0xd9a47c, 0xa8704a, 0x7a4a2c, 0xe8b894], hairs = [0x2a1a10, 0x6a4020, 0xd8b060, 0x111111, 0x8a3a20, 0xcfd4dc];
+  const skin = o.skin || skins[Math.floor(Math.random() * skins.length)], hair = hairs[Math.floor(Math.random() * hairs.length)], legs = o.legs || [0x1c2030, 0x2a2a3a, 0x3a2a4a, 0x14161c][Math.floor(Math.random() * 4)];
+  if (o.sit) { for (const sd of [-1, 1]) { P.box(0.17, 0.17, 0.5, legs, sd * 0.11, 0.55, -0.2); P.box(0.16, 0.5, 0.17, legs, sd * 0.11, 0.25, -0.42); } P.box(0.44, 0.6, 0.26, top, 0, 0.94, 0); }
+  else { for (const sd of [-1, 1]) P.box(0.17, 0.82, 0.18, legs, sd * 0.11, 0.41, 0); P.box(0.44, 0.62, 0.26, top, 0, 1.13, 0); }
+  const hy = o.sit ? 1.44 : 1.63;
+  P.box(0.12, 0.08, 0.12, skin, 0, hy - 0.2, 0);
+  P.add(new THREE.SphereGeometry(0.15, 10, 8), skin, 0, hy, 0, 0, 0, 0, 0.95, 1.08, 1);
+  P.add(new THREE.SphereGeometry(0.158, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, hy + 0.02, 0.01);
+  for (const sd of [-1, 1]) P.box(0.035, 0.03, 0.01, 0x1a1a1a, sd * 0.055, hy + 0.02, -0.14);   // eyes
+  g.add(new THREE.Mesh(P.build(), CLUB_MAT));
+  const sh = o.sit ? 1.18 : 1.38, arms = [];
+  for (const sd of [-1, 1]) {
+    const a = new THREE.Group(); a.position.set(sd * 0.29, sh, 0); g.add(a);
+    const A = new Part(); A.box(0.12, 0.56, 0.12, top, 0, -0.26, 0); A.box(0.1, 0.1, 0.1, skin, 0, -0.56, 0);
+    if (o.drink && sd > 0) { A.cyl(0.05, 0.04, 0.14, 0xe8f4ff, 0, -0.62, -0.06); A.cyl(0.042, 0.035, 0.08, o.drink, 0, -0.63, -0.06); }   // a glass with a glowing drink
+    if (o.mic && sd < 0) A.cyl(0.03, 0.03, 0.2, 0x222222, 0, -0.6, -0.1, 0.5);
+    a.add(new THREE.Mesh(A.build(), CLUB_MAT)); arms.push(a);
+  }
+  g.userData.arms = arms;
+  return g;
+}
+function fortClub(f, P, GL, IN, g) {
+  const L = f.L, hw = f.B / 2, H1 = f.H1, H2 = f.H2, rnd = (() => { let sd = f.team === 'blue' ? 7 : 11; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })();
+  const C = f.club = { people: [], dancers: [], band: [], drinkers: [], tiles: [], tileMats: [], beams: [], t: 0, beat: 0 };
+  const g0 = g; g = new THREE.Group(); g0.add(g); C.group = g;   // (the people, lights and screen: drawn only when you are near)
+  // dark floor, walls and ceiling inside, with neon strips
+  IN.box(L - 2.5, 0.02, B2(hw), 0x241c36, 0, H1 + 0.035, 0);
+  for (const sv of [-1, 1]) { IN.box(L - 2.6, H2 - H1 - 0.7, 0.05, 0x2a1e40, 0, (H1 + H2) / 2 - 0.3, sv * (hw - 1.23)); GL.box(L - 3, 0.07, 0.07, sv > 0 ? 0xff3ad0 : 0x3ad0ff, 0, H2 - 0.9, sv * (hw - 1.27)); GL.box(L - 3, 0.07, 0.07, 0x9a4aff, 0, H1 + 0.25, sv * (hw - 1.27)); }
+  IN.box(L - 2.6, 0.05, B2(hw), 0x0e0a16, 0, H2 - 0.63, 0);   // the ceiling
+  IN.box(0.05, H2 - H1 - 0.7, B2(hw), 0x2a1e40, L / 2 - 1.23, (H1 + H2) / 2 - 0.3, 0);
+  // the stage at the front, with a big screen behind and speakers each side
+  const s0 = L / 2 - 9.5, s1 = L / 2 - 1.2, sv0 = -hw + 1.2, sv1 = hw - 7.0, sy = 0.8;
+  P.box(s1 - s0, sy, sv1 - sv0, 0x1c1a24, (s0 + s1) / 2, H1 + sy / 2, (sv0 + sv1) / 2); GL.box(0.08, 0.06, sv1 - sv0, 0xffc040, s0 - 0.02, H1 + sy - 0.04, (sv0 + sv1) / 2);
+  f.decks.push({ u0: s0, u1: s1, v0: sv0, v1: sv1, y: H1 + sy });
+  for (const v of [sv0 + 1, sv1 - 1]) { P.box(1.4, 3.2, 1.6, 0x18181c, s1 - 1.2, H1 + sy + 1.6, v); for (const y of [1.0, 2.3]) GL.cyl(0.45, 0.45, 0.04, 0x5a5a70, s1 - 1.92, H1 + sy + y, v, 0, 0, Math.PI / 2, 1, 14); f.walls.push({ u0: s1 - 1.9, u1: s1 - 0.5, v0: v - 0.8, v1: v + 0.8, y0: H1, y1: H1 + 4.2 }); }
+  P.box(1.2, 1.6, 6, 0x101016, s1 - 2.4, H1 + sy + 0.8, (sv0 + sv1) / 2 - 1);   // the drum riser
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const tex = new THREE.CanvasTexture(cv);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(sv1 - sv0 - 3, 3.4), new THREE.MeshBasicMaterial({ map: tex }));
+  scr.position.set(s1 - 0.08, H1 + sy + 2.9, (sv0 + sv1) / 2); scr.rotation.y = -Math.PI / 2; g.add(scr); C.screen = { cv, tex, t: 0 };
+  // a lighting truss over the stage, with coloured spots
+  P.box(0.3, 0.3, sv1 - sv0, 0x2a2a30, s0 + 1.2, H2 - 1.2, (sv0 + sv1) / 2);
+  for (let i = 0; i < 6; i++) { const v = sv0 + 1.2 + i * (sv1 - sv0 - 2.4) / 5, c = [0xff3ad0, 0x3ad0ff, 0xffd040, 0x9a4aff, 0x39ff9a, 0xff6a3a][i]; P.cyl(0.18, 0.22, 0.4, 0x222226, s0 + 1.2, H2 - 1.55, v); const b = clubBeam(c, 5.2, 1.1); b.position.set(s0 + 1.2, H2 - 1.75, v); g.add(b); C.beams.push({ m: b, ph: i * 1.1, stage: true }); }
+  // the band
+  const band = [[s1 - 2.6, (sv0 + sv1) / 2 - 1, 'drums'], [s0 + 2.6, (sv0 + sv1) / 2 - 1, 'sing'], [s0 + 3.4, sv0 + 2.6, 'guitar'], [s0 + 3.4, sv1 - 2.0, 'bass']];
+  for (const [u, v, role] of band) {
+    const p = clubPerson([0xd02a2a, 0x2a2a2a, 0x2a6ad0, 0xe8e8e8][C.band.length], { sit: role === 'drums', mic: role === 'sing' });
+    p.position.set(u, H1 + sy + (role === 'drums' ? 0.4 : 0), v); p.rotation.y = Math.PI / 2; g.add(p); C.band.push({ p, role, ph: rnd() * 6 });
+    const I = new Part();
+    if (role === 'drums') { for (const [du, dv, r] of [[-0.6, -0.5, 0.3], [-0.6, 0.5, 0.3], [-0.7, 0, 0.42]]) I.cyl(r, r, 0.3, 0xc0c4cc, du, 0.85, dv); I.cyl(0.42, 0.42, 0.5, 0xd02a2a, -0.9, 0.35, 0, Math.PI / 2, 0, 0, 1, 14); for (const dv of [-0.9, 0.9]) { I.cyl(0.02, 0.02, 1.3, 0x888888, -0.7, 0.65, dv); I.cyl(0.35, 0.35, 0.02, 0xd8b040, -0.7, 1.3, dv, 0.15); } }
+    else if (role === 'sing') { I.cyl(0.025, 0.025, 1.5, 0x888888, -0.45, 0.75, 0); I.cyl(0.15, 0.2, 0.04, 0x333333, -0.45, 0.02, 0); }
+    else { I.box(0.06, 0.32, 0.75, role === 'guitar' ? 0xd04a1a : 0x1a1a1a, -0.2, 1.0, 0.05, 0.6); I.box(0.04, 0.05, 0.75, 0x6a4a2a, -0.2, 1.22, -0.55, 0.6); }
+    const im = new THREE.Mesh(I.build(), CLUB_MAT); im.position.copy(p.position); g.add(im);   // (built facing -u, the way the band faces)
+  }
+  // the dance floor: squares that change colour with the music
+  const d0 = -6, d1 = 12, dv0 = -9, dv1 = 3;
+  for (let i = 0; i < 4; i++) C.tileMats.push(new THREE.MeshBasicMaterial({ color: 0x220a30 }));
+  const tp = [[], [], [], []];
+  for (let u = d0 + 1; u < d1; u += 2) for (let v = dv0 + 1; v < dv1; v += 2) { const k = (Math.round(u / 2) + Math.round(v / 2) * 3 + 400) % 4; tp[k].push(u - 0.95, H1 + 0.06, v - 0.95, u - 0.95, H1 + 0.06, v + 0.95, u + 0.95, H1 + 0.06, v - 0.95, u + 0.95, H1 + 0.06, v - 0.95, u - 0.95, H1 + 0.06, v + 0.95, u + 0.95, H1 + 0.06, v + 0.95); }
+  tp.forEach((a, k) => { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.add(new THREE.Mesh(tg, C.tileMats[k])); });   // the squares, one mesh per colour
+  // the mirror ball and its beams
+  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), new THREE.MeshBasicMaterial({ color: 0xdfe6ff, wireframe: false }));
+  ball.position.set((d0 + d1) / 2, H2 - 1.9, (dv0 + dv1) / 2); g.add(ball); C.ball = ball;
+  P.cyl(0.02, 0.02, 1.0, 0x888888, (d0 + d1) / 2, H2 - 1.1, (dv0 + dv1) / 2);
+  for (let i = 0; i < 8; i++) { const b = clubBeam([0xff3ad0, 0x3ad0ff, 0xffffff, 0x9a4aff][i % 4], 6, 0.5); b.position.copy(ball.position); g.add(b); C.beams.push({ m: b, ph: i * Math.PI / 4, ball: true }); }
+  // dancers
+  const tops = [0xff3ad0, 0x3ad0ff, 0xffd040, 0x39ff9a, 0xff6a3a, 0x9a4aff, 0xffffff, 0xe83a3a, 0x3a6aff, 0xffa0c0, 0x40e0d0, 0xc0ff40];
+  for (let i = 0; i < 14; i++) {
+    const p = clubPerson(tops[i % tops.length]); const u = d0 + 1 + rnd() * (d1 - d0 - 2), v = dv0 + 1 + rnd() * (dv1 - dv0 - 2);
+    p.position.set(u, H1, v); p.rotation.y = rnd() * Math.PI * 2; g.add(p); C.dancers.push({ p, ph: rnd() * 6.3, style: Math.floor(rnd() * 3), y0: p.rotation.y });
+  }
+  // the bar down the left wall: counter, a shelf of glowing bottles, stools, a bartender and people having drinks
+  const b0 = -L / 2 + 6.5, b1 = -L / 2 + 20, bv = -hw + 3.6;
+  P.box(b1 - b0, 1.1, 1.0, 0x24202e, (b0 + b1) / 2, H1 + 0.55, bv); P.box(b1 - b0 + 0.2, 0.08, 1.2, 0x3a3448, (b0 + b1) / 2, H1 + 1.14, bv); GL.box(b1 - b0, 0.05, 0.05, 0x3ad0ff, (b0 + b1) / 2, H1 + 1.0, bv + 0.52);
+  f.walls.push({ u0: b0, u1: b1, v0: bv - 0.5, v1: bv + 0.5, y0: H1, y1: H1 + 1.1 });
+  P.box(b1 - b0, 0.1, 0.5, 0x2a2434, (b0 + b1) / 2, H1 + 1.6, -hw + 1.55); P.box(b1 - b0, 0.1, 0.5, 0x2a2434, (b0 + b1) / 2, H1 + 2.3, -hw + 1.55);
+  for (let u = b0 + 0.4; u < b1 - 0.3; u += 0.42) for (const y of [1.65, 2.35]) { const c = [0x39ff9a, 0xffd040, 0xff6a3a, 0x3ad0ff, 0xff3ad0, 0xc0ff40][Math.floor(rnd() * 6)]; GL.cyl(0.06, 0.07, 0.28 + rnd() * 0.12, c, u, H1 + y + 0.18, -hw + 1.55); }
+  GL.box(b1 - b0, 0.05, 0.05, 0xff3ad0, (b0 + b1) / 2, H1 + 2.9, -hw + 1.32);
+  const bt = clubPerson(0x111111, { drink: null }); bt.position.set((b0 + b1) / 2, H1, -hw + 2.45); bt.rotation.y = Math.PI; g.add(bt); C.drinkers.push({ p: bt, ph: 0, bartender: true });
+  const drinks = [0x39ff9a, 0xffd040, 0xff3ad0, 0x3ad0ff, 0xff6a3a];
+  for (let i = 0; i < 6; i++) {
+    const u = b0 + 1 + i * (b1 - b0 - 2) / 5, v = bv + 1.1;
+    P.cyl(0.25, 0.25, 0.06, 0x3a3448, u, H1 + 0.78, v); P.cyl(0.04, 0.04, 0.75, 0x888888, u, H1 + 0.38, v);   // a stool
+    if (i === 2) continue;
+    const p = clubPerson(tops[(i * 5) % tops.length], { sit: i % 2 === 0, drink: drinks[i % drinks.length] }); p.position.set(u, H1 + (i % 2 === 0 ? 0.3 : 0), v + (i % 2 === 0 ? 0 : 0.5)); p.rotation.y = Math.PI / 2 * 0 + Math.PI; g.add(p);
+    p.rotation.y = 0;   // facing the bar
+    C.drinkers.push({ p, ph: rnd() * 6 });
+  }
+  // a lounge by the door on the right: low sofas, a table, people chatting with drinks
+  const l0 = -L / 2 + 3, lv = hw - 5;
+  for (const [u, v, w, d] of [[l0 + 4, lv + 3.2, 6, 1.0], [l0 + 1.0, lv + 0.5, 1.0, 4.5]]) { P.box(w, 0.45, d, 0x4a2a6a, u, H1 + 0.22, v); P.box(w, 0.7, 0.25, 0x5a3a7a, u, H1 + 0.6, v + (d > 2 ? 0 : 0.4)); f.walls.push({ u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2, y0: H1, y1: H1 + 0.6 }); }
+  P.cyl(0.7, 0.7, 0.08, 0x222230, l0 + 4, H1 + 0.5, lv + 1); GL.cyl(0.72, 0.72, 0.02, 0x9a4aff, l0 + 4, H1 + 0.44, lv + 1, 0, 0, 0, 1, 16); P.cyl(0.08, 0.08, 0.45, 0x888888, l0 + 4, H1 + 0.23, lv + 1);
+  for (const [u, v, ry] of [[l0 + 3, lv + 3.0, Math.PI], [l0 + 5, lv + 3.0, Math.PI], [l0 + 1.0, lv + 0.6, -Math.PI / 2]]) { const p = clubPerson(tops[Math.floor(rnd() * tops.length)], { sit: true, drink: drinks[Math.floor(rnd() * 5)] }); p.position.set(u, H1 + 0.05, v); p.rotation.y = ry; g.add(p); C.drinkers.push({ p, ph: rnd() * 6 }); }
+  // a neon sign over the bar
+  const sc = document.createElement('canvas'); sc.width = 512; sc.height = 96; const x = sc.getContext('2d');
+  x.font = '600 64px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ff3ad0'; x.shadowBlur = 18; x.fillStyle = '#ffd6f4'; x.fillText('CRATER CLUB', 256, 50);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true }));
+  sign.position.set((b0 + b1) / 2, H1 + 3.9, -hw + 1.3); g.add(sign);
+}
+function B2(hw) { return hw * 2 - 2.5; }
+function clubBeam(color, len, r) {   // a soft cone of coloured light, hanging down from its tip
+  const geo = new THREE.ConeGeometry(r, len, 14, 1, true); geo.translate(0, -len / 2, 0);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  return m;
+}
+// the club comes alive when you are near: the band plays, people dance and drink, lights sweep, and you hear it inside
+function fortClubAnim(f, dt) {
+  const C = f.club; if (!C) return;
+  const pd = Math.hypot(camera.position.x - f.x, camera.position.z - f.z); C.group.visible = pd < 110 && f.alive; if (pd > 90) return;
+  C.t += dt; const t = C.t, bpm = 124, beat = t * bpm / 60, bf = beat % 1, pulse = Math.pow(1 - bf, 3);
+  for (const d of C.dancers) {
+    const k = beat * Math.PI + d.ph, A = d.p.userData.arms;
+    d.p.position.y = f.H1 + Math.abs(Math.sin(k)) * 0.16;
+    if (d.style === 0) { A[0].rotation.x = -2.6 + Math.sin(k) * 0.4; A[1].rotation.x = -2.6 - Math.sin(k) * 0.4; d.p.rotation.y = d.y0 + Math.sin(k * 0.25) * 0.6; }
+    else if (d.style === 1) { A[0].rotation.z = 0.6 + Math.sin(k) * 0.5; A[1].rotation.z = -0.6 - Math.sin(k) * 0.5; A[0].rotation.x = -0.8; A[1].rotation.x = -0.8; d.p.rotation.y = d.y0 + t * 0.8; }
+    else { A[0].rotation.x = Math.sin(k) * 1.2 - 0.6; A[1].rotation.x = -Math.sin(k) * 1.2 - 0.6; d.p.rotation.y = d.y0 + Math.sin(k * 0.5) * 0.9; }
+  }
+  for (const b of C.band) {
+    const A = b.p.userData.arms, k = beat * Math.PI * 2 + b.ph;
+    if (b.role === 'drums') { A[0].rotation.x = -1.2 + Math.max(0, Math.sin(k)) * 0.8; A[1].rotation.x = -1.2 + Math.max(0, Math.sin(k + Math.PI)) * 0.8; }
+    else if (b.role === 'sing') { A[0].rotation.x = -1.5; A[1].rotation.x = -0.4 + Math.sin(k * 0.25) * 0.6; b.p.rotation.z = Math.sin(k * 0.5) * 0.06; }
+    else { A[1].rotation.x = -0.9 + Math.sin(k * 2) * 0.35; A[0].rotation.x = -1.2; A[0].rotation.z = 0.5; b.p.position.y = f.H1 + 0.8 + Math.abs(Math.sin(k * 0.5)) * 0.08; }
+  }
+  for (const d of C.drinkers) {   // a sip now and then (the bartender polishes a glass)
+    const A = d.p.userData.arms, k = (t * 0.4 + d.ph) % 6.3;
+    if (d.bartender) { A[1].rotation.x = -1.0 + Math.sin(t * 3) * 0.2; A[0].rotation.x = -1.0 + Math.cos(t * 3) * 0.2; continue; }
+    A[1].rotation.x = k < 0.9 ? -0.6 - Math.sin(k / 0.9 * Math.PI) * 1.9 : -0.6; A[0].rotation.x = -0.1 + Math.sin(t * 2 + d.ph) * 0.08;
+  }
+  const hue = (t * 0.07) % 1;
+  C.tileMats.forEach((m, i) => { const on = Math.floor(beat + i * 0.5) % 4 === i; m.color.setHSL((hue + i * 0.25) % 1, 0.9, on ? 0.5 + pulse * 0.15 : 0.2); });
+  if (C.ball) C.ball.rotation.y += dt * 0.8;
+  for (const b of C.beams) {
+    if (b.ball) { const a = t * 0.9 + b.ph; b.m.rotation.set(Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9); }
+    else { b.m.rotation.set(Math.sin(t * 1.3 + b.ph) * 0.5, 0, 0.5 + Math.cos(t * 0.9 + b.ph) * 0.35); }
+    b.m.material.opacity = 0.14 + pulse * 0.14;
+  }
+  const S = C.screen; S.t -= dt;
+  if (S.t <= 0) {   // the big screen: a moving equalizer in the club's colours
+    S.t = 0.07; const x = S.cv.getContext('2d'); x.fillStyle = '#0a0612'; x.fillRect(0, 0, 256, 96);
+    for (let i = 0; i < 24; i++) { const h = 10 + (0.5 + 0.5 * Math.sin(t * 6 + i * 0.7)) * 50 * (0.6 + pulse * 0.6) + Math.random() * 10; x.fillStyle = `hsl(${(hue * 360 + i * 12) % 360},90%,60%)`; x.fillRect(4 + i * 10.5, 92 - h, 8, h); }
+    S.tex.needsUpdate = true;
+  }
+  // the music: only inside the hall (louder near the stage), a simple four-on-the-floor band
+  const l = fortLocal(f, player.pos.x, player.pos.z), fy = player.pos.y - f.baseY, inside = Math.abs(l.u) < f.L / 2 && Math.abs(l.v) < f.B / 2 && fy > f.H1 - 1 && fy < f.H2;
+  if (!inside || typeof actx === 'undefined' || !actx || !player.alive) return;
+  const b8 = Math.floor(beat * 2); if (b8 === C.beat) return; C.beat = b8;
+  const vol = 0.09 + 0.06 * clamp(1 - Math.abs(l.u - (f.L / 2 - 6)) / 40, 0, 1), step = b8 % 16;
+  const bass = [55, 55, 65.4, 55, 73.4, 73.4, 65.4, 49][(b8 >> 1) % 8];
+  if (step % 2 === 0) tone('sine', 140, 42, 0.2, vol * 1.6);                 // kick
+  if (step % 4 === 2) noiseHit(2600, 0.13, vol * 0.9);                      // snare
+  if (step % 2 === 1) noiseHit(9000, 0.04, vol * 0.5);                      // hi-hat
+  tone('sawtooth', bass, bass * 0.99, 0.2, vol * 0.55);                     // bass line
+  if (step % 8 === 0) for (const m of [1, 1.26, 1.5]) tone('triangle', bass * 4 * m, bass * 4 * m, 0.9, vol * 0.18);   // a chord stab
+}
+
+// ---------- missile lock-on ----------
+// On a missile launcher, hold the crosshair on an enemy (a soldier, a vehicle someone is in, or anything flying) and a
+// box closes round it: yellow while it locks, red when it has. Fire then, and all four missiles chase that target.
+let _lockBox = null;
+function fortLockOn(s, dir, dt) {
+  if (!_lockBox) {
+    _lockBox = document.createElement('div');
+    _lockBox.style.cssText = 'position:fixed;width:56px;height:56px;margin:-28px 0 0 -28px;border:2px solid #ffd040;border-radius:6px;pointer-events:none;z-index:7;display:none;font:700 11px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:1px;color:#ffd040;text-align:center;box-sizing:border-box';
+    _lockBox.innerHTML = '<div style="position:absolute;top:-17px;left:-30px;right:-30px">LOCKING</div>'; document.body.appendChild(_lockBox);
+  }
+  // the enemy nearest the middle of your view (within a small circle round the crosshair, and in range)
+  let best = null, ba = 0.11;
+  const consider = (o, p, yOff) => {
+    const to = new THREE.Vector3(p.x - camera.position.x, p.y + yOff - camera.position.y, p.z - camera.position.z), d = to.length();
+    if (d < 12 || d > 650) return; const a = Math.acos(clamp(to.dot(dir) / d, -1, 1)); if (a < ba) { ba = a; best = o; }
+  };
+  for (const c of chars) if (c.alive && c.team !== player.team && !c.vehicle && !c.gv) consider(c, c.pos, 1);
+  for (const v of gvehicles) if (v.alive && v.team !== player.team && occupants(v).length) consider(v, v.pos, 1.5);
+  for (const pl of planes) if (pl.alive !== false && pl.team !== player.team) consider(pl, pl.pos, 0);
+  if (best && best === s.lockObj) s.lockT = (s.lockT || 0) + dt; else { s.lockObj = best; s.lockT = 0; }
+  if (!best) { _lockBox.style.display = 'none'; return null; }
+  const p = best.pos.clone(); p.y += best.T ? 1.5 : planes.indexOf(best) >= 0 ? 0 : 1; p.project(camera);
+  if (p.z > 1) { _lockBox.style.display = 'none'; return null; }
+  const locked = s.lockT >= 0.7, k = locked ? 1 : 1.9 - s.lockT / 0.7 * 0.9;
+  _lockBox.style.display = 'block'; _lockBox.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; _lockBox.style.top = ((1 - p.y) / 2 * innerHeight) + 'px';
+  _lockBox.style.transform = `scale(${k.toFixed(2)})`; _lockBox.style.borderColor = _lockBox.style.color = locked ? '#ff3a3a' : '#ffd040';
+  _lockBox.firstChild.textContent = locked ? 'LOCKED: FIRE' : 'LOCKING';
+  return locked ? best : null;
 }
