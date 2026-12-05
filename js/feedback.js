@@ -4,7 +4,7 @@
 // or a copy of the game outside Claude), the idea is kept on this computer and sent the next time it can be.
 const FEAT_LOCAL = 'bf_feat_local';
 const FEAT_STATUS = { new: 'New', yes: 'Yes!', maybe: 'Maybe', no: 'Not now', done: 'Done' };
-let featDb = null, featUser = null, featBoss = false, featShared = [], featStarted = false, featLive = false, featTimer = null, featSending = false;
+let featWhy = 'starting', featDb = null, featUser = null, featBoss = false, featShared = [], featStarted = false, featLive = false, featTimer = null, featSending = false;
 
 const featLocal = () => { try { const a = JSON.parse(localStorage.getItem(FEAT_LOCAL) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
 const featKeep = a => { try { localStorage.setItem(FEAT_LOCAL, JSON.stringify(a.slice(-60))); } catch (e) { } };
@@ -12,13 +12,18 @@ const featClean = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b-\u001f
 const featId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function featMsg(t, bad) { const m = $('featMsg'); if (m) { m.textContent = t || ''; m.style.color = bad ? '#ff9a9a' : '#9ff0b8'; } }
 
-async function featStart() {
+let _featDone = null;
+const featReady = () => _featDone || Promise.resolve();
+function featStart() { if (!_featDone) _featDone = featStart2(); return _featDone; }
+async function featStart2() {
   if (featStarted) return; featStarted = true;
   featRender();
   let t = 0;   // the Claude page API arrives a moment after the page loads (never in a plain copy of the game)
   while ((typeof claude === 'undefined' || !claude.use) && t < 40) { await new Promise(r => setTimeout(r, 100)); t++; }
-  if (typeof claude === 'undefined' || !claude.use) { featRender(); return; }
-  try { featDb = await claude.use('db'); } catch (e) { featDb = null; }
+  if (typeof claude === 'undefined' || !claude.use) { featWhy = 'no Claude page API (plain copy of the game)'; featRender(); return; }
+  try { featDb = await claude.use('db'); } catch (e) { featDb = null; featWhy = 'db error ' + ((e && (e.code || e.message)) || e); }
+  if (!featDb && featWhy === 'starting') featWhy = 'db not available (signed out?)';
+  if (featDb) featWhy = 'connected';
   try { featUser = await claude.use('user'); } catch (e) { featUser = null; }
   if (featUser) { try { featBoss = !!(await featUser.isOwner()) || !!(await featUser.canEdit()); } catch (e) { featBoss = false; } }
   if (!featDb) { featRender(); return; }
@@ -40,7 +45,7 @@ async function featFlush() {
   featSending = true; const left = [];
   for (const r of list) {
     try { await featDb.collection('requests').doc(r.id).set(r); }
-    catch (e) { left.push(r); if (e && (e.code === 'invalid_argument' || e.code === 'quota_exceeded' || e.code === 'revoked')) { left.push(...list.slice(list.indexOf(r) + 1)); break; } }
+    catch (e) { featWhy = 'send refused: ' + ((e && (e.code || e.message)) || e); left.push(r); if (e && (e.code === 'invalid_argument' || e.code === 'quota_exceeded' || e.code === 'revoked')) { left.push(...list.slice(list.indexOf(r) + 1)); break; } }
   }
   featKeep(left); featSending = false; featRender();
 }
@@ -51,11 +56,12 @@ async function featSend() {
   const r = { id: featId(), name, text, status: 'new', created: new Date().toISOString(), build: typeof GAME_BUILD !== 'undefined' ? GAME_BUILD : 0 };
   $('featSend').classList.add('wait');
   let shared = false;
-  if (featDb) { try { await featDb.collection('requests').doc(r.id).set(r); shared = true; } catch (e) { shared = false; } }
+  if (!featDb && featStarted) await featReady();
+  if (featDb) { try { await featDb.collection('requests').doc(r.id).set(r); shared = true; } catch (e) { shared = false; featWhy = 'send refused: ' + ((e && (e.code || e.message)) || e); } }
   if (!shared) { const a = featLocal(); a.push(r); featKeep(a); }
   $('featSend').classList.remove('wait');
   $('featText').value = '';
-  featMsg(shared ? 'Sent! Your idea is on the list.' : 'Saved on this computer. It goes on the list next time the game is opened in Claude while signed in.');
+  featMsg(shared ? 'Sent! Your idea is on the list.' : 'Saved on this computer. It goes on the list next time the game is opened in Claude while signed in. (' + featWhy + ')');
   featRender();
 }
 
@@ -70,6 +76,7 @@ function featRender() {
   const rows = featShared.map(r => ({ r, local: false })).concat(mine.filter(r => !seen.has(r.id)).map(r => ({ r, local: true })));
   rows.sort((a, b) => String(b.r.created || '').localeCompare(String(a.r.created || '')));
   const cnt = $('featCount'); if (cnt) cnt.textContent = rows.length ? `(${rows.length})` : '';
+  const dg = $('featDiag'); if (dg) dg.textContent = featWhy === 'connected' ? (featLive ? 'Shared list: connected' : 'Shared list: connecting...') : 'Shared list: ' + featWhy;
   box.textContent = '';
   if (!rows.length) {
     const p = document.createElement('p'); p.className = 'small';
