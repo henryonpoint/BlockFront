@@ -350,7 +350,7 @@ function simVehicle(v, dt, inp) {
   if (outside(v.pos.x, v.pos.z)) { hit = true; if (player.gv === v) showMessage('Edge of the battlefield. Turn back.', 0.6); }
   if (hit) {
     v.pos.x = px; v.pos.z = pz;
-    if (Math.abs(v.speed) > 9) { damageVehicle(v, Math.abs(v.speed) * 4, null); burst(v.pos.clone().add(new THREE.Vector3(fx * half, 1, fz * half)), 6, 0x8a7a5a, 4, 0.5, 0.08); }
+    if (Math.abs(v.speed) > 9) { damageVehicle(v, T.jet ? Math.min(60, Math.abs(v.speed) * 1.2) : Math.abs(v.speed) * 4, null);   /* (the jet bike is built to crash: a bump, not a wreck) */ burst(v.pos.clone().add(new THREE.Vector3(fx * half, 1, fz * half)), 6, 0x8a7a5a, 4, 0.5, 0.08); }
     v.speed *= -0.25;
   }
   // other vehicles
@@ -362,18 +362,24 @@ function simVehicle(v, dt, inp) {
   }
   // ground, jumps and tilt
   const g2 = GH(v.pos.x, v.pos.z);
-  if (T.jet) {   // the jet bike: launches off the top of anything steep at the speed it hit it, falls a bit harder than the rest, lands soft
+  if (T.jet) {   // the jet bike: flies off every rise and bump like the buggies do (higher the faster you go), bounces when it lands, and ramps throw it a long way
     const sNow = (GH(v.pos.x + fx * half, v.pos.z + fz * half) - GH(v.pos.x - fx * half, v.pos.z - fz * half)) / T.len, sp = Math.abs(v.speed), was = v._slope || 0;
     if (!v.airborne) {
-      const crest = sp > 9 && was > 0.08 && was - sNow > 0.09, drop = sp > 9 && v.lastGround - g2 > sp * dt * 0.6 + 0.1, hop = inp.up && !v._hopHeld && sp > 1;
-      if (crest || drop || hop) { v.airborne = true; v.vy = clamp(sp * Math.max(0, was), 0, 19) + (hop ? 7 : 1.2); v.pos.y = Math.max(g2, v.lastGround) + 0.05; }
-      else { v.pos.y = g2; v.vy = 0; }
+      const onRamp = typeof moonOnRamp === 'function' && moonOnRamp(v.pos.x, v.pos.z);
+      const crest = sp > 6 && was > 0.02 && was - sNow > (onRamp ? 0.15 : 0.025), drop = sp > 6 && v.lastGround - g2 > sp * dt * 0.35 + 0.05, hop = inp.up && !v._hopHeld && sp > 1;
+      const bump = sp > 8 && Math.random() < dt * 1.1 * Math.min(1, sp / 25) && !(typeof moonOnRamp === 'function' && moonOnRamp(v.pos.x, v.pos.z, 45));   // and a hop now and then off the rough ground (but not on the run-up to a ramp)
+      if (crest || drop || hop || bump) {
+        v.airborne = true;
+        v.vy = (onRamp ?   /* a jump ramp throws you much further than a bump in the ground */ clamp(sp * Math.max(0, was) * 1.35, 0, 17) : clamp(sp * Math.max(0, was) * 0.9, 0, 14)) + (hop ? 8 : bump ? rand(2.5, 5.5) * Math.min(1.5, sp / 30) : 2.5);
+        v.pos.y = Math.max(g2, v.lastGround) + 0.05;
+      } else { v.pos.y = g2; v.vy = 0; }
     } else {
-      v.vy -= GRAV * 1.8 * dt; v.pos.y += v.vy * dt;
+      v.vy -= GRAV * 1.15 * dt; v.pos.y += v.vy * dt;
+      if (!jetOn) v.speed *= Math.exp(-dt * 0.15);   // (a long flight bleeds off some speed unless the jet is lit)
       if (v.pos.y <= g2) {
-        if (v.vy < -40) damageVehicle(v, (-v.vy - 40) * 10, null);
         if (player.gv === v && v.vy < -14) camShake = Math.max(camShake, Math.min(0.05, -v.vy * 0.0015));
-        v.airborne = false; v.pos.y = g2; v.vy = 0;
+        if (v.vy < -4 && sp > 4) { v.pos.y = g2; v.vy = -v.vy * 0.42; }   // a bounce, like the buggies
+        else { v.airborne = false; v.pos.y = g2; v.vy = 0; }
       }
     }
     v._slope = v.airborne ? 0 : sNow; v._hopHeld = !!inp.up; v.lastGround = g2;

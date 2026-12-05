@@ -73,6 +73,14 @@ function moonRille(x, z) {
 }
 // a jump ramp: inside it the ground is replaced by a smooth curved kicker, level from side to side, rising from the
 // height of its foot all the way up to the lip (getting steeper as it goes), then ending sharply over the crater
+function moonOnRamp(x, z, back = 2) {
+  for (const R of MOON_RAMPS) {
+    if (back <= 2 && (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1)) continue;
+    const dx = x - R.x0, dz = z - R.z0, u = dx * R.ux + dz * R.uz, v = Math.abs(-dx * R.uz + dz * R.ux);
+    if (u > -back && u < R.L + 4 && v < R.W / 2 + 2) return true;
+  }
+  return false;
+}
 function moonHeight(x, z) {
   let h = moonHeightBase(x, z);
   for (const R of MOON_RAMPS) {
@@ -458,8 +466,8 @@ if (MOON && typeof WEAPONS !== 'undefined') {
 // for a burst of speed (it runs out, then fills up again); Space pops a jump; ramps throw you a long way. ----
 if (MOON && typeof VTYPES !== 'undefined' && VTYPES.cart) { VTYPES.cart.maxSpeed = 165; VTYPES.cart.accel = 75; }   // the maglev pods fly along the tunnels
 if (typeof VTYPES !== 'undefined') VTYPES.jetbike = {
-  name: 'Moon dirt bike', hp: 220, maxSpeed: 36, accel: 22, turn: 2.3, radius: 0.9, len: 2.5, wid: 0.95, bulletMult: 1, expMult: 1, camDist: 7.5, lean: true,
-  jet: true, boostSpeed: 88, boostAccel: 55,
+  name: 'Moon dirt bike', hp: 220, maxSpeed: 52, accel: 32, turn: 2.3, radius: 0.9, len: 2.5, wid: 0.95, bulletMult: 1, expMult: 1, camDist: 8, lean: true,
+  jet: true, boostSpeed: 125, boostAccel: 75,
   seats: [{ p: [0, 1.4, 0.14], role: 'drive', pose: 'bike', exposed: true }],
 };
 // the jet flames, and the jet gauge while you ride one
