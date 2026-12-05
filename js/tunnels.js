@@ -19,7 +19,7 @@ const TMAT = {
   lamp: new THREE.MeshBasicMaterial({ color: 0xffe7a8 }), red: new THREE.MeshBasicMaterial({ color: 0xff4040 }),
 };
 if (MOON) {   // under the Moon the tunnels are a clean white base: panelled walls, steel ribs, cool blue lights
-  TMAT.wall.color.setHex(0xd2d7de); TMAT.wall.emissive.setHex(0x3a4048); TMAT.floor.color.setHex(0x8e949c); TMAT.floor.emissive.setHex(0x23272c);
+  TMAT.wall.color.setHex(0xd8dde3); TMAT.wall.emissive.setHex(0x464e58); TMAT.floor.color.setHex(0x949aa2); TMAT.floor.emissive.setHex(0x2c3138);
   TMAT.ceil.color.setHex(0xbfc5cd); TMAT.ceil.emissive.setHex(0x30353c); TMAT.beam.color.setHex(0xe8ebef); TMAT.beam.emissive.setHex(0x2a3a4a); TMAT.lamp.color.setHex(0x9fe6ff);
   if (typeof BMAT !== 'undefined') { BMAT.wall.color.setHex(0xe2e6eb); BMAT.wall.emissive.setHex(0x3a4048); }
 }
@@ -87,6 +87,10 @@ function buildTunnels() {
     if (typeof MOONC !== 'undefined' && MOONC.refs) for (const r of MOONC.refs) want.push(['Refinery', r.x, r.z, 40, 100]);
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.4, R = 640; want.push(['Crater ' + (i + 1), Math.sin(a) * R, Math.cos(a) * R, 0, 70]); }
   }
+  // every hatch needs its own name: the tunnel graph is keyed by it, and two habitats called "Habitat" used to share one
+  // graph point, so carts and guide beams ran straight through the rock from one to the other
+  const nameCount = {}; for (const w of want) nameCount[w[0]] = (nameCount[w[0]] || 0) + 1;
+  const nameSeen = {}; for (const w of want) if (nameCount[w[0]] > 1) { nameSeen[w[0]] = (nameSeen[w[0]] || 0) + 1; w[0] = w[0] + ' ' + nameSeen[w[0]]; }
   for (const [name, x, z, d0, d1] of want) {
     const s = findHatchSite(x, z, d0, d1);
     if (s) { HATCHES.push({ name, x: s.x, z: s.z, h: heightAt(s.x, s.z) }); settlements.push({ x: s.x, z: s.z, r: 6 }); }
@@ -228,25 +232,58 @@ function openAt(self, x, z) {
 }
 // under the Moon a tunnel is a white arch over a central maglev lane: glowing rings every few metres, light strips
 // along the walls, and amber lines on the floor marking the walkways either side, where the carts can't reach you
-const TMAT_ARCH = MOON ? new THREE.MeshLambertMaterial({ color: 0xd6dbe2, emissive: 0x2c3138, side: THREE.DoubleSide }) : null;
+const TMAT_ARCH = MOON ? new THREE.MeshLambertMaterial({ color: 0xdce1e7, emissive: 0x464e58, side: THREE.DoubleSide }) : null;
+const TMAT_PLATE = MOON ? new THREE.MeshLambertMaterial({ color: 0xe6eaef, emissive: 0x3e464f }) : null;
+const _tJunctions = new Set();   // junction squares already dressed (two tunnels meet there, so each would try to)
+// A tunnel is cut into pieces wherever another tunnel joins from the side. Each closed piece gets the arch, its rings,
+// the lane lines and the wall lights; a portal ring frames each piece's ends. The junction squares in between get a
+// flat white floor plate and ceiling panel with glowing rings, so nothing from the two tunnels crosses or flickers.
 function moonTunnelDress(r, F, C) {
   const lx = r.maxX - r.minX > r.maxZ - r.minZ, len = lx ? r.maxX - r.minX : r.maxZ - r.minZ, wid = lx ? r.maxZ - r.minZ : r.maxX - r.minX;
-  const cx = (r.minX + r.maxX) / 2, cz = (r.minZ + r.maxZ) / 2, R = wid / 2, yc = C - R;
-  if (len > wid + 1) {
-    const g = new THREE.CylinderGeometry(R, R, len, 20, 1, true, lx ? 0 : Math.PI / 2, Math.PI); if (lx) g.rotateZ(Math.PI / 2); else g.rotateX(Math.PI / 2);
-    const m = addMesh(g, TMAT_ARCH, cx, yc, cz, false); m.receiveShadow = false;
-    for (let t = 4; t < len - 2; t += 8) {   // glowing rings
-      const rg = new THREE.TorusGeometry(R - 0.06, 0.07, 3, 14, Math.PI); if (lx) rg.rotateY(Math.PI / 2);
-      addMesh(rg, TMAT.lamp, lx ? r.minX + t : cx, yc, lx ? cz : r.minZ + t, false);
-    }
+  const cx = (r.minX + r.maxX) / 2, cz = (r.minZ + r.maxZ) / 2, R = wid / 2 - 0.03, yc = C - R - 0.07;   // (the arch's crown stays just under the flat ceiling, so the two never flicker)
+  const A0 = lx ? r.minX : r.minZ, A1 = lx ? r.maxX : r.maxZ;
+  if (len <= wid + 1) { moonJunction(cx, cz, r.maxX - r.minX + 0.2, r.maxZ - r.minZ + 0.2, F, C); return; }
+  // walk along the length in half-metre steps: open where a tunnel leaves either side
+  const st = 0.5, n = Math.ceil(len / st), open = [];
+  for (let k = 0; k < n; k++) {
+    const a = A0 + (k + 0.5) * st;
+    // also "open" where the middle of this tunnel lies inside another one (a crossing, or two tunnels running side by side
+    // and overlapping): two arches there would cut through each other
+    const o = (lx ? (openAt(r, a, r.minZ - 0.3) || openAt(r, a, r.maxZ + 0.3)) : (openAt(r, r.minX - 0.3, a) || openAt(r, r.maxX + 0.3, a))) || openAt(r, lx ? a : cx, lx ? cz : a);
+    open.push(o);
   }
-  const a0 = (lx ? r.minX : r.minZ) + 0.3, a1 = (lx ? r.maxX : r.maxZ) - 0.3, mid = (a0 + a1) / 2, L2 = a1 - a0;
-  const strip = (off, y, w, h, mat) => lx ? tBox(a0, a1, cz + off - w / 2, cz + off + w / 2, y, y + h, mat, false) : tBox(cx + off - w / 2, cx + off + w / 2, a0, a1, y, y + h, mat, false);
-  for (const sd of [-1, 1]) { strip(sd * (R - 0.08), yc - 0.25, 0.06, 0.1, TMAT.lamp); strip(sd * 1.35, F + 0.005, 0.1, 0.02, TMAT_LANE); strip(sd * (R - 1.05), F + 0.005, 1.5, 0.015, TMAT_WALK); }
+  const runs = []; for (let k = 0; k < n;) { let e = k; while (e < n && open[e] === open[k]) e++; runs.push({ o: open[k], a: A0 + k * st, b: Math.min(A1, A0 + e * st) }); k = e; }
+  const P = (a, off) => lx ? [a, cz + off] : [cx + off, a];
+  for (const ru of runs) {
+    const a = ru.a, b = ru.b, L = b - a, m = (a + b) / 2;
+    if (ru.o) { const [x, z] = P(m, 0); moonJunction(x, z, lx ? L + 0.4 : wid + 0.2, lx ? wid + 0.2 : L + 0.4, F, C); continue; }
+    if (L < 1.2) continue;
+    const [mx, mz] = P(m, 0);
+    const g = new THREE.CylinderGeometry(R, R, L, 20, 1, true, lx ? 0 : Math.PI / 2, Math.PI); if (lx) g.rotateZ(Math.PI / 2); else g.rotateX(Math.PI / 2);
+    const am = addMesh(g, TMAT_ARCH, mx, yc, mz, false); am.receiveShadow = false;
+    const ring = (t, tube) => { const rg = new THREE.TorusGeometry(R - 0.05 - tube, tube, 4, 16, Math.PI); if (lx) rg.rotateY(Math.PI / 2); const [x, z] = P(t, 0); addMesh(rg, TMAT.lamp, x, yc, z, false); };
+    for (let t = a + 4; t < b - 2; t += 8) ring(t, 0.07);
+    // portal rings frame the ends where the piece meets a junction
+    if (a > A0 + 0.01) ring(a + 0.15, 0.14); if (b < A1 - 0.01) ring(b - 0.15, 0.14);
+    const s0 = a + 0.3, s1 = b - 0.3;
+    const strip = (off, y, w, h, mat) => lx ? tBox(s0, s1, cz + off - w / 2, cz + off + w / 2, y, y + h, mat, false) : tBox(cx + off - w / 2, cx + off + w / 2, s0, s1, y, y + h, mat, false);
+    for (const sd of [-1, 1]) { strip(sd * (R - 0.08), yc - 0.25, 0.06, 0.1, TMAT.lamp); strip(sd * 1.35, F + 0.006, 0.1, 0.02, TMAT_LANE); strip(sd * (R - 1.05), F + 0.004, 1.5, 0.015, TMAT_WALK); }
+  }
+}
+function moonJunction(x, z, w, d, F, C) {
+  // floor plate and ceiling panel over the shared part (same plain colour, so where two of them overlap nothing shows)
+  tBox(x - w / 2, x + w / 2, z - d / 2, z + d / 2, F + 0.002, F + 0.03, TMAT_PLATE, false);
+  tBox(x - w / 2, x + w / 2, z - d / 2, z + d / 2, C - 0.03, C - 0.002, TMAT_PLATE, false);
+  if (Math.max(w, d) > 12) return;   // a long shared stretch gets no rings
+  for (const k of _tJunctions) { const [jx, jz] = k.split(',').map(Number); if (Math.hypot(jx - x, jz - z) < 5) return; }   // one set of rings per junction
+  _tJunctions.add(x.toFixed(1) + ',' + z.toFixed(1));
+  const fr = new THREE.TorusGeometry(T_HW * 0.62, 0.06, 4, 28); fr.rotateX(Math.PI / 2); addMesh(fr, TMAT.lamp, x, F + 0.04, z, false);
+  const cr = new THREE.TorusGeometry(T_HW * 0.7, 0.09, 4, 28); cr.rotateX(Math.PI / 2); addMesh(cr, TMAT.lamp, x, C - 0.06, z, false);
 }
 const TMAT_LANE = MOON ? new THREE.MeshBasicMaterial({ color: 0xffb020 }) : null, TMAT_WALK = MOON ? new THREE.MeshLambertMaterial({ color: 0xb8bec6, emissive: 0x2a2e33 }) : null;
 function buildTunnelRect(r) {
   const F = TUN_Y, C = F + T_H;
+  if (MOON && !r.hub && !r.stair && TRECTS.some(q => q !== r && !q.stair && !q.hub && q.minX <= r.minX + 0.01 && q.maxX >= r.maxX - 0.01 && q.minZ <= r.minZ + 0.01 && q.maxZ >= r.maxZ - 0.01 && (q.maxX - q.minX) + (q.maxZ - q.minZ) > (r.maxX - r.minX) + (r.maxZ - r.minZ) + 0.5)) return;
   tBox(r.minX, r.maxX, r.minZ, r.maxZ, F - 0.4, F, TMAT.floor, true);
   tBox(r.minX - 0.5, r.maxX + 0.5, r.minZ - 0.5, r.maxZ + 0.5, C, C + 0.4, TMAT.ceil, false);
   if (MOON && !r.stair && !r.hub) moonTunnelDress(r, F, C);
@@ -393,7 +430,7 @@ function useHatch(it) {
   player.velY = 0; player.onGround = true; player.push.set(0, 0, 0);
   if (typeof sfxLadder === 'function') sfxLadder();
   const f = $('fade'); if (f) { f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }); setTimeout(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }, 60); }
-  showMessage(it.down ? 'You climbed down into the tunnels' : 'Back on the surface', 1.5);
+  showMessage(it.down ? (MOON ? 'You climbed down into the tunnels. A maglev pod is parked by the ladder: press E to ride it' : 'You climbed down into the tunnels') : 'Back on the surface', it.down && MOON ? 3.5 : 1.5);
 }
 
 // ---------- tunnel routes for NPCs ----------

@@ -961,7 +961,7 @@ function moonRover6Model(team) {
 // the middle lane when one comes through is killed; the walkways either side are safe. They pick a random way at each
 // junction. (Each computer runs its own, just for show and danger: they are not sent online.)
 const MOON_BOLTS = [];
-let _boltGeo = null;
+let _boltGeo = null, _boltStub = null;
 function moonBoltMesh() {
   if (!_boltGeo) { const p = new Part(); p.box(1.3, 0.9, 4.2, 0xeaf6ff, 0, 0, 0); p.add(new THREE.SphereGeometry(0.65, 12, 8), 0xeaf6ff, 0, 0, -2.1, 0, 0, 0, 1, 0.7, 1.4); p.add(new THREE.SphereGeometry(0.65, 12, 8), 0xeaf6ff, 0, 0, 2.1, 0, 0, 0, 1, 0.7, 1.0); p.box(1.34, 0.12, 4.0, 0x2fd8ff, 0, -0.1, 0); p.box(1.0, 0.25, 0.8, 0x1d3a50, 0, 0.42, -1.4); _boltGeo = p.build(); }
   const g = new THREE.Group(); g.add(new THREE.Mesh(_boltGeo, VEH_GLOW));
@@ -970,20 +970,43 @@ function moonBoltMesh() {
 }
 function updateMoonBolts(dt) {
   if (typeof TNODES === 'undefined' || TNODES.size < 3) return;
-  if (!MOON_BOLTS.length) {
-    const keys = [...TNODES.keys()].filter(k => TNODES.get(k).edges.length);
-    for (let i = 0; i < 8; i++) { const a = keys[(i * 37 + 11) % keys.length], e = TNODES.get(a).edges[0]; MOON_BOLTS.push({ a, b: e[0], t: 0, g: moonBoltMesh(), sp: 90 + i * 4, warnT: 0 }); }
+  if (!_boltStub) {   // the dead-end stubs below each ladder (where the pods park): the bolts stay out of them
+    _boltStub = new Set();
+    for (const [k, n] of TNODES) if (n.edges.length === 1) {
+      let a = n, prev = null, run = 0;
+      for (let g = 0; g < 8 && run < 16; g++) {
+        const nx = a.edges.map(e => e[0]).filter(q => q !== (prev && prev.key)); if (nx.length !== 1) break;
+        const b = TNODES.get(nx[0]); _boltStub.add(a.key + '|' + b.key); _boltStub.add(b.key + '|' + a.key);
+        run += Math.hypot(b.x - a.x, b.z - a.z); prev = a; a = b; if (b.edges.length > 2) break;
+      }
+    }
   }
+  const okEdge = (a, b) => !_boltStub.has(a + '|' + b);
+  const boltPlace = (B, far, near) => {   // put a bolt on a random open edge, away from anyone riding a pod and clear of parked ones
+    const keys = [...TNODES.keys()];
+    for (let tries = 0; tries < 40; tries++) {
+      const a = keys[Math.floor(Math.random() * keys.length)], n = TNODES.get(a), e = n.edges[Math.floor(Math.random() * n.edges.length)];
+      if (!e || !okEdge(a, e[0])) continue;
+      if (far && far.some(p => Math.hypot(p.x - n.x, p.z - n.z) < 120)) continue;
+      if (near && near.some(p => Math.hypot(p.x - n.x, p.z - n.z) < 30)) continue;
+      B.a = a; B.b = e[0]; B.t = 0; return true;
+    }
+    return false;
+  };
+  if (!MOON_BOLTS.length) for (let i = 0; i < 8; i++) { const B = { a: null, b: null, t: 0, g: moonBoltMesh(), sp: 90 + i * 4, warnT: 0 }; if (!boltPlace(B, null)) { const k = [...TNODES.keys()].find(q => TNODES.get(q).edges.length); B.a = k; B.b = TNODES.get(k).edges[0][0]; } MOON_BOLTS.push(B); }
+  const pods = typeof gvehicles !== 'undefined' ? gvehicles.filter(v => v.type === 'cart' && v.alive && v.pos.y < TUN_Y + 3) : [];
+  const riders = pods.filter(v => v.seats.some(q => q)).map(v => v.pos), podPos = pods.map(v => v.pos);
   const host = !net.active || net.isHost;
   for (const B of MOON_BOLTS) {
     let A = TNODES.get(B.a), N = TNODES.get(B.b), L = Math.hypot(N.x - A.x, N.z - A.z) || 1;
     B.t += B.sp * dt;
     while (B.t >= L) {   // at the junction: carry on any way but back
       B.t -= L; const prev = B.a; B.a = B.b; A = N;
-      const opts = A.edges.filter(e => e[0] !== prev), e = (opts.length ? opts : A.edges)[Math.floor(Math.random() * (opts.length || A.edges.length))];
+      const free = A.edges.filter(e => e[0] !== prev && okEdge(B.a, e[0])), opts = free.length ? free : A.edges.filter(e => e[0] !== prev), e = (opts.length ? opts : A.edges)[Math.floor(Math.random() * (opts.length || A.edges.length))];
       B.b = e[0]; N = TNODES.get(B.b); L = Math.hypot(N.x - A.x, N.z - A.z) || 1;
     }
     const ux = (N.x - A.x) / L, uz = (N.z - A.z) / L, x = A.x + ux * B.t, z = A.z + uz * B.t, y = TUN_Y + 0.85;
+    if ((riders.some(p => Math.hypot(p.x - x, p.z - z) < 22) || podPos.some(p => Math.hypot(p.x - x, p.z - z) < 9)) && boltPlace(B, riders, podPos)) continue;   // a pod in the way (or someone riding one): the bolt jumps elsewhere instead of running through it
     B.g.position.set(x, y, z); B.g.rotation.y = Math.atan2(-ux, -uz);
     // anyone in the lane where it passes
     for (const c of chars) {

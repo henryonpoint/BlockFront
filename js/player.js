@@ -1186,7 +1186,7 @@ function updatePlayerInVehicle(dt) {
         if (u2) { want.x = x; want.z = z; want.y = Math.min(want.y, underCeil(u2, x, z) - 0.35); break; }
       }
     } else want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.2);
-    camera.position.lerp(want, 1 - Math.exp(-dt * 12));
+    camera.position.lerp(want, 1 - Math.exp(-dt * (vu && v.type === 'cart' ? 30 : 12)));   // (a fast tunnel cart: follow closely, or it races away from the camera)
     if (v.T.heli && S.role === 'drive' && heliView === 'cockpit') {
       // in the pilot's seat: looking out through the big nose window, mouse up and down aims the guns
       camera.position.copy(new THREE.Vector3(0, 1.95, -2.0).applyQuaternion(vehicleQuat(v)).add(v.pos));

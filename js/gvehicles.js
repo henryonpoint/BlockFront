@@ -181,7 +181,25 @@ function buildTunnelQuads() {
   };
   makeGV('cart', 'blue', HUB.x - 12, HUB.z - 6, 0, TUN_Y); makeGV('cart', 'red', HUB.x + 12, HUB.z + 6, Math.PI, TUN_Y);
   for (const b of bunkers) { const p = along('b2' + b.name, 'b' + b.name); if (p) makeGV('cart', b.z > 0 ? 'blue' : 'red', p.x, p.z, p.yaw, TUN_Y); }
-  for (const h of HATCHES) if (/base/.test(h.name)) { const p = along('h' + h.name, null); if (p) makeGV('cart', /Blue/.test(h.name) ? 'blue' : 'red', p.x, p.z, p.yaw, TUN_Y); }
+  // on the Moon the pod parks well clear of the ladder: follow the tunnel from the ladder for 9 m (or stop short of a junction)
+  const alongFar = (key) => {
+    const h0 = TNODES.get(key); let n = h0, prev = null, left = 9; if (!n) return null;
+    const side = (ux, uz, x, z) => { let sx = uz, sz = -ux; if (sx * -0.6 > 0.01) { sx = -sx; sz = -sz; } return { x: x + sx * 1.1, z: z + sz * 1.1, yaw: Math.atan2(-ux, -uz) }; };   // on the lane side away from the ladder
+    for (let g = 0; g < 8; g++) {
+      const nxt = n.edges.map(e => e[0]).filter(k => k !== (prev && prev.key)); if (nxt.length !== 1) break;
+      const m = TNODES.get(nxt[0]), d = Math.hypot(m.x - n.x, m.z - n.z) || 1, ux = (m.x - n.x) / d, uz = (m.z - n.z) / d;
+      const stop = m.edges.length > 2 ? d - 6 : d;
+      if (left <= stop) return side(ux, uz, n.x + ux * left, n.z + uz * left);
+      if (m.edges.length > 2) {   // a junction comes too soon: park just past the ladder instead, beside it, clear of where you climb down
+        if (n === h0 || stop < 2) { const m0 = TNODES.get(h0.edges[0][0]), d0 = Math.hypot(m0.x - h0.x, m0.z - h0.z) || 1, vx = (m0.x - h0.x) / d0, vz = (m0.z - h0.z) / d0; return side(vx, vz, h0.x + vx * 2.6, h0.z + vz * 2.6); }
+        return side(ux, uz, n.x + ux * stop, n.z + uz * stop);
+      }
+      left -= d; prev = n; n = m;
+    }
+    return along(key, null);
+  };
+  // a cart waits at the foot of the base ladders (on the Moon: at the foot of every ladder, so there is always a pod to ride)
+  for (const h of HATCHES) if (MOON || /base/.test(h.name)) { const p = MOON ? alongFar('h' + h.name) : along('h' + h.name, null); if (p) makeGV('cart', /Blue/.test(h.name) ? 'blue' : /Red/.test(h.name) ? 'red' : h.z > 0 ? 'blue' : 'red', p.x, p.z, p.yaw, TUN_Y); }
 }
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 function vehicleQuat(v) { _e.set(v.pitch, v.yaw, v.roll, 'YXZ'); return _q.setFromEuler(_e); }
