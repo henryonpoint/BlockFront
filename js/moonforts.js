@@ -191,7 +191,7 @@ function buildFort(kind, x, z, yaw, team, label) {
   for (const sv of [-1, 1]) f.walls.push({ u0: -L / 2, u1: -L / 2 + 1.2, v0: sv > 0 ? 5 : -hw, v1: sv > 0 ? hw : -5, y0: H1, y1: H2 });
   // inside: ceiling lights, consoles, crates, a big team emblem on the floor
   if (!dozer) for (let u = -L / 2 + 6; u < L / 2 - 4; u += 8) GL.box(3, 0.1, 1.2, 0xe8fbff, u, H2 - 0.65, -hw / 2);
-  if (dozer) fortClub(f, P, GL, IN, g);   // the Mega Dozer's hall is a nightclub
+  if (dozer) fortClub(f, P, GL, IN, g);   // the Mega Dozer's hall is a smart sky lounge bar
   else {
     for (let u = -L / 2 + 8; u < L / 2 - 8; u += 12) { P.box(1.6, 1.0, 0.8, D2, u, H1 + 0.5, -hw + 2.2); GL.box(1.4, 0.5, 0.05, GLOW, u, H1 + 1.0, -hw + 2.62); }
     for (const [u, v] of [[-L / 2 + 4, -hw + 3], [-L / 2 + 5.5, -hw + 3], [-L / 2 + 4, -hw + 4.5]]) P.box(1.3, 1.3, 1.3, W2, u, H1 + 0.65, v);
@@ -570,168 +570,211 @@ function applyFortState(st) {
     const wasAlive = f.alive; f.alive = !!a[4]; f.hp = a[5]; if (wasAlive && !f.alive) fortDestroyed(f);
   });
 }
-// ---------- the Mega Dozer's nightclub ----------
-// The hall becomes a club: a dark floor and walls with neon strips, a bar down the left wall with glowing bottles and
-// people having drinks, a lit dance floor full of dancers under a mirror ball, a lounge by the door, and a band on a
-// stage at the front (singer, guitar, bass, drums) in front of a big screen. The people are scenery: shots pass
-// through them and nobody can hurt them. You hear the band when you are inside.
+// ---------- the Mega Dozer's sky lounge ----------
+// The hall is a smart bar: white marble and gold, a long white bar with a lit mirror shelf behind it, round tables
+// with white cloths and little lamps, crystal chandeliers, a big window onto the Moon and the Earth, and a jazz band
+// (piano, double bass, saxophone and a singer) on a low stage with a polished dance floor in front. The guests are
+// in tuxedos and evening gowns, sipping cocktails; couples dance slowly; waiters in white jackets carry trays. They
+// are scenery: shots pass through them and nobody can hurt them. Inside you hear the band.
 const CLUB_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
-function clubPerson(top, o = {}) {
-  const g = new THREE.Group(), P = new Part();
-  const skins = [0xf1c8a8, 0xd9a47c, 0xa8704a, 0x7a4a2c, 0xe8b894], hairs = [0x2a1a10, 0x6a4020, 0xd8b060, 0x111111, 0x8a3a20, 0xcfd4dc];
-  const skin = o.skin || skins[Math.floor(Math.random() * skins.length)], hair = hairs[Math.floor(Math.random() * hairs.length)], legs = o.legs || [0x1c2030, 0x2a2a3a, 0x3a2a4a, 0x14161c][Math.floor(Math.random() * 4)];
-  if (o.sit) { for (const sd of [-1, 1]) { P.box(0.17, 0.17, 0.5, legs, sd * 0.11, 0.55, -0.2); P.box(0.16, 0.5, 0.17, legs, sd * 0.11, 0.25, -0.42); } P.box(0.44, 0.6, 0.26, top, 0, 0.94, 0); }
-  else { for (const sd of [-1, 1]) P.box(0.17, 0.82, 0.18, legs, sd * 0.11, 0.41, 0); P.box(0.44, 0.62, 0.26, top, 0, 1.13, 0); }
+const GUEST_SKINS = [0xf1c8a8, 0xd9a47c, 0xa8704a, 0x7a4a2c, 0xe8b894], GUEST_HAIRS = [0x2a1a10, 0x6a4020, 0xd8b060, 0x111111, 0x8a3a20, 0xcfd4dc];
+function cocktailGeo(P, x, y, z, drink) {   // a cocktail glass: a cone on a stem, with a drink in it and an olive
+  P.cyl(0.002, 0.075, 0.08, 0xf2f8ff, x, y + 0.13, z, 0, 0, 0, 1, 10); P.cyl(0.002, 0.06, 0.06, drink, x, y + 0.125, z, 0, 0, 0, 1, 10);
+  P.cyl(0.007, 0.007, 0.09, 0xf2f8ff, x, y + 0.045, z); P.cyl(0.035, 0.035, 0.008, 0xf2f8ff, x, y + 0.004, z, 0, 0, 0, 1, 10); P.ball(0.012, 0x6a8a2a, x + 0.02, y + 0.15, z);
+}
+function guestPerson(kind, o = {}) {
+  // kind: 'tux' (black tuxedo, white shirt, bow tie), 'gown' (a long evening dress), 'white' (a waiter's or barman's white jacket)
+  const g = new THREE.Group(), P = new Part(), skin = o.skin || GUEST_SKINS[Math.floor(Math.random() * GUEST_SKINS.length)], hair = o.hair || GUEST_HAIRS[Math.floor(Math.random() * GUEST_HAIRS.length)];
+  const gown = kind === 'gown', dress = o.dress || 0x1c2a4a, jacket = kind === 'white' ? 0xf4f2ee : 0x15161a, pants = 0x15161a;
+  if (o.sit) {
+    for (const sd of [-1, 1]) { P.box(0.17, 0.17, 0.5, gown ? dress : pants, sd * 0.11, 0.55, -0.2); P.box(0.16, 0.5, 0.17, gown ? skin : pants, sd * 0.11, 0.25, -0.42); P.box(0.15, 0.06, 0.24, 0x101012, sd * 0.11, 0.02, -0.46); }
+    if (gown) P.box(0.46, 0.24, 0.6, dress, 0, 0.58, -0.12);
+  } else if (gown) {
+    P.cyl(0.2, 0.34, 1.0, dress, 0, 0.5, 0, 0, 0, 0, 0.8, 14);   // the long skirt
+  } else for (const sd of [-1, 1]) { P.box(0.17, 0.82, 0.18, pants, sd * 0.11, 0.41, 0); P.box(0.16, 0.06, 0.26, 0x08080a, sd * 0.11, 0.03, -0.04); }   // trousers, polished shoes
+  const ty = o.sit ? 0.94 : 1.13;
+  if (gown) { P.box(0.38, 0.58, 0.24, dress, 0, ty, 0); P.box(0.32, 0.12, 0.2, skin, 0, ty + 0.28, -0.01); }   // the bodice, bare shoulders
+  else {
+    P.box(0.44, 0.62, 0.26, jacket, 0, ty, 0);
+    P.box(0.14, 0.42, 0.02, 0xfafafa, 0, ty + 0.08, -0.13);   // the shirt front
+    P.box(0.12, 0.045, 0.03, kind === 'white' ? 0x15161a : 0x0a0a0a, 0, ty + 0.27, -0.145);   // the bow tie
+    if (kind === 'tux') for (const sd of [-1, 1]) P.box(0.07, 0.36, 0.02, 0x2a2a30, sd * 0.1, ty + 0.1, -0.135, 0, 0, sd * 0.22);   // satin lapels
+    if (o.flower) P.ball(0.03, o.flower, -0.13, ty + 0.2, -0.14);
+  }
   const hy = o.sit ? 1.44 : 1.63;
   P.box(0.12, 0.08, 0.12, skin, 0, hy - 0.2, 0);
   P.add(new THREE.SphereGeometry(0.15, 10, 8), skin, 0, hy, 0, 0, 0, 0, 0.95, 1.08, 1);
-  P.add(new THREE.SphereGeometry(0.158, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, hy + 0.02, 0.01);
-  for (const sd of [-1, 1]) P.box(0.035, 0.03, 0.01, 0x1a1a1a, sd * 0.055, hy + 0.02, -0.14);   // eyes
+  if (gown) { P.add(new THREE.SphereGeometry(0.158, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), hair, 0, hy + 0.02, 0.01); P.ball(0.1, hair, 0, hy + 0.12, 0.1); }   // hair up in a bun
+  else P.add(new THREE.SphereGeometry(0.157, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), hair, 0, hy + 0.03, 0.01);
+  for (const sd of [-1, 1]) P.box(0.035, 0.03, 0.01, 0x1a1a1a, sd * 0.055, hy + 0.02, -0.14);
+  if (gown && o.pearls) for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; P.ball(0.014, 0xf4f0e8, Math.sin(a) * 0.09, hy - 0.22 - Math.cos(a) * 0.04, -0.07 - Math.cos(a) * 0.03); }
   g.add(new THREE.Mesh(P.build(), CLUB_MAT));
   const sh = o.sit ? 1.18 : 1.38, arms = [];
   for (const sd of [-1, 1]) {
-    const a = new THREE.Group(); a.position.set(sd * 0.29, sh, 0); g.add(a);
-    const A = new Part(); A.box(0.12, 0.56, 0.12, top, 0, -0.26, 0); A.box(0.1, 0.1, 0.1, skin, 0, -0.56, 0);
-    if (o.drink && sd > 0) { A.cyl(0.05, 0.04, 0.14, 0xe8f4ff, 0, -0.62, -0.06); A.cyl(0.042, 0.035, 0.08, o.drink, 0, -0.63, -0.06); }   // a glass with a glowing drink
-    if (o.mic && sd < 0) A.cyl(0.03, 0.03, 0.2, 0x222222, 0, -0.6, -0.1, 0.5);
+    const a = new THREE.Group(); a.position.set(sd * (gown ? 0.24 : 0.29), sh, 0); g.add(a);
+    const A = new Part(); A.box(0.11, 0.56, 0.11, gown ? (o.gloves ? 0xf4f2ee : skin) : jacket, 0, -0.26, 0); if (!gown) A.box(0.115, 0.05, 0.115, 0xfafafa, 0, -0.52, 0); A.box(0.09, 0.09, 0.09, gown && o.gloves ? 0xf4f2ee : skin, 0, -0.58, 0);
+    if (o.drink && sd > 0) cocktailGeo(A, 0, -0.68, -0.05, o.drink);
+    if (o.tray && sd > 0) { A.cyl(0.24, 0.24, 0.015, 0xd8dce0, 0, -0.64, -0.12, 0, 0, 0, 1, 16); cocktailGeo(A, -0.08, -0.632, -0.1, 0xffc8a0); cocktailGeo(A, 0.07, -0.632, -0.16, 0xd8f0ff); }
+    if (o.mic && sd < 0) A.cyl(0.03, 0.03, 0.18, 0x222222, 0, -0.62, -0.1, 0.5);
     a.add(new THREE.Mesh(A.build(), CLUB_MAT)); arms.push(a);
   }
   g.userData.arms = arms;
   return g;
 }
-function fortClub(f, P, GL, IN, g) {
+function fortClub(f, P0, GL, IN, g) {
+  const P = GL;   // (everything in here is lit by the room's own lamps, not the sun: drawn unlit so the white stays white)
   const L = f.L, hw = f.B / 2, H1 = f.H1, H2 = f.H2, rnd = (() => { let sd = f.team === 'blue' ? 7 : 11; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })();
-  const C = f.club = { people: [], dancers: [], band: [], drinkers: [], tiles: [], tileMats: [], beams: [], t: 0, beat: 0 };
-  const g0 = g; g = new THREE.Group(); g0.add(g); C.group = g;   // (the people, lights and screen: drawn only when you are near)
-  // dark floor, walls and ceiling inside, with neon strips
-  IN.box(L - 2.5, 0.02, B2(hw), 0x241c36, 0, H1 + 0.035, 0);
-  for (const sv of [-1, 1]) { IN.box(L - 2.6, H2 - H1 - 0.7, 0.05, 0x2a1e40, 0, (H1 + H2) / 2 - 0.3, sv * (hw - 1.23)); GL.box(L - 3, 0.07, 0.07, sv > 0 ? 0xff3ad0 : 0x3ad0ff, 0, H2 - 0.9, sv * (hw - 1.27)); GL.box(L - 3, 0.07, 0.07, 0x9a4aff, 0, H1 + 0.25, sv * (hw - 1.27)); }
-  IN.box(L - 2.6, 0.05, B2(hw), 0x0e0a16, 0, H2 - 0.63, 0);   // the ceiling
-  IN.box(0.05, H2 - H1 - 0.7, B2(hw), 0x2a1e40, L / 2 - 1.23, (H1 + H2) / 2 - 0.3, 0);
-  // the stage at the front, with a big screen behind and speakers each side
-  const s0 = L / 2 - 9.5, s1 = L / 2 - 1.2, sv0 = -hw + 1.2, sv1 = hw - 7.0, sy = 0.8;
-  P.box(s1 - s0, sy, sv1 - sv0, 0x1c1a24, (s0 + s1) / 2, H1 + sy / 2, (sv0 + sv1) / 2); GL.box(0.08, 0.06, sv1 - sv0, 0xffc040, s0 - 0.02, H1 + sy - 0.04, (sv0 + sv1) / 2);
+  const C = f.club = { dancers: [], band: [], drinkers: [], waiters: [], twinkle: [], t: 0, beat: -1 };
+  const g0 = g; g = new THREE.Group(); g0.add(g); C.group = g;   // (the people and the moving parts: drawn only when you are near)
+  const WH = 0xf6f4f0, WH2 = 0xe6e2da, GOLD = 0xd4af37, NAVY = 0x1c2a4a, WARM = 0xffe2a8;
+  const iw = L - 2.5, idp = hw * 2 - 2.5;
+  // white marble floor with thin gold lines, white walls with gold trim, a white ceiling with warm light along the edges
+  IN.box(iw, 0.02, idp, 0xebe7e0, 0, H1 + 0.035, 0);
+  for (let u = -L / 2 + 4; u < L / 2 - 2; u += 4) IN.box(0.04, 0.005, idp, 0xc9b88a, u, H1 + 0.048, 0);
+  for (let v = -hw + 3; v < hw - 2; v += 4) IN.box(iw, 0.005, 0.04, 0xc9b88a, 0, H1 + 0.048, v);
+  for (const sv of [-1, 1]) {
+    IN.box(iw, H2 - H1 - 0.7, 0.05, WH, 0, (H1 + H2) / 2 - 0.3, sv * (hw - 1.23));
+    for (const y of [H1 + 1.0, H2 - 1.0]) IN.box(iw, 0.06, 0.06, GOLD, 0, y, sv * (hw - 1.28));
+    GL.box(iw, 0.06, 0.12, WARM, 0, H2 - 0.72, sv * (hw - 1.32));   // the warm cove light
+    for (let u = -L / 2 + 5; u < L / 2 - 3; u += 7) { IN.box(0.5, H2 - H1 - 0.7, 0.3, WH2, u, (H1 + H2) / 2 - 0.3, sv * (hw - 1.4)); IN.box(0.56, 0.12, 0.36, GOLD, u, H2 - 0.85, sv * (hw - 1.4)); IN.box(0.56, 0.12, 0.36, GOLD, u, H1 + 0.08, sv * (hw - 1.4)); }   // white columns, gold capitals
+  }
+  IN.box(iw, 0.05, idp, 0xfaf8f4, 0, H2 - 0.63, 0);
+  IN.box(0.05, H2 - H1 - 0.7, idp, WH, L / 2 - 1.23, (H1 + H2) / 2 - 0.3, 0);
+  // a big window onto the Moon and the Earth down the right-hand wall (by the tables)
+  { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 160; const x = cv.getContext('2d');
+    const sky = x.createLinearGradient(0, 0, 0, 160); sky.addColorStop(0, '#02030a'); sky.addColorStop(1, '#0a0e1c'); x.fillStyle = sky; x.fillRect(0, 0, 1024, 160);
+    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.7})`; x.fillRect(Math.random() * 1024, Math.random() * 120, Math.random() < 0.1 ? 2 : 1, Math.random() < 0.1 ? 2 : 1); }
+    const eg = x.createRadialGradient(740, 52, 4, 760, 60, 40); eg.addColorStop(0, '#9fd2ff'); eg.addColorStop(0.55, '#2a6ad0'); eg.addColorStop(1, '#0a1a3a'); x.fillStyle = eg; x.beginPath(); x.arc(760, 60, 36, 0, Math.PI * 2); x.fill();
+    x.fillStyle = 'rgba(80,160,90,0.8)'; x.beginPath(); x.ellipse(748, 52, 12, 8, 0.5, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,255,0.6)'; x.beginPath(); x.ellipse(770, 70, 14, 5, -0.3, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#9a9a9a'; x.beginPath(); x.moveTo(0, 160); for (let i = 0; i <= 1024; i += 16) x.lineTo(i, 128 + Math.sin(i * 0.013) * 9 + Math.sin(i * 0.051) * 4); x.lineTo(1024, 160); x.fill();
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(24, 3.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
+    win.position.set(-10.5, H1 + 2.9, hw - 1.3); win.rotation.y = Math.PI; g.add(win);
+    IN.box(24.4, 0.14, 0.1, GOLD, -10.5, H1 + 1.15, hw - 1.27); IN.box(24.4, 0.14, 0.1, GOLD, -10.5, H1 + 4.65, hw - 1.27); for (let u = -22.5; u <= 1.5; u += 6) IN.box(0.12, 3.6, 0.1, GOLD, u, H1 + 2.9, hw - 1.27); }
+  // the stage at the front: low, with gold edging; a black grand piano, and the band
+  const s0 = L / 2 - 7.5, s1 = L / 2 - 1.2, sv0 = -hw + 1.2, sv1 = hw - 7.0, sy = 0.5;
+  P.box(s1 - s0, sy, sv1 - sv0, 0xf0ece4, (s0 + s1) / 2, H1 + sy / 2, (sv0 + sv1) / 2); GL.box(0.06, 0.05, sv1 - sv0, WARM, s0 - 0.02, H1 + sy - 0.03, (sv0 + sv1) / 2);
   f.decks.push({ u0: s0, u1: s1, v0: sv0, v1: sv1, y: H1 + sy });
-  for (const v of [sv0 + 1, sv1 - 1]) { P.box(1.4, 3.2, 1.6, 0x18181c, s1 - 1.2, H1 + sy + 1.6, v); for (const y of [1.0, 2.3]) GL.cyl(0.45, 0.45, 0.04, 0x5a5a70, s1 - 1.92, H1 + sy + y, v, 0, 0, Math.PI / 2, 1, 14); f.walls.push({ u0: s1 - 1.9, u1: s1 - 0.5, v0: v - 0.8, v1: v + 0.8, y0: H1, y1: H1 + 4.2 }); }
-  P.box(1.2, 1.6, 6, 0x101016, s1 - 2.4, H1 + sy + 0.8, (sv0 + sv1) / 2 - 1);   // the drum riser
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const tex = new THREE.CanvasTexture(cv);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(sv1 - sv0 - 3, 3.4), new THREE.MeshBasicMaterial({ map: tex }));
-  scr.position.set(s1 - 0.08, H1 + sy + 2.9, (sv0 + sv1) / 2); scr.rotation.y = -Math.PI / 2; g.add(scr); C.screen = { cv, tex, t: 0 };
-  // a lighting truss over the stage, with coloured spots
-  P.box(0.3, 0.3, sv1 - sv0, 0x2a2a30, s0 + 1.2, H2 - 1.2, (sv0 + sv1) / 2);
-  for (let i = 0; i < 6; i++) { const v = sv0 + 1.2 + i * (sv1 - sv0 - 2.4) / 5, c = [0xff3ad0, 0x3ad0ff, 0xffd040, 0x9a4aff, 0x39ff9a, 0xff6a3a][i]; P.cyl(0.18, 0.22, 0.4, 0x222226, s0 + 1.2, H2 - 1.55, v); const b = clubBeam(c, 5.2, 1.1); b.position.set(s0 + 1.2, H2 - 1.75, v); g.add(b); C.beams.push({ m: b, ph: i * 1.1, stage: true }); }
-  // the band
-  const band = [[s1 - 2.6, (sv0 + sv1) / 2 - 1, 'drums'], [s0 + 2.6, (sv0 + sv1) / 2 - 1, 'sing'], [s0 + 3.4, sv0 + 2.6, 'guitar'], [s0 + 3.4, sv1 - 2.0, 'bass']];
-  for (const [u, v, role] of band) {
-    const p = clubPerson([0xd02a2a, 0x2a2a2a, 0x2a6ad0, 0xe8e8e8][C.band.length], { sit: role === 'drums', mic: role === 'sing' });
-    p.position.set(u, H1 + sy + (role === 'drums' ? 0.4 : 0), v); p.rotation.y = Math.PI / 2; g.add(p); C.band.push({ p, role, ph: rnd() * 6 });
+  IN.box(0.06, H2 - H1 - 1.4, sv1 - sv0, 0x5a1a24, s1 - 0.1, (H1 + H2) / 2, (sv0 + sv1) / 2);   // a deep red curtain behind the band
+  for (let v = sv0 + 0.6; v < sv1; v += 0.9) IN.box(0.08, H2 - H1 - 1.4, 0.06, 0x4a121a, s1 - 0.14, (H1 + H2) / 2, v);
+  { const pu = s0 + 3.2, pv = sv0 + 2.6, py = H1 + sy;   // the grand piano
+    P.box(2.0, 0.35, 1.5, 0x0c0c0e, pu, py + 0.95, pv); P.box(1.2, 0.35, 0.9, 0x0c0c0e, pu + 0.9, py + 0.95, pv - 0.3);
+    P.box(2.0, 0.04, 1.4, 0x0c0c0e, pu + 0.2, py + 1.45, pv + 0.25, 0.5, 0, 0);   // the open lid
+    P.box(0.3, 0.06, 1.4, 0xfafafa, pu - 1.05, py + 1.12, pv); for (const [du, dv] of [[-0.8, -0.6], [-0.8, 0.6], [0.9, 0]]) P.cyl(0.06, 0.06, 0.8, 0x0c0c0e, pu + du, py + 0.4, pv + dv);
+    P.box(0.5, 0.45, 0.4, 0x0c0c0e, pu - 1.6, py + 0.23, pv); f.walls.push({ u0: pu - 1.1, u1: pu + 1.6, v0: pv - 0.8, v1: pv + 0.8, y0: H1, y1: H1 + 1.5 }); }
+  const band = [[s0 + 1.6, sv0 + 2.6, 'piano', 'tux'], [s0 + 2.2, sv0 + 6.0, 'bass', 'tux'], [s0 + 1.8, sv0 + 8.6, 'sax', 'tux'], [s0 + 0.9, sv0 + 4.6, 'sing', 'gown']];
+  for (const [u, v, role, kind] of band) {
+    const p = guestPerson(kind, { sit: role === 'piano', mic: role === 'sing', dress: 0x8a1020, pearls: true, gloves: true, flower: role === 'sax' ? 0xd02a2a : 0 });
+    p.position.set(u, H1 + sy + (role === 'piano' ? 0.05 : 0), v); p.rotation.y = role === 'piano' ? -Math.PI / 2 : Math.PI / 2;   // (the pianist faces the keys) g.add(p); C.band.push({ p, role, ph: rnd() * 6 });
     const I = new Part();
-    if (role === 'drums') { for (const [du, dv, r] of [[-0.6, -0.5, 0.3], [-0.6, 0.5, 0.3], [-0.7, 0, 0.42]]) I.cyl(r, r, 0.3, 0xc0c4cc, du, 0.85, dv); I.cyl(0.42, 0.42, 0.5, 0xd02a2a, -0.9, 0.35, 0, Math.PI / 2, 0, 0, 1, 14); for (const dv of [-0.9, 0.9]) { I.cyl(0.02, 0.02, 1.3, 0x888888, -0.7, 0.65, dv); I.cyl(0.35, 0.35, 0.02, 0xd8b040, -0.7, 1.3, dv, 0.15); } }
-    else if (role === 'sing') { I.cyl(0.025, 0.025, 1.5, 0x888888, -0.45, 0.75, 0); I.cyl(0.15, 0.2, 0.04, 0x333333, -0.45, 0.02, 0); }
-    else { I.box(0.06, 0.32, 0.75, role === 'guitar' ? 0xd04a1a : 0x1a1a1a, -0.2, 1.0, 0.05, 0.6); I.box(0.04, 0.05, 0.75, 0x6a4a2a, -0.2, 1.22, -0.55, 0.6); }
-    const im = new THREE.Mesh(I.build(), CLUB_MAT); im.position.copy(p.position); g.add(im);   // (built facing -u, the way the band faces)
+    if (role === 'bass') { I.add(new THREE.SphereGeometry(0.35, 12, 8), 0x6a3a1a, -0.3, 0.75, 0.15, 0, 0, 0, 0.5, 1.6, 0.9); I.box(0.05, 1.0, 0.07, 0x1a1210, -0.32, 1.6, 0.15); I.cyl(0.01, 0.01, 0.45, 0x888888, -0.3, 0.2, 0.15); }
+    else if (role === 'sax') { I.cyl(0.035, 0.07, 0.6, 0xd4af37, -0.24, 1.05, 0.05, 0.2); I.cyl(0.07, 0.1, 0.12, 0xd4af37, -0.3, 0.76, 0.05, 1.4); }
+    else if (role === 'sing') { I.cyl(0.02, 0.02, 1.5, 0xc0c0c0, -0.45, 0.75, 0); I.cyl(0.15, 0.2, 0.04, 0x333333, -0.45, 0.02, 0); I.ball(0.04, 0x333333, -0.45, 1.52, 0); }
+    if (I.pos.length) { const im = new THREE.Mesh(I.build(), CLUB_MAT); im.position.copy(p.position); g.add(im); }   // (built facing -u, the way the band faces)
   }
-  // the dance floor: squares that change colour with the music
-  const d0 = -6, d1 = 12, dv0 = -9, dv1 = 3;
-  for (let i = 0; i < 4; i++) C.tileMats.push(new THREE.MeshBasicMaterial({ color: 0x220a30 }));
-  const tp = [[], [], [], []];
-  for (let u = d0 + 1; u < d1; u += 2) for (let v = dv0 + 1; v < dv1; v += 2) { const k = (Math.round(u / 2) + Math.round(v / 2) * 3 + 400) % 4; tp[k].push(u - 0.95, H1 + 0.06, v - 0.95, u - 0.95, H1 + 0.06, v + 0.95, u + 0.95, H1 + 0.06, v - 0.95, u + 0.95, H1 + 0.06, v - 0.95, u - 0.95, H1 + 0.06, v + 0.95, u + 0.95, H1 + 0.06, v + 0.95); }
-  tp.forEach((a, k) => { const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.add(new THREE.Mesh(tg, C.tileMats[k])); });   // the squares, one mesh per colour
-  // the mirror ball and its beams
-  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), new THREE.MeshBasicMaterial({ color: 0xdfe6ff, wireframe: false }));
-  ball.position.set((d0 + d1) / 2, H2 - 1.9, (dv0 + dv1) / 2); g.add(ball); C.ball = ball;
-  P.cyl(0.02, 0.02, 1.0, 0x888888, (d0 + d1) / 2, H2 - 1.1, (dv0 + dv1) / 2);
-  for (let i = 0; i < 8; i++) { const b = clubBeam([0xff3ad0, 0x3ad0ff, 0xffffff, 0x9a4aff][i % 4], 6, 0.5); b.position.copy(ball.position); g.add(b); C.beams.push({ m: b, ph: i * Math.PI / 4, ball: true }); }
-  // dancers
-  const tops = [0xff3ad0, 0x3ad0ff, 0xffd040, 0x39ff9a, 0xff6a3a, 0x9a4aff, 0xffffff, 0xe83a3a, 0x3a6aff, 0xffa0c0, 0x40e0d0, 0xc0ff40];
-  for (let i = 0; i < 14; i++) {
-    const p = clubPerson(tops[i % tops.length]); const u = d0 + 1 + rnd() * (d1 - d0 - 2), v = dv0 + 1 + rnd() * (dv1 - dv0 - 2);
-    p.position.set(u, H1, v); p.rotation.y = rnd() * Math.PI * 2; g.add(p); C.dancers.push({ p, ph: rnd() * 6.3, style: Math.floor(rnd() * 3), y0: p.rotation.y });
+  // a polished round dance floor in front of the stage, with couples dancing slowly
+  const dfu = 10, dfv = -3, dfr = 4.6;
+  IN.cyl(dfr, dfr, 0.02, 0x8a5a32, dfu, H1 + 0.05, dfv, 0, 0, 0, 1, 40); IN.cyl(dfr + 0.12, dfr + 0.12, 0.015, GOLD, dfu, H1 + 0.046, dfv, 0, 0, 0, 1, 40);
+  for (let r = 1; r < dfr; r += 1.1) IN.cyl(r + 0.03, r + 0.03, 0.022, 0x7a4c2a, dfu, H1 + 0.052, dfv, 0, 0, 0, 1, 40), IN.cyl(r, r, 0.024, 0x8a5a32, dfu, H1 + 0.054, dfv, 0, 0, 0, 1, 40);
+  const gowns = [0x1c2a4a, 0xd8c8a8, 0x6a1a2a, 0x1a4a3a, 0xc8ccd4, 0x2a1a3a, 0xe8d8e0];
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + 0.4, cu = dfu + Math.cos(a) * 2.4, cv = dfv + Math.sin(a) * 2.4, pair = new THREE.Group(); pair.position.set(cu, H1 + 0.06, cv); g.add(pair);
+    const m = guestPerson('tux'), w = guestPerson('gown', { dress: gowns[i % gowns.length], pearls: i % 2 === 0, gloves: i === 1 });
+    m.position.set(0, 0, 0.27); w.position.set(0, 0, -0.27); w.rotation.y = Math.PI; pair.add(m, w);
+    for (const pp of [m, w]) { const A = pp.userData.arms; A[0].rotation.x = -1.2; A[0].rotation.z = 0.5; A[1].rotation.x = -0.9; A[1].rotation.z = -0.3; }
+    C.dancers.push({ pair, ph: rnd() * 6, a, cu, cv });
   }
-  // the bar down the left wall: counter, a shelf of glowing bottles, stools, a bartender and people having drinks
+  // round tables with white cloths, a little lamp on each, guests in their best with cocktails
+  const drinks = [0xffb0a0, 0xd8f0ff, 0xffd080, 0xb8ffd0, 0xff8aa0];
+  IN.box(19.4, 0.012, 11.2, GOLD, -9.6, H1 + 0.06, 5.9); IN.box(19, 0.014, 10.8, NAVY, -9.6, H1 + 0.062, 5.9);   // a navy carpet with a gold edge under the tables
+  const tables = [[-16, 3.6], [-15.5, 8.6], [-9.5, 6.2], [-3.4, 8.8], [-3.4, 2.6]];
+  for (const [u, v] of tables) {
+    P.cyl(0.85, 0.85, 0.04, 0xfafafa, u, H1 + 0.78, v, 0, 0, 0, 1, 18); P.cyl(0.86, 0.95, 0.7, 0xf2f0ec, u, H1 + 0.42, v, 0, 0, 0, 1, 18);   // the cloth falls to the floor
+    P.cyl(0.04, 0.06, 0.25, GOLD, u, H1 + 0.92, v); GL.cyl(0.09, 0.07, 0.1, WARM, u, H1 + 1.08, v, 0, 0, 0, 1, 10);   // the lamp
+    cocktailGeo(P, u + 0.3, H1 + 0.8, v - 0.2, drinks[Math.floor(rnd() * 5)]);
+    f.walls.push({ u0: u - 0.9, u1: u + 0.9, v0: v - 0.9, v1: v + 0.9, y0: H1, y1: H1 + 0.8 });
+    for (const [du, dv, ry] of [[0, -1.35, 0], [0, 1.35, Math.PI]]) {
+      P.box(0.5, 0.06, 0.5, 0xf4f2ee, u + du, H1 + 0.48, v + dv); P.box(0.5, 0.6, 0.06, 0xf4f2ee, u + du, H1 + 0.8, v + dv + (dv < 0 ? -0.24 : 0.24)); P.box(0.52, 0.04, 0.52, GOLD, u + du, H1 + 0.03, v + dv);   // white chairs
+      if (rnd() < 0.85) { const gw = rnd() < 0.5, p = guestPerson(gw ? 'gown' : 'tux', { sit: true, drink: drinks[Math.floor(rnd() * 5)], dress: gowns[Math.floor(rnd() * gowns.length)], pearls: rnd() < 0.5 }); p.position.set(u + du, H1 + 0.08, v + dv * 0.97); p.rotation.y = ry; g.add(p); C.drinkers.push({ p, ph: rnd() * 6 }); }
+    }
+  }
+  // the bar down the left wall: white with a gold top and foot rail, a lit mirror wall of bottles behind it, tall stools
   const b0 = -L / 2 + 6.5, b1 = -L / 2 + 20, bv = -hw + 3.6;
-  P.box(b1 - b0, 1.1, 1.0, 0x24202e, (b0 + b1) / 2, H1 + 0.55, bv); P.box(b1 - b0 + 0.2, 0.08, 1.2, 0x3a3448, (b0 + b1) / 2, H1 + 1.14, bv); GL.box(b1 - b0, 0.05, 0.05, 0x3ad0ff, (b0 + b1) / 2, H1 + 1.0, bv + 0.52);
+  P.box(b1 - b0, 1.1, 1.0, 0xf4f2ee, (b0 + b1) / 2, H1 + 0.55, bv); P.box(b1 - b0 + 0.2, 0.08, 1.2, GOLD, (b0 + b1) / 2, H1 + 1.14, bv); P.box(b1 - b0, 0.05, 0.05, GOLD, (b0 + b1) / 2, H1 + 0.25, bv + 0.62);
   f.walls.push({ u0: b0, u1: b1, v0: bv - 0.5, v1: bv + 0.5, y0: H1, y1: H1 + 1.1 });
-  P.box(b1 - b0, 0.1, 0.5, 0x2a2434, (b0 + b1) / 2, H1 + 1.6, -hw + 1.55); P.box(b1 - b0, 0.1, 0.5, 0x2a2434, (b0 + b1) / 2, H1 + 2.3, -hw + 1.55);
-  for (let u = b0 + 0.4; u < b1 - 0.3; u += 0.42) for (const y of [1.65, 2.35]) { const c = [0x39ff9a, 0xffd040, 0xff6a3a, 0x3ad0ff, 0xff3ad0, 0xc0ff40][Math.floor(rnd() * 6)]; GL.cyl(0.06, 0.07, 0.28 + rnd() * 0.12, c, u, H1 + y + 0.18, -hw + 1.55); }
-  GL.box(b1 - b0, 0.05, 0.05, 0xff3ad0, (b0 + b1) / 2, H1 + 2.9, -hw + 1.32);
-  const bt = clubPerson(0x111111, { drink: null }); bt.position.set((b0 + b1) / 2, H1, -hw + 2.45); bt.rotation.y = Math.PI; g.add(bt); C.drinkers.push({ p: bt, ph: 0, bartender: true });
-  const drinks = [0x39ff9a, 0xffd040, 0xff3ad0, 0x3ad0ff, 0xff6a3a];
+  IN.box(b1 - b0, 2.2, 0.04, 0xc8d4dc, (b0 + b1) / 2, H1 + 2.2, -hw + 1.27);   // the mirror
+  for (const y of [1.55, 2.2, 2.85]) { GL.box(b1 - b0, 0.04, 0.4, WARM, (b0 + b1) / 2, H1 + y - 0.03, -hw + 1.52); P.box(b1 - b0, 0.03, 0.42, 0xfafafa, (b0 + b1) / 2, H1 + y, -hw + 1.52); }
+  for (let u = b0 + 0.35; u < b1 - 0.3; u += 0.36) for (const y of [1.55, 2.2, 2.85]) { const c = [0xc87a20, 0xe8e4d8, 0x2a6a3a, 0x9a3a1a, 0xd8b060][Math.floor(rnd() * 5)]; GL.cyl(0.055, 0.065, 0.3 + rnd() * 0.1, c, u, H1 + y + 0.19, -hw + 1.52); }
+  IN.box(b1 - b0 + 0.3, 0.12, 0.08, GOLD, (b0 + b1) / 2, H1 + 3.4, -hw + 1.3);
+  const bt = guestPerson('white'); bt.position.set((b0 + b1) / 2 - 2, H1, -hw + 2.45); bt.rotation.y = Math.PI; g.add(bt); C.drinkers.push({ p: bt, ph: 0, bartender: true });
+  const shk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0xd8dce0 })); shk.position.set(0, -0.68, -0.05); bt.userData.arms[1].add(shk);   // the cocktail shaker
   for (let i = 0; i < 6; i++) {
     const u = b0 + 1 + i * (b1 - b0 - 2) / 5, v = bv + 1.1;
-    P.cyl(0.25, 0.25, 0.06, 0x3a3448, u, H1 + 0.78, v); P.cyl(0.04, 0.04, 0.75, 0x888888, u, H1 + 0.38, v);   // a stool
+    P.cyl(0.22, 0.22, 0.06, 0xf4f2ee, u, H1 + 0.82, v); P.cyl(0.035, 0.035, 0.8, GOLD, u, H1 + 0.4, v); P.cyl(0.18, 0.18, 0.02, GOLD, u, H1 + 0.02, v);   // a stool
     if (i === 2) continue;
-    const p = clubPerson(tops[(i * 5) % tops.length], { sit: i % 2 === 0, drink: drinks[i % drinks.length] }); p.position.set(u, H1 + (i % 2 === 0 ? 0.3 : 0), v + (i % 2 === 0 ? 0 : 0.5)); p.rotation.y = Math.PI / 2 * 0 + Math.PI; g.add(p);
-    p.rotation.y = 0;   // facing the bar
-    C.drinkers.push({ p, ph: rnd() * 6 });
+    const gw = i % 3 === 1, sit = i % 2 === 0, p = guestPerson(gw ? 'gown' : 'tux', { sit, drink: drinks[i % 5], dress: gowns[(i * 3) % gowns.length], pearls: true, flower: !gw && i === 4 ? 0xffffff : 0 });
+    p.position.set(u, H1 + (sit ? 0.34 : 0), v + (sit ? 0 : 0.45)); g.add(p); C.drinkers.push({ p, ph: rnd() * 6 });
+    cocktailGeo(P, u - 0.25, H1 + 1.18, bv + 0.2, drinks[(i + 2) % 5]);
   }
-  // a lounge by the door on the right: low sofas, a table, people chatting with drinks
-  const l0 = -L / 2 + 3, lv = hw - 5;
-  for (const [u, v, w, d] of [[l0 + 4, lv + 3.2, 6, 1.0], [l0 + 1.0, lv + 0.5, 1.0, 4.5]]) { P.box(w, 0.45, d, 0x4a2a6a, u, H1 + 0.22, v); P.box(w, 0.7, 0.25, 0x5a3a7a, u, H1 + 0.6, v + (d > 2 ? 0 : 0.4)); f.walls.push({ u0: u - w / 2, u1: u + w / 2, v0: v - d / 2, v1: v + d / 2, y0: H1, y1: H1 + 0.6 }); }
-  P.cyl(0.7, 0.7, 0.08, 0x222230, l0 + 4, H1 + 0.5, lv + 1); GL.cyl(0.72, 0.72, 0.02, 0x9a4aff, l0 + 4, H1 + 0.44, lv + 1, 0, 0, 0, 1, 16); P.cyl(0.08, 0.08, 0.45, 0x888888, l0 + 4, H1 + 0.23, lv + 1);
-  for (const [u, v, ry] of [[l0 + 3, lv + 3.0, Math.PI], [l0 + 5, lv + 3.0, Math.PI], [l0 + 1.0, lv + 0.6, -Math.PI / 2]]) { const p = clubPerson(tops[Math.floor(rnd() * tops.length)], { sit: true, drink: drinks[Math.floor(rnd() * 5)] }); p.position.set(u, H1 + 0.05, v); p.rotation.y = ry; g.add(p); C.drinkers.push({ p, ph: rnd() * 6 }); }
-  // a neon sign over the bar
-  const sc = document.createElement('canvas'); sc.width = 512; sc.height = 96; const x = sc.getContext('2d');
-  x.font = '600 64px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#ff3ad0'; x.shadowBlur = 18; x.fillStyle = '#ffd6f4'; x.fillText('CRATER CLUB', 256, 50);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true }));
-  sign.position.set((b0 + b1) / 2, H1 + 3.9, -hw + 1.3); g.add(sign);
+  // waiters in white jackets, carrying trays of cocktails between the bar and the tables
+  for (const [path, ph] of [[[[-12, -6.8], [-12, 0.6], [-6.5, 4.4], [-1.2, 5.8]], 0], [[[-7, -6.8], [-13, 0.4], [-17.6, 6.2]], 3]]) {
+    const p = guestPerson('white', { tray: true }); p.position.set(path[0][0], H1, path[0][1]); g.add(p); p.userData.arms[1].rotation.x = -1.3;
+    C.waiters.push({ p, path, t: ph });
+  }
+  // crystal chandeliers over the tables and the dance floor
+  for (const [u, v, s] of [[-12.5, 5.5, 1], [-3.4, 5.7, 0.8], [dfu, dfv, 1.3]]) {
+    P.cyl(0.02, 0.02, 1.0, GOLD, u, H2 - 1.15, v); P.cyl(0.6 * s, 0.25 * s, 0.12, GOLD, u, H2 - 1.68, v, 0, 0, 0, 1, 16);
+    for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = (k % 2 ? 0.55 : 0.38) * s; GL.add(new THREE.OctahedronGeometry(0.07 * s, 0), 0xfff6e0, u + Math.cos(a) * r, H2 - 1.85 - (k % 2) * 0.25, v + Math.sin(a) * r); }
+    GL.add(new THREE.SphereGeometry(0.22 * s, 10, 8), WARM, u, H2 - 1.9, v);
+    const tw = new THREE.Mesh(new THREE.SphereGeometry(0.6 * s, 12, 8), new THREE.MeshBasicMaterial({ color: WARM, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false })); tw.position.set(u, H2 - 1.95, v); g.add(tw); C.twinkle.push(tw);
+  }
+  // the sign over the bar
+  const sc = document.createElement('canvas'); sc.width = 640; sc.height = 96; const x = sc.getContext('2d');
+  x.font = '600 52px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#c9a432'; x.fillText('TRANQUILITY BAR', 320, 50);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 1.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true }));
+  sign.position.set((b0 + b1) / 2, H1 + 4.05, -hw + 1.3); g.add(sign);
 }
-function B2(hw) { return hw * 2 - 2.5; }
-function clubBeam(color, len, r) {   // a soft cone of coloured light, hanging down from its tip
-  const geo = new THREE.ConeGeometry(r, len, 14, 1, true); geo.translate(0, -len / 2, 0);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  return m;
-}
-// the club comes alive when you are near: the band plays, people dance and drink, lights sweep, and you hear it inside
+// the lounge comes alive when you are near: the band plays, couples dance, guests sip, waiters do their rounds
 function fortClubAnim(f, dt) {
   const C = f.club; if (!C) return;
   const pd = Math.hypot(camera.position.x - f.x, camera.position.z - f.z); C.group.visible = pd < 110 && f.alive; if (pd > 90) return;
-  C.t += dt; const t = C.t, bpm = 124, beat = t * bpm / 60, bf = beat % 1, pulse = Math.pow(1 - bf, 3);
-  for (const d of C.dancers) {
-    const k = beat * Math.PI + d.ph, A = d.p.userData.arms;
-    d.p.position.y = f.H1 + Math.abs(Math.sin(k)) * 0.16;
-    if (d.style === 0) { A[0].rotation.x = -2.6 + Math.sin(k) * 0.4; A[1].rotation.x = -2.6 - Math.sin(k) * 0.4; d.p.rotation.y = d.y0 + Math.sin(k * 0.25) * 0.6; }
-    else if (d.style === 1) { A[0].rotation.z = 0.6 + Math.sin(k) * 0.5; A[1].rotation.z = -0.6 - Math.sin(k) * 0.5; A[0].rotation.x = -0.8; A[1].rotation.x = -0.8; d.p.rotation.y = d.y0 + t * 0.8; }
-    else { A[0].rotation.x = Math.sin(k) * 1.2 - 0.6; A[1].rotation.x = -Math.sin(k) * 1.2 - 0.6; d.p.rotation.y = d.y0 + Math.sin(k * 0.5) * 0.9; }
+  C.t += dt; const t = C.t, bpm = 96, beat = t * bpm / 60;
+  for (const d of C.dancers) {   // a slow turn round the floor, swaying
+    const a = d.a + t * 0.12; d.pair.position.x = 10 + Math.cos(a) * 2.4; d.pair.position.z = -3 + Math.sin(a) * 2.4;
+    d.pair.rotation.y = -a + Math.sin(beat * Math.PI * 0.5 + d.ph) * 0.35; d.pair.position.y = f.H1 + 0.06 + Math.abs(Math.sin(beat * Math.PI * 0.5 + d.ph)) * 0.03;
   }
   for (const b of C.band) {
-    const A = b.p.userData.arms, k = beat * Math.PI * 2 + b.ph;
-    if (b.role === 'drums') { A[0].rotation.x = -1.2 + Math.max(0, Math.sin(k)) * 0.8; A[1].rotation.x = -1.2 + Math.max(0, Math.sin(k + Math.PI)) * 0.8; }
-    else if (b.role === 'sing') { A[0].rotation.x = -1.5; A[1].rotation.x = -0.4 + Math.sin(k * 0.25) * 0.6; b.p.rotation.z = Math.sin(k * 0.5) * 0.06; }
-    else { A[1].rotation.x = -0.9 + Math.sin(k * 2) * 0.35; A[0].rotation.x = -1.2; A[0].rotation.z = 0.5; b.p.position.y = f.H1 + 0.8 + Math.abs(Math.sin(k * 0.5)) * 0.08; }
+    const A = b.p.userData.arms, k = beat * Math.PI + b.ph;
+    if (b.role === 'piano') { A[0].rotation.x = -1.25 + Math.sin(k * 2) * 0.12; A[1].rotation.x = -1.25 + Math.cos(k * 2.3) * 0.12; }
+    else if (b.role === 'bass') { A[0].rotation.x = -0.9; A[0].rotation.z = 0.4; A[1].rotation.x = -0.6 + Math.max(0, Math.sin(k * 2)) * 0.35; }
+    else if (b.role === 'sax') { A[0].rotation.x = -1.1; A[1].rotation.x = -0.9; b.p.rotation.z = Math.sin(k * 0.5) * 0.08; b.p.rotation.x = -0.05 + Math.sin(k * 0.25) * 0.06; }
+    else { A[0].rotation.x = -1.4; A[1].rotation.x = -0.3 + Math.sin(k * 0.25) * 0.5; A[1].rotation.z = -0.3; b.p.rotation.z = Math.sin(k * 0.5) * 0.05; }
   }
-  for (const d of C.drinkers) {   // a sip now and then (the bartender polishes a glass)
-    const A = d.p.userData.arms, k = (t * 0.4 + d.ph) % 6.3;
-    if (d.bartender) { A[1].rotation.x = -1.0 + Math.sin(t * 3) * 0.2; A[0].rotation.x = -1.0 + Math.cos(t * 3) * 0.2; continue; }
-    A[1].rotation.x = k < 0.9 ? -0.6 - Math.sin(k / 0.9 * Math.PI) * 1.9 : -0.6; A[0].rotation.x = -0.1 + Math.sin(t * 2 + d.ph) * 0.08;
+  for (const d of C.drinkers) {
+    const A = d.p.userData.arms;
+    if (d.bartender) { A[1].rotation.x = -1.6 + Math.sin(t * 9) * 0.35; A[0].rotation.x = -1.6 + Math.sin(t * 9) * 0.35; continue; }   // shaking a cocktail
+    const k = (t * 0.35 + d.ph) % 6.3; A[1].rotation.x = k < 1.1 ? -0.7 - Math.sin(k / 1.1 * Math.PI) * 1.7 : -0.7; A[0].rotation.x = -0.15 + Math.sin(t * 1.5 + d.ph) * 0.1;
   }
-  const hue = (t * 0.07) % 1;
-  C.tileMats.forEach((m, i) => { const on = Math.floor(beat + i * 0.5) % 4 === i; m.color.setHSL((hue + i * 0.25) % 1, 0.9, on ? 0.5 + pulse * 0.15 : 0.2); });
-  if (C.ball) C.ball.rotation.y += dt * 0.8;
-  for (const b of C.beams) {
-    if (b.ball) { const a = t * 0.9 + b.ph; b.m.rotation.set(Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9); }
-    else { b.m.rotation.set(Math.sin(t * 1.3 + b.ph) * 0.5, 0, 0.5 + Math.cos(t * 0.9 + b.ph) * 0.35); }
-    b.m.material.opacity = 0.14 + pulse * 0.14;
+  for (const w of C.waiters) {   // walk the round, pause, walk back
+    const n = w.path.length - 1, cyc = n * 2 + 2; w.t = (w.t + dt * 0.4) % cyc;
+    let s = w.t; if (s > n + 1) s = cyc - s; s = clamp(s - 0.5, 0, n);
+    const i = Math.min(n - 1, Math.floor(s)), fr = s - i, A = w.path[i], B = w.path[i + 1];
+    const px = lerp(A[0], B[0], fr), pz = lerp(A[1], B[1], fr), dx = B[0] - A[0], dz = B[1] - A[1], fwd = w.t > n + 1 ? -1 : 1;
+    w.p.position.set(px, f.H1 + Math.abs(Math.sin(t * 6)) * 0.02, pz); w.p.rotation.y = Math.atan2(-dx * fwd, -dz * fwd);
+    const A0 = w.p.userData.arms; A0[0].rotation.x = Math.sin(t * 6) * 0.25;
   }
-  const S = C.screen; S.t -= dt;
-  if (S.t <= 0) {   // the big screen: a moving equalizer in the club's colours
-    S.t = 0.07; const x = S.cv.getContext('2d'); x.fillStyle = '#0a0612'; x.fillRect(0, 0, 256, 96);
-    for (let i = 0; i < 24; i++) { const h = 10 + (0.5 + 0.5 * Math.sin(t * 6 + i * 0.7)) * 50 * (0.6 + pulse * 0.6) + Math.random() * 10; x.fillStyle = `hsl(${(hue * 360 + i * 12) % 360},90%,60%)`; x.fillRect(4 + i * 10.5, 92 - h, 8, h); }
-    S.tex.needsUpdate = true;
-  }
-  // the music: only inside the hall (louder near the stage), a simple four-on-the-floor band
+  for (const tw of C.twinkle) tw.material.opacity = 0.1 + 0.04 * Math.sin(t * 3 + tw.position.x);
+  // the music: soft jazz, only inside (a walking bass, brushes and ride cymbal, piano chords, now and then a sax line)
   const l = fortLocal(f, player.pos.x, player.pos.z), fy = player.pos.y - f.baseY, inside = Math.abs(l.u) < f.L / 2 && Math.abs(l.v) < f.B / 2 && fy > f.H1 - 1 && fy < f.H2;
   if (!inside || typeof actx === 'undefined' || !actx || !player.alive) return;
   const b8 = Math.floor(beat * 2); if (b8 === C.beat) return; C.beat = b8;
-  const vol = 0.09 + 0.06 * clamp(1 - Math.abs(l.u - (f.L / 2 - 6)) / 40, 0, 1), step = b8 % 16;
-  const bass = [55, 55, 65.4, 55, 73.4, 73.4, 65.4, 49][(b8 >> 1) % 8];
-  if (step % 2 === 0) tone('sine', 140, 42, 0.2, vol * 1.6);                 // kick
-  if (step % 4 === 2) noiseHit(2600, 0.13, vol * 0.9);                      // snare
-  if (step % 2 === 1) noiseHit(9000, 0.04, vol * 0.5);                      // hi-hat
-  tone('sawtooth', bass, bass * 0.99, 0.2, vol * 0.55);                     // bass line
-  if (step % 8 === 0) for (const m of [1, 1.26, 1.5]) tone('triangle', bass * 4 * m, bass * 4 * m, 0.9, vol * 0.18);   // a chord stab
+  const vol = 0.06 + 0.04 * clamp(1 - Math.abs(l.u - (f.L / 2 - 5)) / 40, 0, 1), q = b8 % 2 === 0, bt = (b8 >> 1) % 4, bar = (b8 >> 3) % 4;
+  const roots = [98, 130.8, 87.3, 87.3], root = roots[bar], walk = [1, 1.19, 1.335, 1.5][bt];   // Gm7, C7, Fmaj7 in F
+  if (q) tone('triangle', root * walk, root * walk * 0.995, 0.4, vol * 1.3);              // the walking bass
+  if (q && (bt === 1 || bt === 3)) noiseHit(1800, 0.16, vol * 0.45);                       // brushes on 2 and 4
+  if (q || (bt % 2 === 1)) noiseHit(9500, 0.09, vol * (q ? 0.3 : 0.2));                   // the ride cymbal
+  if (!q && (bt === 1 || bt === 3) && Math.random() < 0.7) for (const m of [2, 2.52, 3, 3.56]) tone('sine', root * m * 2, root * m * 2, 0.5, vol * 0.13);   // piano chords
+  if (bar % 2 === 1 && Math.random() < 0.5) { const n = root * 4 * [1, 1.19, 1.335, 1.5, 1.78, 2][Math.floor(Math.random() * 6)]; tone('triangle', n, n * 0.99, 0.35, vol * 0.25); }   // the sax
 }
-
 // ---------- missile lock-on ----------
 // On a missile launcher, hold the crosshair on an enemy (a soldier, a vehicle someone is in, or anything flying) and a
 // box closes round it: yellow while it locks, red when it has. Fire then, and all four missiles chase that target.
