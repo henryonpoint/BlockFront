@@ -415,6 +415,7 @@ function fortKey(e) {
   if (player.fortSt) { leaveFortStation(); e.stopImmediatePropagation(); return; }
   const n = nearStation(); if (!n) return;
   e.stopImmediatePropagation();
+  if (n.s.kind === 'bar') { if (typeof openBarMenu === 'function') openBarMenu(); return; }
   if (n.s.kind === 'board' && n.f.lift) {   // the Mega Dozer: step onto the lift at the back and ride it up to the door
     if (!n.f.lift.ride) { n.f.lift.ride = { k: 0 }; player.dozerLift = n.f; showMessage('Going up! The lift takes you to the Mega Dozer\'s lounge', 2.5); }
     return;
@@ -886,6 +887,7 @@ function fortClub(f, P0, GL, IN, g) {
   for (const y of [1.55, 2.2, 2.85]) { GL.box(b1 - b0, 0.04, 0.4, WARM, (b0 + b1) / 2, H1 + y - 0.03, -hw + 1.52); P.box(b1 - b0, 0.03, 0.42, 0xfafafa, (b0 + b1) / 2, H1 + y, -hw + 1.52); }
   for (let u = b0 + 0.35; u < b1 - 0.3; u += 0.36) for (const y of [1.55, 2.2, 2.85]) { const c = [0xc87a20, 0xe8e4d8, 0x2a6a3a, 0x9a3a1a, 0xd8b060][Math.floor(rnd() * 5)]; GL.cyl(0.055, 0.065, 0.3 + rnd() * 0.1, c, u, H1 + y + 0.19, -hw + 1.52); }
   IN.box(b1 - b0 + 0.3, 0.12, 0.08, GOLD, (b0 + b1) / 2, H1 + 3.4, -hw + 1.3);
+  f.stations.push({ kind: 'bar', u: (b0 + b1) / 2 + 2, v: bv + 1.5, y: H1, name: 'Buy a power-up drink at the bar' });   // the bar sells power-up drinks (moonbar.js)
   const bt = guestPerson('white'); bt.position.set((b0 + b1) / 2 - 2, H1, -hw + 2.45); bt.rotation.y = Math.PI; g.add(bt); C.drinkers.push({ p: bt, ph: 0, bartender: true });
   const shk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.22, 10), new THREE.MeshBasicMaterial({ color: 0xd8dce0 })); shk.position.set(0, -0.68, -0.05); bt.userData.arms[1].add(shk);   // the cocktail shaker
   for (let i = 0; i < 6; i++) {

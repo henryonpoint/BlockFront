@@ -324,7 +324,7 @@ function buildMoonBase(team) {
     const mp = moonSpot(B.x - 44, B.z + s * 34, 3); if (mp) moonMast(K, mp.x, mp.z, 24, 2.2);
     const tp = moonSpot(B.x + 44, B.z + s * 30, 7); if (tp) { moonTank(K, tp.x - 3.2, tp.z, 2.6); moonTank(K, tp.x + 3.2, tp.z, 2.6); }
     const sp = moonSpot(B.x + Math.sign(B.x || 1) * -62, B.z + s * 8, 14); if (sp) { moonSolar(K, sp.x, sp.z - 4, 5, true); moonSolar(K, sp.x, sp.z + 4, 5, true); }
-    const R = RUNWAYS[team]; if (R && !R.carrier) { const lz = R.z + Math.sign(R.z) * 28; moonPad(K, R.x - 40, lz, 11); moonPad(K, R.x + 40, lz, 11); moonLander(K, R.x - 40, lz, 0.5); MOONC.sites.push({ x: R.x - 40, z: lz, r: 6 }); }   // (beside the strip the starfighters take off from) }
+    const R = RUNWAYS[team]; if (R && !R.carrier) { const lz = R.z + Math.sign(R.z) * 28; moonPad(K, R.x - 40, lz, 11); moonPad(K, R.x + 40, lz, 11); moonPad(K, R.x + 80, lz, 11); MOONC.sites.push({ x: R.x + 40, z: lz, r: 12 }, { x: R.x + 80, z: lz, r: 12 }); moonLander(K, R.x - 40, lz, 0.5); MOONC.sites.push({ x: R.x - 40, z: lz, r: 6 }); }   // (beside the strip the starfighters take off from) }
   });
   // the flag: stiff, on a rod along its top edge, as there is no wind to fly it
   const fy = heightAt(B.x, B.z), fl = addMesh(new THREE.BoxGeometry(3.2, 2, 0.06), new THREE.MeshLambertMaterial({ color: band }), B.x + 1.7, fy + 7.9, B.z);
@@ -723,6 +723,8 @@ function updateMoon(dt) {
   if (typeof updateShuttles === 'function') updateShuttles(dt);
   if (typeof updateMoonLaunch === 'function') updateMoonLaunch(dt);
   if (typeof updateMoonOrbit === 'function') updateMoonOrbit(dt);
+  if (typeof updateMoonBar === 'function') updateMoonBar(dt);
+  if (typeof updateBlackHoles === 'function') updateBlackHoles(dt);
   updateMoonMining(dt);
   const t = simTime;
   for (const v of MOON_VENTS) {

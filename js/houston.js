@@ -259,16 +259,18 @@ function hGalleria() {
   addMesh(new THREE.SphereGeometry(0.8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), tx, t.top + 14.5, tz);
   for (let i = 0; i < 12; i++) addCar(P.x + 5 + (i % 6) * 8, P.z + 34 + Math.floor(i / 6) * 8, false, pick([0xffffff, 0x222222, 0xd8262a, 0x2a5aa8, 0x8a8a8a]));
 }
+let H_ROCKET = null;
 function hSpace() {
   const P = PD.G, rx = P.x + 34, rz = P.z - 40, y = heightAt(rx, rz);
   // launch pad, tower and the giant rocket
   addBlock(rx, rz, 22, 2, 22, new THREE.MeshLambertMaterial({ color: 0x8a8a86 }), { y: y - 0.5 });
   const W = new THREE.MeshLambertMaterial({ color: 0xf2f2f0 }), K = new THREE.MeshLambertMaterial({ color: 0x1d1d22 });
   const stages = [[5, 22, W], [5, 1.2, K], [4.2, 18, W], [4.2, 1, K], [3.4, 12, W]];
-  let h = y + 1.5;
-  for (const [r, L, m] of stages) { addMesh(new THREE.CylinderGeometry(r, r, L, 24), m, rx, h + L / 2, rz); h += L; }
-  addMesh(new THREE.ConeGeometry(3.4, 8, 24), W, rx, h + 4, rz); addMesh(new THREE.CylinderGeometry(0.25, 0.25, 6, 6), W, rx, h + 11, rz);
-  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; const f = addMesh(new THREE.BoxGeometry(0.4, 7, 3), K, rx + Math.cos(a) * 5.6, y + 5, rz + Math.sin(a) * 5.6); f.rotation.y = -a; }
+  let h = y + 1.5; const RM = [];   // (the rocket's parts are kept in a list: the rocket ride to the Moon swaps them for a moving rocket, rockettrip.js)
+  for (const [r, L, m] of stages) { RM.push(addMesh(new THREE.CylinderGeometry(r, r, L, 24), m, rx, h + L / 2, rz)); h += L; }
+  RM.push(addMesh(new THREE.ConeGeometry(3.4, 8, 24), W, rx, h + 4, rz), addMesh(new THREE.CylinderGeometry(0.25, 0.25, 6, 6), W, rx, h + 11, rz));
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4; const f = addMesh(new THREE.BoxGeometry(0.4, 7, 3), K, rx + Math.cos(a) * 5.6, y + 5, rz + Math.sin(a) * 5.6); f.rotation.y = -a; RM.push(f); }
+  H_ROCKET = { x: rx, z: rz, y, meshes: RM };
   for (let i = 0; i < 6; i++) { const s = canvasTex(64, 16, g => { g.fillStyle = '#f2f2f0'; g.fillRect(0, 0, 64, 16); g.fillStyle = '#1d1d22'; g.font = '700 13px system-ui, Arial'; g.textAlign = 'center'; g.fillText('USA', 32, 13); }); }
   solidCyl(rx, rz, 5, h - y + 8, new THREE.MeshBasicMaterial({ visible: false }));
   // service tower

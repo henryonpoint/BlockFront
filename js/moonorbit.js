@@ -140,14 +140,17 @@ function satLeave() { SATV.on = false; if (SATV.ring) SATV.ring.visible = false;
 function satLook(mx, my) { const k = 0.32; SATV.x = clamp(SATV.x + mx * k, -HALF + 60, HALF - 60); SATV.z = clamp(SATV.z + my * k, -HALF + 60, HALF - 60); }
 // the laser: a fat green beam from the sky, a blinding core, a huge blast, a scorched crater
 function satFire() {
-  const x = SATV.x, z = SATV.z, gy = heightAt(x, z), at = new THREE.Vector3(x, gy + 0.5, z);
+  satBeamFx(SATV.x, SATV.z, player, false); SATV.cool = 4;
+  if (typeof netFx === 'function') netFx(['sl', teamIdx(player.team), +SATV.x.toFixed(1), +SATV.z.toFixed(1)]);   // everyone online sees the beam come down
+}
+function satBeamFx(x, z, owner, ghost) {   // (also called when another player's laser comes in over the network: ghost, so only they score)
+  const gy = heightAt(x, z), at = new THREE.Vector3(x, gy + 0.5, z);
   const g = new THREE.Group();
   const outer = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 900, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x3aff6a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 900, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xe8ffe8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   const glow = new THREE.Mesh(new THREE.SphereGeometry(9, 18, 12), new THREE.MeshBasicMaterial({ color: 0x5aff8a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   outer.position.y = core.position.y = 450; g.add(outer, core, glow); g.position.copy(at); g.userData.kept = true; scene.add(g);
-  SATV.beams.push({ g, outer, core, glow, t: 0, at: at.clone(), hit: false });
-  SATV.cool = 4;
+  SATV.beams.push({ g, outer, core, glow, t: 0, at: at.clone(), hit: false, owner, ghost });
   if (typeof tn === 'function' && typeof actx !== 'undefined' && actx) { tn('sawtooth', 1400, 90, 1.2, 0.12); if (typeof nz === 'function') nz('lowpass', 500, 1.4, 0.35); }
 }
 function updateSatBeams(dt) {
@@ -155,7 +158,7 @@ function updateSatBeams(dt) {
     const B = SATV.beams[i]; B.t += dt;
     if (!B.hit && B.t > 0.12) {   // the blast, a moment after the beam strikes
       B.hit = true;
-      explosion(B.at, 16, 60, player, 520);
+      explosion(B.at, 16, 60, B.owner || player, 520, !!B.ghost);
       if (typeof fxExplosion === 'function') { fxExplosion(B.at, 16); fxExplosion(B.at.clone().add(new THREE.Vector3(5, 2, -3)), 9); }
       if (typeof makeCrater === 'function') makeCrater(B.at, 12);
       for (let k = 0; k < 14; k++) smokePuff(B.at.clone().add(new THREE.Vector3(rand(-6, 6), rand(0, 4), rand(-6, 6))), k % 2 ? 0x8aff9a : 0x3a3a3a, rand(3, 6), 3, 2);

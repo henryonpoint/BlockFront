@@ -145,6 +145,8 @@ function buildPlanes() {
   if (ZD30) return;   // no airfield
   if (MOON) {   // no air on the Moon, so no planes: but starfighters fly anywhere
     for (const t of ['blue', 'red']) { const R = RUNWAYS[t], d = t === 'blue' ? 1 : -1; [[30, 6], [55, 30]].forEach(([off, wait]) => makePlane(t, R.x + off * d, R.z, d > 0 ? Math.PI / 2 : -Math.PI / 2, wait, 'starfighter')); }
+    // two more on the landing pads beside each runway, waiting for players (spawn straight into one with the Starfighter choice)
+    for (const t of ['blue', 'red']) { const R = RUNWAYS[t], lz = R.z + Math.sign(R.z) * 28; for (const px of [R.x + 40, R.x + 80]) { const pl = makePlane(t, px, lz, t === 'blue' ? 0 : Math.PI, 1e9, 'starfighter'); if (pl) { pl.parked = true; pl.waitT = 1e9; } } }
     if (typeof MOON_SLF !== 'undefined' && PLANE_KINDS.shuttle) for (const t of ['blue', 'red']) {   // a space shuttle each, ready at the ends of the landing strip (waiting for a player)
       const blue = BASES[t].z > 0, pl = makePlane(t, MOON_SLF.x + (blue ? -11 : 11), MOON_SLF.z + (blue ? 1 : -1) * (MOON_SLF.L / 2 - 50), blue ? 0 : Math.PI, 1e9, 'shuttle');
       if (pl) { pl.parked = true; pl.waitT = 1e9; }

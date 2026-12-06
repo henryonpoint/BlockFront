@@ -306,7 +306,7 @@ function updatePlayer(dt) {
   player.pos.x += (mv.x + player.push.x) * dt; player.pos.z += (mv.z + player.push.z) * dt;
   player.push.multiplyScalar(player.onGround ? Math.exp(-dt * 8) : Math.exp(-dt * 1.2));
   if (moving && player.onGround) bobT += dt * speed * 1.4;
-  if (keys.Space && player.onGround) { if (player.crouch) { toggleCrouch(false); keys.Space = false; } else { player.velY = 7.5; player.onGround = false; } }
+  if (keys.Space && player.onGround) { if (player.crouch) { toggleCrouch(false); keys.Space = false; } else { player.velY = 7.5 * (player.jumpMul || 1); player.onGround = false; } }
   player.velY -= GRAV * dt;
   if (player.parachute) player.velY = Math.max(player.velY, -6);
   if (player.gliding) player.velY = keys.KeyW ? -5.5 : keys.KeyS ? -1.2 : -2.4;
@@ -1016,7 +1016,7 @@ function renderSpawnChoices() {
     box.appendChild(b);
   }
 }
-function readyPlanes() { const air = RUNWAYS[player.team] && RUNWAYS[player.team].carrier; return planes.filter(pl => pl.team === player.team && pl.alive && !pl.pilot && !pl.remote && (air ? true : pl.onGround && pl.speed < 5)); }   // carrier planes are taken over in the air
+function readyPlanes() { const air = RUNWAYS[player.team] && RUNWAYS[player.team].carrier; return planes.filter(pl => pl.team === player.team && pl.alive && !pl.pilot && !pl.remote && pl.kind !== 'shuttle' && (air ? true : pl.onGround && pl.speed < 5)); }   // (the space shuttle is never a spawn choice: walk up to it on its landing strip)   // carrier planes are taken over in the air
 function boardPlane(pl) {
   if (!pl.homeTeam) pl.homeTeam = pl.team; pl.team = player.team;   // a stolen plane flies for your team
   player.vehicle = pl; pl.pilot = player; pl.throttle = pl.onGround ? 0 : 1; pl.waitT = 999;

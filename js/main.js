@@ -246,6 +246,7 @@ function step(dt) {
   if (WAKE && typeof updateWake === 'function') guard('wake', () => updateWake(dt));
   if (REEF && typeof updateReef === 'function') guard('reef', () => updateReef(dt));
   if (MOON && typeof updateMoon === 'function') guard('moon', () => updateMoon(dt));
+  if (typeof updateRocketTrip === 'function') guard('rtrip', () => { updateRocketTrip(dt); updateLander(dt); });   // the Houston rocket to the Moon, and the lander coming down
   balanceT -= dt; if (balanceT <= 0) { balanceT = 2; guard('balance', () => balanceTeams()); }
   const ce = console.error, cw = console.warn; console.error = console.warn = () => { };
   // one physics update per frame, never more: catching up with extra updates on a slow frame made the next frame slower still, until the game locked up
@@ -279,6 +280,7 @@ function render(dt) {
   vmCam.aspect = camera.aspect;
   updateHUD(dt);
   if (typeof TOPVIEW !== 'undefined' && TOPVIEW.on) { renderTopView(); return; }
+  if (typeof RTRIP !== 'undefined' && RTRIP.space) { SPACEF.stars.position.copy(camera.position); renderer.clear(); renderer.render(SPACEF.scene, camera); return; }   // the rocket's last stage heading for the Moon
   if (typeof ORB !== 'undefined' && ORB.on) { SPACEF.stars.position.copy(camera.position); renderer.clear(); renderer.render(SPACEF.scene, camera); return; }   // the space shuttle in orbit
   if (typeof SPACEF !== 'undefined' && SPACEF.on) { spaceFloatCamera(); renderer.clear(); renderer.render(SPACEF.scene, camera); return; }   // floating in deep space after the escape pod's jump
   renderer.clear();

@@ -169,6 +169,7 @@ function damage(c, amount, attacker, dir, force = 4, headshot = false) {
   if (c.isPlayer && simTime < (c.protUntil || 0)) return;   // spawn shield
   if (c.isPlayer && typeof godOn === 'function' && godOn()) return;   // god mode: nothing hurts you
   if (c.isPlayer && attacker && !attacker.isPlayer) showHitDir(attacker.pos || attacker.chest && attacker.chest());
+  if (c.isPlayer && c.dmgMul) amount *= c.dmgMul;   // a Force Field Fizz from the Tranquility Bar
   if (c.isPlayer && amount > 3) sfxHurt();
   if (netRoute(c, amount, attacker, dir, force, headshot)) return;
   if (c.isPlayer && c.vest > 1) amount /= c.vest;   // bulletproof vest (2) or super body armor (4): you can take that many times the damage
