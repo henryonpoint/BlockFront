@@ -249,8 +249,8 @@ function buildFort(kind, x, z, yaw, team, label) {
     } else if (kind === 'mortar') { P.box(1.6, 1.1, 1.0, D2, u, y + 0.55, v); GL.box(1.4, 0.7, 0.05, 0xffc040, u, y + 1.15, v + (v < 0 ? 0.52 : -0.52)); }
   };
   if (dozer) {
-    st('laser', L / 2 - 17, -hw + 3.5, H2, 'Laser turret'); st('laser', -14, hw - 3.5, H2, 'Laser turret');   // (the right one sits behind the stairs, which come up beside the bridge)
-    st('missile', -L / 2 + 5, -hw + 4, H2, 'Missile launcher');
+    st('laser', -5, -hw + 3.5, H2, 'Laser turret'); st('laser', -10, hw - 3.5, H2, 'Laser turret');   // (between the wheels, so they can shoot down past them; the right one sits behind the stairs)
+    st('missile', 7, -hw + 3.5, H2, 'Missile launcher');
     f.spawn = { u: -L / 2 + 6, v: 0, y: H1 };
   } else if (hab) {
     f.spawn = { u: 0, v: 0, y: H1 };
@@ -273,7 +273,7 @@ function buildFort(kind, x, z, yaw, team, label) {
     for (const u of [-f.L / 2 + 11, f.L / 2 - 11]) for (const sv of [-1, 1]) {
       const w = new THREE.Group(); w.add(new THREE.Mesh(wg, wmat));   // (one mesh per wheel: tyre, tread, rim, hub and bolts all in one)
       w.position.set(u, WR - 0.6, sv * (hw + 3.6)); w.children.forEach(o => o.castShadow = true); g.add(w); f.wheels.push(w);
-      f.walls.push({ u0: u - WR, u1: u + WR, v0: sv > 0 ? hw + 0.2 : -hw - 7, v1: sv > 0 ? hw + 7 : -hw - 0.2, y0: -2, y1: 2 * WR - 0.6 });
+      f.walls.push({ u0: u - WR, u1: u + WR, v0: sv > 0 ? hw + 0.2 : -hw - 7, v1: sv > 0 ? hw + 7 : -hw - 0.2, y0: -2, y1: 2 * WR - 0.6, noShot: true });   // (you bump into the wheels, but shots from the turrets pass them)
       // the fender: a curved yellow guard over the top of the wheel, joined to the body
       const fg = new THREE.CylinderGeometry(WR + 1.2, WR + 1.2, WW + 1.0, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84); fg.rotateX(Math.PI / 2); fg.rotateZ(Math.PI); P.add(fg, W, u, WR - 0.6, sv * (hw + 3.6));
       P.box(WR * 1.6, 0.5, 3.0, W, u, WR * 1.9 - 0.6, sv * (hw + 1.4)); P.box(WR * 1.5, 0.3, WW + 1.1, 0x16181b, u, WR * 2 + 0.75, sv * (hw + 3.6));
@@ -285,8 +285,8 @@ function buildFort(kind, x, z, yaw, team, label) {
   g.add(new THREE.Mesh(GL.build(), VEH_GLOW)); g.add(new THREE.Mesh(IN.build(), VEH_GLOW));
   // invisible boxes for shots to hit: every wall and deck (the detailed model would be far too slow to test against)
   const HM = fortHitMat(); f.hit = [];
-  for (const w of f.walls) { const b = new THREE.Mesh(new THREE.BoxGeometry(w.u1 - w.u0, w.y1 - w.y0, w.v1 - w.v0), HM); b.position.set((w.u0 + w.u1) / 2, (w.y0 + w.y1) / 2, (w.v0 + w.v1) / 2); g.add(b); f.hit.push(b); }
-  for (const d of f.decks) if (!d.ramp) { const b = new THREE.Mesh(new THREE.BoxGeometry(d.u1 - d.u0, 0.5, d.v1 - d.v0), HM); b.position.set((d.u0 + d.u1) / 2, d.y - 0.25, (d.v0 + d.v1) / 2); g.add(b); f.hit.push(b); }
+  for (const w of f.walls) { if (w.noShot) continue; const b = new THREE.Mesh(new THREE.BoxGeometry(w.u1 - w.u0, w.y1 - w.y0, w.v1 - w.v0), HM); b.userData.fort = f; b.position.set((w.u0 + w.u1) / 2, (w.y0 + w.y1) / 2, (w.v0 + w.v1) / 2); g.add(b); f.hit.push(b); }
+  for (const d of f.decks) if (!d.ramp) { const b = new THREE.Mesh(new THREE.BoxGeometry(d.u1 - d.u0, 0.5, d.v1 - d.v0), HM); b.userData.fort = f; b.position.set((d.u0 + d.u1) / 2, d.y - 0.25, (d.v0 + d.v1) / 2); g.add(b); f.hit.push(b); }
   placeFort(f); FORTS.push(f);
   return f;
 }
@@ -470,13 +470,13 @@ function fortFire(f, s, dir, owner, auto, lock) {
     s.cool = auto ? 0.32 : 0.11; s.side = -(s.side || 1);
     const r = new THREE.Vector3(-dir.z, 0, dir.x).normalize(); o.addScaledVector(r, 0.35 * s.side);
     const d2 = dir.clone(); if (auto) { d2.x += rand(-0.02, 0.02); d2.y += rand(-0.015, 0.015); d2.z += rand(-0.02, 0.02); d2.normalize(); }
-    spawnRocket(o, d2, owner, { speed: 380, dmg: 55, radius: 2.4, shell: true });
+    spawnRocket(o, d2, owner, { speed: 380, dmg: 55, radius: 2.4, shell: true }); projectiles[projectiles.length - 1].fort = f;
     burst(o, 3, 0x7af0ff, 4, 0.15, 0.1); playAt('mg', o, 0.6);
   } else if (s.kind === 'missile') {
     s.cool = auto ? 7 : 2.6;
     for (let i = 0; i < 4; i++) {
       const d2 = dir.clone(); d2.x += rand(-0.06, 0.06); d2.y += rand(0.02, 0.08) + (lock ? 0.12 : 0); d2.z += rand(-0.06, 0.06); d2.normalize();
-      spawnRocket(o.clone().add(new THREE.Vector3(rand(-0.6, 0.6), rand(-0.3, 0.3), rand(-0.6, 0.6))), d2, owner, { speed: lock ? 95 : 70, homing: true, dmg: 170, radius: 8 });
+      spawnRocket(o.clone().add(new THREE.Vector3(rand(-0.6, 0.6), rand(-0.3, 0.3), rand(-0.6, 0.6))), d2, owner, { speed: lock ? 95 : 70, homing: true, dmg: 170, radius: 8 }); projectiles[projectiles.length - 1].fort = f;
       if (lock) { const pr = projectiles[projectiles.length - 1]; pr.target = lock; pr.life = 9; }   // locked on: every missile chases the target
     }
     burst(o, 10, 0xff9a5a, 6, 0.3, 0.2);
@@ -706,41 +706,95 @@ function cocktailGeo(P, x, y, z, drink) {   // a cocktail glass: a cone on a ste
   P.cyl(0.002, 0.075, 0.08, 0xf2f8ff, x, y + 0.13, z, 0, 0, 0, 1, 10); P.cyl(0.002, 0.06, 0.06, drink, x, y + 0.125, z, 0, 0, 0, 1, 10);
   P.cyl(0.007, 0.007, 0.09, 0xf2f8ff, x, y + 0.045, z); P.cyl(0.035, 0.035, 0.008, 0xf2f8ff, x, y + 0.004, z, 0, 0, 0, 1, 10); P.ball(0.012, 0x6a8a2a, x + 0.02, y + 0.15, z);
 }
+// the club's people: smooth bodies with knees, elbows and hands, faces (eyes, brows, nose, mouth, ears), several hair
+// styles, tuxedos with satin lapels and cummerbunds, evening gowns with flared skirts, jewellery. They are drawn unlit
+// (like the rest of the lounge) with soft light and shade painted onto them, so they look rounded.
+const _gL = new THREE.Vector3(0.35, 0.8, -0.5).normalize();
+function guestShade(geo) {   // paint soft light from above and in front onto the vertex colours
+  const n = geo.attributes.normal.array, c = geo.attributes.color.array;
+  for (let i = 0; i < n.length; i += 3) { const d = n[i] * _gL.x + n[i + 1] * _gL.y + n[i + 2] * _gL.z, k = 0.6 + 0.42 * Math.max(0, d) + 0.1 * Math.max(0, n[i + 1]); c[i] = Math.min(1, c[i] * k); c[i + 1] = Math.min(1, c[i + 1] * k); c[i + 2] = Math.min(1, c[i + 2] * k); }
+  return geo;
+}
 function guestPerson(kind, o = {}) {
   // kind: 'tux' (black tuxedo, white shirt, bow tie), 'gown' (a long evening dress), 'white' (a waiter's or barman's white jacket)
-  const g = new THREE.Group(), P = new Part(), skin = o.skin || GUEST_SKINS[Math.floor(Math.random() * GUEST_SKINS.length)], hair = o.hair || GUEST_HAIRS[Math.floor(Math.random() * GUEST_HAIRS.length)];
-  const gown = kind === 'gown', dress = o.dress || 0x1c2a4a, jacket = kind === 'white' ? 0xf4f2ee : 0x15161a, pants = 0x15161a;
+  const g = new THREE.Group(), P = new Part(), R = Math.random, RX = Math.PI / 2;
+  const skin = o.skin || GUEST_SKINS[Math.floor(R() * GUEST_SKINS.length)], hair = o.hair || GUEST_HAIRS[Math.floor(R() * GUEST_HAIRS.length)];
+  const gown = kind === 'gown', white = kind === 'white', dress = o.dress || 0x1c2a4a, jacket = white ? 0xf4f2ee : 0x16171b, pants = 0x15161a, shoe = 0x0b0b0d, shirt = 0xfafafa;
+  const sk2 = new THREE.Color(skin).multiplyScalar(0.86).getHex(), brow = new THREE.Color(hair).multiplyScalar(0.7).getHex();
+  const S = (r, w, h, col, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, pt, pl, tt, tl) => P.add(new THREE.SphereGeometry(r, w, h, pt || 0, pl || Math.PI * 2, tt || 0, tl || Math.PI), col, x, y, z, rx, ry, rz, sx, sy, sz);
+  // ---- legs and feet (or the skirt)
   if (o.sit) {
-    for (const sd of [-1, 1]) { P.box(0.17, 0.17, 0.5, gown ? dress : pants, sd * 0.11, 0.55, -0.2); P.box(0.16, 0.5, 0.17, gown ? skin : pants, sd * 0.11, 0.25, -0.42); P.box(0.15, 0.06, 0.24, 0x101012, sd * 0.11, 0.02, -0.46); }
-    if (gown) P.box(0.46, 0.24, 0.6, dress, 0, 0.58, -0.12);
+    for (const sd of [-1, 1]) {
+      P.cyl(0.085, 0.08, 0.46, gown ? dress : pants, sd * 0.11, 0.55, -0.2, RX, 0, 0, 1, 12); S(0.08, 10, 8, gown ? dress : pants, sd * 0.11, 0.55, -0.43);
+      P.cyl(0.068, 0.058, 0.46, gown ? skin : pants, sd * 0.11, 0.31, -0.45, 0, 0, 0, 1, 12);
+      S(0.065, 12, 8, shoe, sd * 0.11, 0.05, -0.5, 0.85, 0.55, 1.7);
+    }
+    if (gown) { P.add(new THREE.CylinderGeometry(0.24, 0.27, 0.5, 18), dress, 0, 0.6, -0.2, RX, 0, 0, 1, 1, 0.5); P.cyl(0.25, 0.31, 0.38, dress, 0, 0.38, -0.44, 0, 0, 0, 0.45, 18); }
   } else if (gown) {
-    P.cyl(0.2, 0.34, 1.0, dress, 0, 0.5, 0, 0, 0, 0, 0.8, 14);   // the long skirt
-  } else for (const sd of [-1, 1]) { P.box(0.17, 0.82, 0.18, pants, sd * 0.11, 0.41, 0); P.box(0.16, 0.06, 0.26, 0x08080a, sd * 0.11, 0.03, -0.04); }   // trousers, polished shoes
-  const ty = o.sit ? 0.94 : 1.13;
-  if (gown) { P.box(0.38, 0.58, 0.24, dress, 0, ty, 0); P.box(0.32, 0.12, 0.2, skin, 0, ty + 0.28, -0.01); }   // the bodice, bare shoulders
-  else {
-    P.box(0.44, 0.62, 0.26, jacket, 0, ty, 0);
-    P.box(0.14, 0.42, 0.02, 0xfafafa, 0, ty + 0.08, -0.13);   // the shirt front
-    P.box(0.12, 0.045, 0.03, kind === 'white' ? 0x15161a : 0x0a0a0a, 0, ty + 0.27, -0.145);   // the bow tie
-    if (kind === 'tux') for (const sd of [-1, 1]) P.box(0.07, 0.36, 0.02, 0x2a2a30, sd * 0.1, ty + 0.1, -0.135, 0, 0, sd * 0.22);   // satin lapels
-    if (o.flower) P.ball(0.03, o.flower, -0.13, ty + 0.2, -0.14);
+    P.cyl(0.19, 0.39, 1.02, dress, 0, 0.51, 0, 0, 0, 0, 0.82, 28);                                      // the long flared skirt
+    P.cyl(0.395, 0.4, 0.04, new THREE.Color(dress).multiplyScalar(0.75).getHex(), 0, 0.02, 0, 0, 0, 0, 0.82, 28);   // its hem
+    for (const sd of [-1, 1]) S(0.05, 10, 6, 0xd4af37, sd * 0.08, 0.03, -0.31, 0.8, 0.5, 1.4);         // gold shoes peeking out
+  } else for (const sd of [-1, 1]) {
+    P.cyl(0.085, 0.072, 0.84, pants, sd * 0.1, 0.44, 0, 0, 0, 0, 1, 12);                                // trousers
+    P.box(0.012, 0.8, 0.03, 0x34343c, sd * 0.183, 0.44, 0);                                             // the satin stripe
+    S(0.066, 12, 8, shoe, sd * 0.1, 0.05, -0.05, 0.85, 0.55, 1.75);                                     // polished shoes
   }
+  // ---- the body
+  const ty = o.sit ? 0.94 : 1.13;
+  if (gown) {
+    P.cyl(0.165, 0.15, 0.48, dress, 0, ty - 0.02, 0, 0, 0, 0, 0.74, 18);                                // the bodice
+    P.cyl(0.175, 0.168, 0.12, dress, 0, ty + 0.24, 0, 0, 0, 0, 0.74, 18);
+    P.cyl(0.152, 0.178, 0.12, skin, 0, ty + 0.34, 0, 0, 0, 0, 0.7, 18);                                 // bare shoulders
+    P.cyl(0.155, 0.155, 0.05, o.sash || 0xd4af37, 0, ty - 0.2, 0, 0, 0, 0, 0.75, 18);                    // a gold belt
+  } else {
+    P.cyl(0.235, 0.19, 0.62, jacket, 0, ty, 0, 0, 0, 0, 0.62, 18);                                      // the jacket
+    for (const sd of [-1, 1]) S(0.1, 12, 8, jacket, sd * 0.215, ty + 0.25, 0, 1, 0.8, 1);              // shoulders
+    P.box(0.13, 0.4, 0.02, shirt, 0, ty + 0.08, -0.142);                                                 // the shirt front
+    for (let k = 0; k < 3; k++) S(0.008, 6, 4, white ? 0xd4af37 : 0x111111, 0, ty + 0.18 - k * 0.09, -0.155);   // studs or brass buttons
+    P.box(0.05, 0.04, 0.025, 0x0a0a0a, -0.032, ty + 0.27, -0.152, 0, 0, 0.25); P.box(0.05, 0.04, 0.025, 0x0a0a0a, 0.032, ty + 0.27, -0.152, 0, 0, -0.25); P.box(0.022, 0.03, 0.03, 0x0a0a0a, 0, ty + 0.27, -0.155);   // the bow tie
+    if (!white) { for (const sd of [-1, 1]) P.box(0.075, 0.38, 0.02, 0x2c2c34, sd * 0.1, ty + 0.1, -0.135, 0, sd * 0.25, sd * 0.24);   // satin lapels
+      P.cyl(0.192, 0.192, 0.08, 0x0a0a0c, 0, ty - 0.25, 0, 0, 0, 0, 0.63, 18); P.box(0.07, 0.03, 0.01, shirt, -0.13, ty + 0.18, -0.14, 0, 0.3, 0); }   // cummerbund, pocket square
+    if (o.flower) S(0.032, 8, 6, o.flower, -0.14, ty + 0.2, -0.14);
+  }
+  // ---- the head: neck, face, ears, eyes, brows, nose, mouth
   const hy = o.sit ? 1.44 : 1.63;
-  P.box(0.12, 0.08, 0.12, skin, 0, hy - 0.2, 0);
-  P.add(new THREE.SphereGeometry(0.15, 10, 8), skin, 0, hy, 0, 0, 0, 0, 0.95, 1.08, 1);
-  if (gown) { P.add(new THREE.SphereGeometry(0.158, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), hair, 0, hy + 0.02, 0.01); P.ball(0.1, hair, 0, hy + 0.12, 0.1); }   // hair up in a bun
-  else P.add(new THREE.SphereGeometry(0.157, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), hair, 0, hy + 0.03, 0.01);
-  for (const sd of [-1, 1]) P.box(0.035, 0.03, 0.01, 0x1a1a1a, sd * 0.055, hy + 0.02, -0.14);
-  if (gown && o.pearls) for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.3; P.ball(0.014, 0xf4f0e8, Math.sin(a) * 0.09, hy - 0.22 - Math.cos(a) * 0.04, -0.07 - Math.cos(a) * 0.03); }
-  g.add(new THREE.Mesh(P.build(), CLUB_MAT));
-  const sh = o.sit ? 1.18 : 1.38, arms = [];
+  P.cyl(0.055, 0.062, 0.14, skin, 0, hy - 0.19, 0, 0, 0, 0, 1, 12);
+  S(0.135, 20, 16, skin, 0, hy, 0, 0.92, 1.1, 1);
+  S(0.1, 14, 10, skin, 0, hy - 0.07, -0.03, 1, 0.78, 1);                                                 // jaw and chin
   for (const sd of [-1, 1]) {
-    const a = new THREE.Group(); a.position.set(sd * (gown ? 0.24 : 0.29), sh, 0); g.add(a);
-    const A = new Part(); A.box(0.11, 0.56, 0.11, gown ? (o.gloves ? 0xf4f2ee : skin) : jacket, 0, -0.26, 0); if (!gown) A.box(0.115, 0.05, 0.115, 0xfafafa, 0, -0.52, 0); A.box(0.09, 0.09, 0.09, gown && o.gloves ? 0xf4f2ee : skin, 0, -0.58, 0);
+    S(0.03, 8, 6, skin, sd * 0.124, hy, 0.005, 0.5, 1, 0.8);                                             // ears
+    S(0.022, 10, 8, 0xf6f6f2, sd * 0.045, hy + 0.022, -0.119, 1, 0.72, 0.5); S(0.012, 8, 6, 0x2a1a10, sd * 0.045, hy + 0.022, -0.13);   // eyes
+    P.box(0.048, 0.011, 0.012, brow, sd * 0.046, hy + 0.058, -0.123, 0, 0, sd * -0.12);                 // brows
+    if (gown) S(0.012, 6, 4, 0xf0e8d0, sd * 0.124, hy - 0.04, 0.0);                                    // earrings
+  }
+  P.add(new THREE.ConeGeometry(0.022, 0.06, 8), sk2, 0, hy - 0.012, -0.145, -RX, 0, 0);                // the nose
+  P.box(0.05, 0.012, 0.01, gown ? 0xb02a3a : 0x8a4a40, 0, hy - 0.066, -0.128);                          // the mouth
+  // ---- hair: short and parted for the men (some greying, some with a beard), up in a bun, a bob or long for the women
+  const style = o.style || (gown ? ['bun', 'bob', 'long'][Math.floor(R() * 3)] : R() < 0.25 ? 'beard' : 'short');
+  S(0.143, 18, 12, hair, 0, hy + 0.02, 0.012, 0.95, 1.1, 1.02, 0.24, 0, 0, 0, Math.PI * 2, 0, Math.PI * 0.4);   // (tipped back, so the forehead shows)
+  S(0.141, 16, 10, hair, 0, hy - 0.005, 0.012, 0.95, 1.08, 1.02, 0, 0, 0, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.3, Math.PI * 0.35);   // the back and sides
+  if (style === 'short' || style === 'beard') P.box(0.07, 0.02, 0.1, hair, -0.06, hy + 0.13, -0.04, 0, 0, 0.3);   // the parting's sweep
+  if (style === 'beard') S(0.098, 12, 8, hair, 0, hy - 0.085, -0.035, 1.02, 0.7, 0.98, 0, 0, 0, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
+  if (style === 'bun') S(0.075, 12, 8, hair, 0, hy + 0.1, 0.12);
+  if (style === 'bob') S(0.152, 16, 10, hair, 0, hy - 0.02, 0.015, 0.98, 1.0, 1.05, 0, 0, 0, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.35, Math.PI * 0.35);
+  if (style === 'long') { S(0.152, 16, 10, hair, 0, hy - 0.02, 0.015, 0.98, 1.0, 1.05, 0, 0, 0, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.35, Math.PI * 0.35); P.cyl(0.12, 0.1, 0.34, hair, 0, hy - 0.2, 0.08, 0.15, 0, 0, 0.55, 14); }
+  if (gown && o.pearls) for (let i = 0; i < 9; i++) { const a = -1.0 + i * 0.25; S(0.013, 6, 4, 0xf4f0e8, Math.sin(a) * 0.09, hy - 0.24 - Math.cos(a) * 0.045, -0.07 - Math.cos(a) * 0.035); }
+  g.add(new THREE.Mesh(guestShade(P.build()), CLUB_MAT));
+  // ---- the arms: shoulder pivots, upper arm, elbow, forearm, a cuff, the hand (props hang from the same spots as before)
+  const sh = o.sit ? 1.18 : 1.38, arms = [], sleeve = gown ? (o.gloves ? 0xf4f2ee : skin) : jacket, upper = gown ? skin : jacket;
+  for (const sd of [-1, 1]) {
+    const a = new THREE.Group(); a.position.set(sd * (gown ? 0.22 : 0.27), sh, 0); g.add(a);
+    const A = new Part();
+    A.cyl(0.056, 0.05, 0.3, upper, 0, -0.15, 0, 0, 0, 0, 1, 12); A.add(new THREE.SphereGeometry(0.05, 10, 8), upper, 0, -0.3, 0);
+    A.cyl(0.05, 0.043, 0.24, sleeve, 0, -0.42, 0, 0, 0, 0, 1, 12);
+    if (!gown) A.cyl(0.046, 0.046, 0.04, shirt, 0, -0.55, 0, 0, 0, 0, 1, 12);   // the white cuff
+    const hand = gown && o.gloves ? 0xf4f2ee : skin;
+    A.add(new THREE.SphereGeometry(0.045, 12, 8), hand, 0, -0.6, -0.01, 0, 0, 0, 0.78, 1.15, 0.6); A.add(new THREE.SphereGeometry(0.018, 8, 6), hand, -sd * 0.035, -0.585, -0.03);   // hand and thumb
     if (o.drink && sd > 0) cocktailGeo(A, 0, -0.68, -0.05, o.drink);
-    if (o.tray && sd > 0) { A.cyl(0.24, 0.24, 0.015, 0xd8dce0, 0, -0.64, -0.12, 0, 0, 0, 1, 16); cocktailGeo(A, -0.08, -0.632, -0.1, 0xffc8a0); cocktailGeo(A, 0.07, -0.632, -0.16, 0xd8f0ff); }
+    if (o.tray && sd > 0) { A.cyl(0.24, 0.24, 0.015, 0xd8dce0, 0, -0.64, -0.12, 0, 0, 0, 1, 20); cocktailGeo(A, -0.08, -0.632, -0.1, 0xffc8a0); cocktailGeo(A, 0.07, -0.632, -0.16, 0xd8f0ff); }
+    if (white && !o.tray && sd < 0) A.box(0.03, 0.22, 0.12, 0xffffff, 0.06, -0.38, 0);   // a cloth over the barman's arm
     if (o.mic && sd < 0) A.cyl(0.03, 0.03, 0.18, 0x222222, 0, -0.62, -0.1, 0.5);
-    a.add(new THREE.Mesh(A.build(), CLUB_MAT)); arms.push(a);
+    a.add(new THREE.Mesh(guestShade(A.build()), CLUB_MAT)); arms.push(a);
   }
   g.userData.arms = arms;
   return g;
@@ -788,7 +842,7 @@ function fortClub(f, P0, GL, IN, g) {
   const band = [[s0 + 1.6, sv0 + 2.6, 'piano', 'tux'], [s0 + 2.2, sv0 + 6.0, 'bass', 'tux'], [s0 + 1.8, sv0 + 8.6, 'sax', 'tux'], [s0 + 0.9, sv0 + 4.6, 'sing', 'gown']];
   for (const [u, v, role, kind] of band) {
     const p = guestPerson(kind, { sit: role === 'piano', mic: role === 'sing', dress: 0x8a1020, pearls: true, gloves: true, flower: role === 'sax' ? 0xd02a2a : 0 });
-    p.position.set(u, H1 + sy + (role === 'piano' ? 0.05 : 0), v); p.rotation.y = role === 'piano' ? -Math.PI / 2 : Math.PI / 2;   // (the pianist faces the keys) g.add(p); C.band.push({ p, role, ph: rnd() * 6 });
+    p.position.set(u, H1 + sy + (role === 'piano' ? 0.05 : 0), v); p.rotation.y = role === 'piano' ? -Math.PI / 2 : Math.PI / 2; g.add(p); C.band.push({ p, role, ph: rnd() * 6 });   // (the pianist faces the keys)
     const I = new Part();
     if (role === 'bass') { I.add(new THREE.SphereGeometry(0.35, 12, 8), 0x6a3a1a, -0.3, 0.75, 0.15, 0, 0, 0, 0.5, 1.6, 0.9); I.box(0.05, 1.0, 0.07, 0x1a1210, -0.32, 1.6, 0.15); I.cyl(0.01, 0.01, 0.45, 0x888888, -0.3, 0.2, 0.15); }
     else if (role === 'sax') { I.cyl(0.035, 0.07, 0.6, 0xd4af37, -0.24, 1.05, 0.05, 0.2); I.cyl(0.07, 0.1, 0.12, 0xd4af37, -0.3, 0.76, 0.05, 1.4); }

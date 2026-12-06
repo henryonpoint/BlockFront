@@ -326,7 +326,7 @@ function meshNearSeg(m, o, d, maxD) {
 function rayHit(origin, dir, maxD, shooterTeam, opts = {}) {
   raycaster.set(origin, dir); raycaster.far = maxD;
   const targets = [];
-  for (const m of solidMeshes) if (!m.isMesh || meshNearSeg(m, origin, dir, maxD)) targets.push(m);
+  for (const m of solidMeshes) if ((!opts.ignoreFort || m.userData.fort !== opts.ignoreFort) && (!m.isMesh || meshNearSeg(m, origin, dir, maxD))) targets.push(m);   // (a fort's own shots fly clear of its own walls)
   for (const m of propMeshes()) targets.push(m);
   for (const m of buildMeshes()) targets.push(m);
   for (const v of gvehicles) if (v.alive && v !== opts.ignoreGV && nearSeg(origin, dir, maxD, v.pos, 9)) targets.push(v.model.g);
@@ -508,7 +508,7 @@ function updateProjectiles(dt) {
         }
       }
       const step = pr.vel.clone().multiplyScalar(dt), len = step.length(), dir = step.clone().normalize();
-      const hit = rayHit(pr.mesh.position, dir, len + 0.4, pr.owner.team, { player: pr.owner.team !== player.team, includeRemote: true });
+      const hit = rayHit(pr.mesh.position, dir, len + 0.4, pr.owner.team, { player: pr.owner.team !== player.team, includeRemote: true, ignoreFort: pr.fort });
       pr.smokeT -= dt;
       if (pr.smokeT <= 0 && !pr.shell) { pr.smokeT = 0.025; smokePuff(pr.mesh.position.clone(), 0xc8c8c8, 0.16, 0.9, 0.3); }
       if (hit || pr.life <= 0) {
