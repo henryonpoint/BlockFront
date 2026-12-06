@@ -153,7 +153,7 @@ function buildWorld2() {
 }
 
 // ---------- connecting ----------
-const GAME_BUILD = 140;   // bump when vehicles or the world change, so mismatched versions never mix
+const GAME_BUILD = 141;   // bump when vehicles or the world change, so mismatched versions never mix
 // the version number on the start screen and pause menu, so everyone can check they are on the same one
 const GAME_DATE = 'Dec 4, 2026';
 setTimeout(() => { const v = document.getElementById('verTag'); if (v) v.textContent = `Version ${GAME_BUILD}  \u00b7  ${GAME_DATE}`; const p = document.getElementById('verPause'); if (p) p.textContent = `Version ${GAME_BUILD}`; }, 0);
@@ -468,6 +468,14 @@ function applyFx(e, src) {
     spawnBall(new THREE.Vector3(e[3], e[4], e[5]), new THREE.Vector3(e[6], e[7], e[8]), ghostOwner(e[2], src), { ghost: true, type: bomb ? 'bomb' : 'grenade', bomb, r: bomb ? 0.32 : 0.12, mass: bomb ? 25 : 0.8, fuse: e[10], color: bomb ? 0x30343a : 0x2e7d32, radius: e[11], impact: bomb });
   } else if (k === 'np') {
     dropNapalm(new THREE.Vector3(e[3], 0, e[4]), (e[5] || 0) / 100, ghostOwner(e[2], src), true);
+  } else if (k === 'bh') {   // a black hole opened on the Moon (moonhole.js)
+    if (MOON && typeof openBlackHole === 'function') openBlackHole(new THREE.Vector3(e[2], 0, e[3]), ghostOwner(9, src), true);
+  } else if (k === 'bs') {   // where the opener's black hole is, and how big
+    if (typeof BHOLES !== 'undefined' && MOON) { let H = BHOLES[e[2]] || BHOLES.find(q => q.remote); if (!H && typeof openBlackHole === 'function') H = openBlackHole(new THREE.Vector3(e[3], 0, e[4]), ghostOwner(9, src), true); if (H) H.sync = { x: e[3], z: e[4], r: e[5] / 10 }; }
+  } else if (k === 'bc') {
+    if (typeof closeBlackHoles === 'function') closeBlackHoles(true);
+  } else if (k === 'pb') {   // a part broke off a plane (planebreak.js)
+    const pl = planes[e[2]]; if (pl && typeof pbBreak === 'function') pbBreak(pl, e[3], true);
   } else if (k === 'rk') {   // someone started the rocket to the Moon (rockettrip.js)
     if (typeof rtRemoteLaunch === 'function') rtRemoteLaunch(e[2]);
   } else if (k === 'sl') {   // a laser satellite firing (moonorbit.js)
