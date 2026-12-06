@@ -3,7 +3,11 @@
 // of smoke, the first stage drops away, then the second, the sky goes black, and the last stage carries you out past
 // the Earth towards the Moon. Then the Moon map loads and you come down in a lunar lander beside your team's base,
 // dust blowing up as it touches down.
-const RTRIP = { on: false, phase: '', t: 0, g: null, stages: [], y0: 0, h: 0, v: 0, drop: [], space: false, prompt: null };
+// Online: whoever presses E first starts a 10 second boarding countdown that everyone in the game sees; anyone at the
+// pad can press E to climb aboard too. Everybody watches the launch. The riders then go on together to a new online
+// game on the Moon (the first rider hosts it, the others join it automatically), and each comes down in a lander.
+// The rocket is back on its pad a little later for the next ride.
+const RTRIP = { on: false, phase: '', t: 0, g: null, stages: [], y0: 0, h: 0, v: 0, drop: [], space: false, prompt: null, rider: false, leader: false, code: null, count: 5 };
 const RT_W = 0xf2f2f0, RT_K = 0x1d1d22;
 function rtRocket() {   // the moving rocket: three stages stacked like the one on the pad, each with its own engines and flame
   const H = H_ROCKET, g = new THREE.Group(); g.position.set(H.x, H.y, H.z);
@@ -29,31 +33,48 @@ function rtRocket() {   // the moving rocket: three stages stacked like the one 
   return { g, stages };
 }
 function rtNear() {
-  if (!HOUSTON || !H_ROCKET || RTRIP.on || !player.alive || player.vehicle || player.gv || player.turret) return false;
+  if (!HOUSTON || !H_ROCKET || RTRIP.rider || (RTRIP.on && RTRIP.phase !== 'count') || !player.alive || player.vehicle || player.gv || player.turret) return false;
   return Math.hypot(player.pos.x - H_ROCKET.x, player.pos.z - H_ROCKET.z) < 13 && player.pos.y < H_ROCKET.y + 6;
 }
-function rtStart() {
-  if (net.active) { showMessage('The rocket ride to the Moon only works in solo games (it takes you to another map)', 3.5); return; }
-  const R = rtRocket(); Object.assign(RTRIP, { on: true, phase: 'count', t: 0, g: R.g, stages: R.stages, h: 0, v: 0, drop: [], space: false, stage: 0, last: 6 });
+function rtLaunchSeq(code, count) {   // the rocket on the pad starts its countdown (here, or because someone online pressed E)
+  const R = rtRocket(); Object.assign(RTRIP, { on: true, phase: 'count', t: 0, g: R.g, stages: R.stages, h: 0, v: 0, drop: [], space: false, stage: 0, last: 99, code, count, leaving: false, sky: null });
   for (const m of H_ROCKET.meshes) m.visible = false;
-  player.protUntil = simTime + 999; vmHolder.visible = false;
-  showMessage('All systems go! Launching in 5...', 1.2);
+}
+function rtBoard() {   // climb aboard
+  RTRIP.rider = true; player.protUntil = simTime + 999; vmHolder.visible = false;
+  showMessage(net.active ? `You're aboard! Anyone else at the pad can press E to come too. Launching in ${Math.ceil(RTRIP.count - RTRIP.t)}...` : 'All systems go! Launching in 5...', 2);
+}
+function rtStart() {
+  if (!RTRIP.on) {
+    const code = net.active ? newCode() : null;
+    rtLaunchSeq(code, net.active ? 10 : 5); RTRIP.leader = true;
+    if (net.active && typeof netFx === 'function') netFx(['rk', code]);
+  }
+  rtBoard();
+}
+function rtRemoteLaunch(code) { if (!HOUSTON || RTRIP.on || !H_ROCKET) return; rtLaunchSeq(code, 10); RTRIP.leader = false; RTRIP.rider = false; showMessage('The rocket to the Moon is boarding! Run to the Space Center pad and press E to ride along', 4); }
+function rtReset() {   // (online: once it is gone, a fresh rocket stands on the pad again for the next ride)
+  for (const S of RTRIP.stages) if (S.g.parent) S.g.parent.remove(S.g); for (const D of RTRIP.drop) if (D.g.parent) D.g.parent.remove(D.g); if (RTRIP.g && RTRIP.g.parent) RTRIP.g.parent.remove(RTRIP.g);
+  if (scene.fog && RTRIP.sky && RTRIP.sky.fog) scene.fog.color.copy(RTRIP.sky.fog);
+  Object.assign(RTRIP, { on: false, phase: '', rider: false, leader: false, code: null, space: false, drop: [], stages: [] });
+  if (H_ROCKET) for (const m of H_ROCKET.meshes) m.visible = true;
 }
 function rtFlames(i, on) { const S = RTRIP.stages[i]; if (S) S.fl.visible = on; }
 function updateRocketTrip(dt) {
   if (HOUSTON && H_ROCKET) {
     if (!RTRIP.prompt) { RTRIP.prompt = document.createElement('div'); RTRIP.prompt.style.cssText = 'position:fixed;left:50%;bottom:28%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(8,14,22,.78);color:#ffe2b0;font:600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;border:1px solid rgba(255,190,90,.6);pointer-events:none;z-index:6;display:none'; document.body.appendChild(RTRIP.prompt); }
-    const n = playing && rtNear(); RTRIP.prompt.style.display = n ? 'block' : 'none'; if (n) RTRIP.prompt.textContent = (IS_TOUCH ? 'Tap USE' : 'Press E') + ': ride the rocket to the Moon!';
+    const n = playing && rtNear(); RTRIP.prompt.style.display = n ? 'block' : 'none'; if (n) RTRIP.prompt.textContent = (IS_TOUCH ? 'Tap USE' : 'Press E') + (RTRIP.on ? `: climb aboard! Launching in ${Math.max(1, Math.ceil(RTRIP.count - RTRIP.t))} s` : ': ride the rocket to the Moon!');
   }
   if (!RTRIP.on) return;
   const R = RTRIP, H = H_ROCKET; R.t += dt;
-  player.pos.set(H.x, R.g.position.y + 60, H.z); player.velY = 0; if (player.vel) player.vel.set(0, 0, 0); vmHolder.visible = false;
+  const cam = R.rider;   // (only riders are held in the rocket and see it from the chase camera; everyone else just watches)
+  if (cam) { player.pos.set(H.x, R.g.position.y + 60, H.z); player.velY = 0; if (player.vel) player.vel.set(0, 0, 0); vmHolder.visible = false; }
   const top = () => R.g.position.y;
   if (R.phase === 'count') {
-    const left = Math.ceil(5 - R.t); if (left !== R.last && left > 0) { R.last = left; showMessage(`${left}...`, 0.9); }
-    if (R.t > 3.5) { rtFlames(0, true); if (Math.random() < dt * 30) smokePuff(new THREE.Vector3(H.x + rand(-12, 12), H.y + 1, H.z + rand(-12, 12)), 0xdedad2, rand(4, 8), 3, 3); }
-    camera.position.set(H.x + 70, H.y + 18, H.z + 70); camera.lookAt(H.x, H.y + 32, H.z);
-    if (R.t >= 5) { R.phase = 'up'; R.t = 0; showMessage('LIFTOFF!', 2); camShake = Math.max(camShake, 0.15); if (typeof tn === 'function' && typeof actx !== 'undefined' && actx) { tn('sawtooth', 60, 40, 4, 0.2); if (typeof nz === 'function') nz('lowpass', 300, 5, 0.4); } }
+    const left = Math.ceil(R.count - R.t); if (left !== R.last && left > 0 && left <= 5 && (cam || Math.hypot(player.pos.x - H.x, player.pos.z - H.z) < 300)) { R.last = left; showMessage(`${left}...`, 0.9); }
+    if (R.t > R.count - 1.5) { rtFlames(0, true); if (Math.random() < dt * 30) smokePuff(new THREE.Vector3(H.x + rand(-12, 12), H.y + 1, H.z + rand(-12, 12)), 0xdedad2, rand(4, 8), 3, 3); }
+    if (cam) { camera.position.set(H.x + 70, H.y + 18, H.z + 70); camera.lookAt(H.x, H.y + 32, H.z); }
+    if (R.t >= R.count) { R.phase = 'up'; R.t = 0; showMessage('LIFTOFF!', 2); camShake = Math.max(camShake, 0.15); if (typeof tn === 'function' && typeof actx !== 'undefined' && actx) { tn('sawtooth', 60, 40, 4, 0.2); if (typeof nz === 'function') nz('lowpass', 300, 5, 0.4); } }
     return;
   }
   if (R.phase === 'up') {
@@ -70,10 +91,10 @@ function updateRocketTrip(dt) {
     if (R.lightT > 0) { R.lightT -= dt; if (R.lightT <= 0) rtFlames(R.stage, true); }
     for (const D of R.drop) { D.vy -= 9.8 * dt; D.g.position.y += D.vy * dt; D.g.rotation.x += D.spin * dt; D.g.rotation.z += D.spin * 0.5 * dt; }
     // the camera rides alongside, a little below, looking up past the rocket; the sky darkens towards space
-    const k = clamp(R.h / 1600, 0, 1); camera.position.set(H.x + 55 - k * 20, top() + 12 - k * 6, H.z + 55 - k * 20); camera.lookAt(H.x, top() + 40, H.z);
+    const k = clamp(R.h / 1600, 0, 1);
     if (!R.sky) R.sky = { bg: scene.background && scene.background.clone ? scene.background.clone() : null, fog: scene.fog ? scene.fog.color.clone() : null };
-    if (scene.fog) scene.fog.color.lerpColors(R.sky.fog, new THREE.Color(0x02030a), k);
-    if (R.h > 1650) rtToSpace();
+    if (cam) { camera.position.set(H.x + 55 - k * 20, top() + 12 - k * 6, H.z + 55 - k * 20); camera.lookAt(H.x, top() + 40, H.z); if (scene.fog) scene.fog.color.lerpColors(R.sky.fog, new THREE.Color(0x02030a), k); }
+    if (R.h > 1650) { if (cam) rtToSpace(); else { R.on = false; setTimeout(rtReset, 25000); } }   // (watchers: it's gone; a new one stands on the pad soon)
     return;
   }
   if (R.phase === 'space') {   // out past the Earth, the Moon growing ahead
@@ -84,11 +105,14 @@ function updateRocketTrip(dt) {
     if (R.t > 7 && !R.leaving) {
       R.leaving = true; showMessage('Arriving at the Moon...', 3);
       const O = document.createElement('div'); O.style.cssText = 'position:fixed;inset:0;z-index:30;background:#fff;opacity:0;transition:opacity 1.2s;pointer-events:none'; document.body.appendChild(O); setTimeout(() => { O.style.opacity = '1'; }, 30);
+      // online, the first rider hosts a new game on the Moon and the other riders join it a moment later
+      const trip = { team: player.team, name: player.name }; if (R.code) { if (R.leader) trip.host = R.code; else trip.follow = R.code; }
       setTimeout(() => {
-        try { sessionStorage.setItem('bf_moontrip', JSON.stringify({ team: player.team, name: player.name })); sessionStorage.setItem('bf_intro', '1'); sessionStorage.removeItem('bf_force'); } catch (e) { }
-        saveBattle({ map: 'moon', mode: WORLD.mode === 'coop' ? 'conquest' : WORLD.mode });
+        try { sessionStorage.setItem('bf_moontrip', JSON.stringify(trip)); sessionStorage.setItem('bf_intro', '1'); sessionStorage.removeItem('bf_force'); } catch (e) { }
+        saveBattle({ map: 'moon', mode: WORLD.mode === 'coop' || WORLD.mode === 'koth' ? 'conquest' : WORLD.mode });
+        try { if (net.active && net.closeGame) net.closeGame(); } catch (e) { }
         document.body.classList.add('reloading'); location.reload();
-      }, 1400);
+      }, R.code && !R.leader ? 3400 : 1400);
     }
   }
 }
@@ -151,5 +175,14 @@ addEventListener('keydown', e => {
   if (!MOON) return;
   let trip = null; try { trip = JSON.parse(sessionStorage.getItem('bf_moontrip') || 'null'); sessionStorage.removeItem('bf_moontrip'); } catch (e) { }
   if (!trip) return;
-  setTimeout(() => { try { if (trip.name) document.getElementById('nameIn').value = trip.name; if (trip.team) teamPref = trip.team; } catch (e) { } launch('solo'); setTimeout(() => { player.spawnPref = 'base'; deployPlayer(); rtLanderStart(); }, 700); }, 500);
+  const land = () => setTimeout(() => { player.spawnPref = 'base'; deployPlayer(); rtLanderStart(); }, 700);
+  setTimeout(async () => {
+    try { if (trip.name) document.getElementById('nameIn').value = trip.name; if (trip.team) teamPref = trip.team; } catch (e) { }
+    if (trip.host) { await launch('host', { code: trip.host, pub: false, name: (trip.name || 'Soldier') + "'s Moon trip" }); land(); }
+    else if (trip.follow) {   // join the first rider's game (it may take a few seconds to be up), trying a few times
+      for (let i = 0; i < 6 && !started; i++) { await launch('join', { code: trip.follow }); if (!started) await new Promise(r => setTimeout(r, 3000)); }
+      if (!started) { showMessage('Could not find the other riders\' game, so this is a solo trip', 4); await launch('solo'); }
+      land();
+    } else { await launch('solo'); land(); }
+  }, 500);
 })();
