@@ -288,12 +288,13 @@ function lWakeUp() {   // ...and wake up somewhere on the Moon
 }
 
 // ---------- floating in deep space ----------
-// After the jump you drift alone in black space for 90 seconds: stars all round, the Earth and the Moon far away, the
+// After the jump you drift alone in black space for 60 seconds (or press E to wake up straight away), seen from just
+// behind your astronaut (V for your own eyes): stars all round, the Earth and the Moon far away, the
 // empty escape pod tumbling off into the dark, a few rocks drifting by. You can't do anything but look round and drift
 // (W/A/S/D to push yourself along, Space and C up and down, the mouse to look). Then the white-out, and you wake up
 // somewhere on the Moon. (Nobody can hurt you out here, and you are not on the battlefield.)
 const SPACEF = { on: false, t: 0, scene: null, pos: new THREE.Vector3(), vel: new THREE.Vector3(), pod: null, rocks: [], hud: null };
-const SPACE_FLOAT_TIME = 90;
+const SPACE_FLOAT_TIME = 60;
 function spaceScene() {
   if (SPACEF.scene) return SPACEF.scene;
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x000000);
@@ -321,6 +322,7 @@ function spaceScene() {
   const sunG = new THREE.Mesh(new THREE.SphereGeometry(30, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfffbe8 })); sunG.position.set(1200, 600, 900); sc.add(sunG);
   const halo = new THREE.Mesh(new THREE.SphereGeometry(70, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.18 })); halo.position.copy(sunG.position); sc.add(halo);
   // the empty escape pod, drifting off and tumbling slowly
+  SPACEF.astro = spaceAstronaut(); sc.add(SPACEF.astro.g);
   const pod = new THREE.Group(); const pm = new THREE.Mesh(escapePodGeo(), VEH_MAT); pod.add(pm); pm.add(new THREE.Mesh(_podGlow, new THREE.MeshBasicMaterial({ vertexColors: true }))); sc.add(pod); SPACEF.pod = pod;
   // a few rocks drifting nearby, so you can see yourself move
   const rg = new THREE.DodecahedronGeometry(1, 0), rm = new THREE.MeshLambertMaterial({ color: 0x8a8680 });
@@ -328,7 +330,7 @@ function spaceScene() {
   return (SPACEF.scene = sc);
 }
 function spaceFloatStart() {
-  spaceScene(); SPACEF.on = true; SPACEF.t = SPACE_FLOAT_TIME; SPACEF.pos.set(0, 0, 0); SPACEF.vel.set(0.4, 0.05, -0.2);
+  spaceScene(); SPACEF.astro.yaw = player.yaw; SPACEF.eyes = false; SPACEF.on = true; SPACEF.t = SPACE_FLOAT_TIME; SPACEF.pos.set(0, 0, 0); SPACEF.vel.set(0.4, 0.05, -0.2);
   SPACEF.pod.position.set(6, -1, -10); SPACEF.pod.rotation.set(0.3, 0.6, 0.1); SPACEF.podV = new THREE.Vector3(1.2, -0.25, -2.0);
   player.protUntil = simTime + 999; vmHolder.visible = false;
   const O = lOverlay(); O.style.transition = 'opacity 2.5s ease-out'; O.style.background = 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(230,245,255,1) 100%)'; O.style.opacity = '1'; setTimeout(() => { O.style.opacity = '0'; }, 40);
@@ -353,17 +355,63 @@ function updateSpaceFloat(dt) {
   player.pos.set(0, 4000, 0); player.velY = 0; if (player.vel) player.vel.set(0, 0, 0); vmHolder.visible = false;
   // the slow tumble of floating free: the view rolls a little
   SPACEF.roll = Math.sin((SPACE_FLOAT_TIME - SPACEF.t) * 0.23) * 0.12;
-  if (!SPACEF.hud) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(0,0,0,.45);color:#dfefff;font:500 15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;pointer-events:none;z-index:6;text-align:center'; document.body.appendChild(d); SPACEF.hud = d; }
-  SPACEF.hud.style.display = 'block';
-  SPACEF.hud.innerHTML = `Floating in deep space &nbsp; <b>${Math.max(0, Math.ceil(SPACEF.t))} s</b><br><span style="opacity:.75;font-size:13px">W A S D to drift, Space and C up and down, the mouse to look around</span>`;
+  if (!SPACEF.hud) {
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(0,0,0,.45);color:#dfefff;font:500 15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;pointer-events:none;z-index:6;text-align:center'; document.body.appendChild(d); SPACEF.hud = d;
+    const b = document.createElement('div'); b.textContent = 'Wake up now (E)'; b.style.cssText = 'position:fixed;left:50%;bottom:16%;transform:translateX(-50%);padding:12px 26px;border-radius:12px;background:rgba(90,170,255,.28);border:1px solid rgba(160,210,255,.7);color:#eef6ff;font:600 17px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;cursor:pointer;z-index:7;user-select:none';
+    const go = e => { e.preventDefault(); e.stopPropagation(); if (SPACEF.on) spaceFloatEnd(true); }; b.addEventListener('pointerdown', go); b.addEventListener('touchstart', go, { passive: false }); document.body.appendChild(b); SPACEF.btn = b;
+  }
+  SPACEF.hud.style.display = 'block'; SPACEF.btn.style.display = 'block';
+  SPACEF.hud.innerHTML = `Floating in deep space &nbsp; <b>${Math.max(0, Math.ceil(SPACEF.t))} s</b><br><span style="opacity:.75;font-size:13px">W A S D to drift, Space and C up and down, the mouse to look around, V for your own eyes</span>`;
+  // your astronaut: drifts where you drift, turns slowly the way you look, arms and legs floating loose
+  const A = SPACEF.astro, tt = SPACE_FLOAT_TIME - SPACEF.t; A.g.position.copy(SPACEF.pos);
+  A.yaw += wrapAngle(player.yaw - A.yaw) * Math.min(1, dt * 0.6);
+  A.g.rotation.set(0.25 + Math.sin(tt * 0.31) * 0.15, A.yaw, Math.sin(tt * 0.23) * 0.25, 'YXZ');
+  for (const [k, L] of A.limbs.entries()) { L.rotation.x = L.userData.x0 + Math.sin(tt * (0.6 + k * 0.13) + k) * 0.35; L.rotation.z = L.userData.z0 + Math.sin(tt * (0.45 + k * 0.1) + k * 2) * 0.2; }
+  A.g.visible = !SPACEF.eyes;
   if (SPACEF.t <= 0) spaceFloatEnd(true);
 }
-function spaceFloatCamera() {   // called just before drawing: put the camera where you float
-  camera.position.copy(SPACEF.pos); camera.rotation.set(player.pitch, player.yaw, SPACEF.roll || 0);
+function spaceFloatCamera() {   // called just before drawing: just behind your astronaut, or through your own visor
+  camera.rotation.set(player.pitch, player.yaw, SPACEF.eyes ? SPACEF.roll || 0 : 0);
+  if (SPACEF.eyes) camera.position.copy(SPACEF.pos).add(_sfUp.set(0, 0.7, 0));
+  else { const back = new THREE.Vector3(0, 0.5, 4.3).applyEuler(camera.rotation); camera.position.copy(SPACEF.pos).add(back); }
   SPACEF.stars.position.copy(camera.position);
   const fov = SET.fov || 75; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 function spaceFloatEnd(wake) {
-  SPACEF.on = false; if (SPACEF.hud) SPACEF.hud.style.display = 'none';
+  SPACEF.on = false; if (SPACEF.hud) SPACEF.hud.style.display = 'none'; if (SPACEF.btn) SPACEF.btn.style.display = 'none';
   if (wake) lWakeUp(); else { player.protUntil = simTime + 3; vmHolder.visible = true; }
+}
+
+const _sfUp = new THREE.Vector3();
+// E wakes you up early; V swaps between watching your astronaut and looking out of your own visor
+addEventListener('keydown', e => {
+  if (!SPACEF.on || e.repeat) return;
+  if (e.code === 'KeyE') { e.stopImmediatePropagation(); spaceFloatEnd(true); }
+  else if (e.code === 'KeyV') { e.stopImmediatePropagation(); SPACEF.eyes = !SPACEF.eyes; }
+}, true);
+// the astronaut: a white space suit with a gold visor, a backpack, a team patch; arms and legs on their own joints
+function spaceAstronaut() {
+  const g = new THREE.Group(), WH = 0xf0f1ee, GR = 0xc8ccd0, team = TEAM_COLOR[(typeof player !== 'undefined' && player.team) || 'blue'] || 0x3a6ad8;
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2c30 });
+  const body = new Part();
+  body.cyl(0.3, 0.27, 0.62, WH, 0, 0.1, 0, 0, 0, 0, 0.8, 14);                                          // the torso
+  body.cyl(0.26, 0.24, 0.24, WH, 0, -0.32, 0, 0, 0, 0, 0.85, 14);                                      // the waist
+  body.box(0.5, 0.62, 0.26, GR, 0, 0.12, 0.3); body.box(0.42, 0.16, 0.22, 0xe0e2e4, 0, 0.5, 0.3);       // the backpack
+  body.box(0.26, 0.16, 0.06, 0x3a3e44, 0, 0.12, -0.26); for (let i = 0; i < 3; i++) body.box(0.04, 0.04, 0.03, [0xff3a2a, 0x3aff6a, 0xffc040][i], -0.07 + i * 0.07, 0.12, -0.3);   // the chest controls
+  body.box(0.02, 0.12, 0.12, team, -0.3, 0.26, 0); body.box(0.02, 0.12, 0.12, team, 0.3, 0.26, 0);     // team patches
+  body.cyl(0.16, 0.18, 0.08, GR, 0, 0.44, 0, 0, 0, 0, 1, 14);                                           // the neck ring
+  body.ball(0.24, WH, 0, 0.66, 0, 1, 1.02, 1);                                                          // the helmet
+  body.add(new THREE.SphereGeometry(0.2, 16, 10, -Math.PI * 0.82, Math.PI * 0.64, Math.PI * 0.28, Math.PI * 0.42), 0xc89a3a, 0, 0.67, -0.06, 0, 0, 0, 1.07, 1.07, 1.07);   // the gold visor
+  body.box(0.06, 0.05, 0.05, 0x222222, 0.2, 0.74, -0.05);                                               // a helmet lamp
+  g.add(new THREE.Mesh(body.build(), mat));
+  const limbs = [];
+  const limb = (x, y, z, len, r, x0, z0, glove) => {
+    const L = new THREE.Group(); L.position.set(x, y, z); L.rotation.set(x0, 0, z0); L.userData.x0 = x0; L.userData.z0 = z0;
+    const P = new Part(); P.cyl(r, r * 0.9, len * 0.5, WH, 0, -len * 0.25, 0, 0, 0, 0, 1, 10); P.ball(r * 1.05, GR, 0, -len * 0.5, 0); P.cyl(r * 0.9, r * 0.8, len * 0.5, WH, 0, -len * 0.75, 0, 0, 0, 0, 1, 10);
+    if (glove) P.ball(r * 1.1, 0xd8dadc, 0, -len - 0.04, 0); else P.box(r * 2.2, r * 1.4, r * 3.2, 0xd8dadc, 0, -len - 0.04, -r * 0.6);
+    L.add(new THREE.Mesh(P.build(), mat)); g.add(L); limbs.push(L);
+  };
+  limb(-0.34, 0.32, 0, 0.62, 0.085, -0.5, -0.5, true); limb(0.34, 0.32, 0, 0.62, 0.085, 0.3, 0.6, true);   // arms, floating out
+  limb(-0.13, -0.42, 0, 0.78, 0.1, 0.4, -0.15, false); limb(0.13, -0.42, 0, 0.78, 0.1, -0.2, 0.15, false);   // legs
+  return { g, limbs, yaw: 0 };
 }
