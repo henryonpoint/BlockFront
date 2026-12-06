@@ -40,7 +40,11 @@ function installFortHooks() {
   groundAt = function (x, z, y) { const b = _g(x, z, y); if (y === undefined || !FORTS.length) return b; const h = fortUnder(x, z, y); return h ? Math.max(b, h.fl) : b; };
   const _p = pushOut;
   pushOut = function (pos, r, feetY) {
-    let floor = _p(pos, r, feetY);
+    // someone standing on a fortress (its ramp, its decks) is not pushed about by the buildings and rocks underneath it
+    const on = FORTS.length ? fortUnder(pos.x, pos.z, feetY) : null;
+    let floor;
+    if (on && Math.abs(feetY - on.fl) < 0.6) { const sx = pos.x, sz = pos.z; floor = _p(pos, r, feetY); pos.x = sx; pos.z = sz; }
+    else floor = _p(pos, r, feetY);
     for (const f of FORTS) {
       if (!f.alive || Math.abs(pos.x - f.x) > f.R + 2 || Math.abs(pos.z - f.z) > f.R + 2) continue;
       let { u, v } = fortLocal(f, pos.x, pos.z), moved = false; const fy = feetY - f.baseY;
@@ -129,7 +133,7 @@ function buildFort(kind, x, z, yaw, team, label) {
   const dozer = kind === 'dozer', hab = kind === 'hab', crawler = kind === 'crawler' || dozer;
   const L = dozer ? 50 : crawler ? 64 : hab ? 30 : 36, B = dozer ? 26 : crawler ? 34 : hab ? 24 : 30, H1 = dozer ? 5 : crawler ? FORT_H1 : 0.6, H2 = dozer ? 11 : crawler ? FORT_H2 : 7.5;
   const f = { kind, label, team, x, z, yaw, L, B, H1, H2, top: crawler ? 21 : 9, home: { x, z, yaw }, decks: [], walls: [], stations: [], heads: [], speed: 0, throttle: 0, turn: 0,
-    hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, nodmg: hab, wheels: [], alive: true, he: 0, R: Math.hypot(L / 2 + 20, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
+    hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, nodmg: hab, wheels: [], alive: true, he: 0, R: Math.hypot(L / 2 + 27, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
   f.baseY = fortGround(f, x, z, yaw);
   const g = new THREE.Group(); g.userData.settleSkip = true; g.userData.kept = true; scene.add(g); f.g = g;
   const P = new Part(), GL = new Part(), W = dozer ? 0xe8b23a : 0xeef1f4, W2 = dozer ? 0xd29a28 : 0xd3d9e0, W3 = dozer ? 0x8a8f96 : 0xb4bcc6, D = 0x22252a, D2 = 0x30343a, T = (VPAINT[team] || VPAINT.blue).team || 0x5ad0ff, GLOW = 0x5ad0ff;
@@ -160,7 +164,8 @@ function buildFort(kind, x, z, yaw, team, label) {
   P.box(1.2, H2 - H1 - 6, 10, W, -L / 2 + 0.6, H2 - (H2 - H1 - 6) / 2, 0);   // over the door
   GL.box(0.1, 0.2, 10, 0xffc040, -L / 2 - 0.05, H1 + 6.2, 0);
   // the top deck, with a hole over the stairs, and a parapet round it
-  const S = crawler ? { u0: 4, u1: 20, v0: hw - 6.5, v1: hw - 1.2 } : { u0: -6, u1: 8, v0: hw - 5.5, v1: hw - 1.2 };
+  // (the stairs must come up behind the bridge: on the Mega Dozer they used to come up into the bridge's side wall, where you were boxed in)
+  const S = dozer ? { u0: -6, u1: 10, v0: hw - 6.5, v1: hw - 1.2 } : crawler ? { u0: 4, u1: 20, v0: hw - 6.5, v1: hw - 1.2 } : { u0: -6, u1: 8, v0: hw - 5.5, v1: hw - 1.2 };
   for (const [u0, u1, v0, v1] of [[-L / 2, S.u0, -hw, hw], [S.u1, L / 2, -hw, hw], [S.u0, S.u1, -hw, S.v0], [S.u0, S.u1, S.v1, hw]]) { P.box(u1 - u0, 0.6, v1 - v0, W2, (u0 + u1) / 2, H2 - 0.3, (v0 + v1) / 2); f.decks.push({ u0, u1, v0, v1, y: H2 }); }
   for (const sv of [-1, 1]) { P.box(L, 1.1, 0.4, W, 0, H2 + 0.55, sv * (hw - 0.2)); f.walls.push({ u0: -L / 2, u1: L / 2, v0: sv > 0 ? hw - 0.4 : -hw, v1: sv > 0 ? hw : -hw + 0.4, y0: H2, y1: H2 + 1.1 }); }
   P.box(0.4, 1.1, B, W, -L / 2 + 0.2, H2 + 0.55, 0); f.walls.push({ u0: -L / 2, u1: -L / 2 + 0.4, v0: -hw, v1: hw, y0: H2, y1: H2 + 1.1 });
@@ -217,6 +222,7 @@ function buildFort(kind, x, z, yaw, team, label) {
     P.cyl(1.3, 1.3, 0.12, D2, -L / 2 + 4, H1 + 0.06, -6.8, 0, 0, 0, 1, 18); GL.cyl(1.1, 1.1, 0.04, 0x39ff9a, -L / 2 + 4, H1 + 0.14, -6.8, 0, 0, 0, 1, 18);
     for (const a of [0, 1, 2, 3]) { const ang = a * Math.PI / 2 + Math.PI / 4; P.box(0.18, H2 - H1 - 0.6, 0.18, W3, -L / 2 + 4 + Math.cos(ang) * 1.35, (H1 + H2) / 2 - 0.3, -6.8 + Math.sin(ang) * 1.35); }
     GL.box(0.05, 0.6, 1.6, 0x39ff9a, -L / 2 + 4 + 1.45, H1 + 2.2, -6.8);   // the lift's sign glows green
+    { const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), liftSignMat()); sg.position.set(-L / 2 + 4 + 1.5, H1 + 3.1, -6.8); sg.rotation.y = Math.PI / 2; g.add(sg); }
     if (dozer) for (const sv of [-1, 1]) { P.cyl(0.6, 0.6, 7, D, -L / 2 + 8, H2 + 3.5, sv * 6); P.cyl(0.7, 0.7, 0.4, 0x111111, -L / 2 + 8, H2 + 7.1, sv * 6); }   // exhaust stacks
   } else if (hab) {
     // a habitat: two domes on the roof, a big window band all round, a mast
@@ -237,7 +243,7 @@ function buildFort(kind, x, z, yaw, team, label) {
     } else if (kind === 'mortar') { P.box(1.6, 1.1, 1.0, D2, u, y + 0.55, v); GL.box(1.4, 0.7, 0.05, 0xffc040, u, y + 1.15, v + (v < 0 ? 0.52 : -0.52)); }
   };
   if (dozer) {
-    st('laser', L / 2 - 17, -hw + 3.5, H2, 'Laser turret'); st('laser', L / 2 - 17, hw - 3.5, H2, 'Laser turret');
+    st('laser', L / 2 - 17, -hw + 3.5, H2, 'Laser turret'); st('laser', -14, hw - 3.5, H2, 'Laser turret');   // (the right one sits behind the stairs, which come up beside the bridge)
     st('missile', -L / 2 + 5, -hw + 4, H2, 'Missile launcher');
     f.spawn = { u: -L / 2 + 6, v: 0, y: H1 };
   } else if (hab) {
@@ -266,7 +272,7 @@ function buildFort(kind, x, z, yaw, team, label) {
       w.position.set(u, WR - 0.8, sv * (hw + 2.3)); w.children.forEach(o => o.castShadow = true); g.add(w); f.wheels.push(w);
       f.walls.push({ u0: u - WR, u1: u + WR, v0: sv > 0 ? hw + 0.2 : -hw - 4.4, v1: sv > 0 ? hw + 4.4 : -hw - 0.2, y0: -2, y1: 2 * WR - 1 });
     }
-    f.R = Math.hypot(f.L / 2 + 20, hw + 5) + 2;
+    f.R = Math.hypot(f.L / 2 + 27, hw + 5) + 2;   // (reaches the foot of the long boarding ramp)
   }
   const m = new THREE.Mesh(P.build(), fortMat()); m.castShadow = true; m.receiveShadow = true; g.add(m); f.mesh = m;
   g.add(new THREE.Mesh(GL.build(), VEH_GLOW)); g.add(new THREE.Mesh(IN.build(), VEH_GLOW));
@@ -315,6 +321,12 @@ function nearStation() {
   for (const f of FORTS) {
     if (!f.alive || f.team !== player.team || Math.abs(player.pos.x - f.x) > f.R || Math.abs(player.pos.z - f.z) > f.R) continue;
     for (const s of f.stations) { const w = stationWorld(f, s), d = Math.hypot(player.pos.x - w.x, player.pos.z - w.z); if (d < (s.head ? 3.2 : s.kind === 'helm' ? 6.5 : 2.6) && Math.abs(player.pos.y - w.y) < 1.4) return { f, s }; }   // (the helm: anywhere on the bridge)
+    // standing on the ground right beside a fortress or a Mega Dozer: a boarding lift takes you in (whatever the ground,
+    // or a building, is doing to the ramp)
+    if (!f.fixed && player.pos.y < f.baseY + f.H1 - 1.2) {
+      const l = fortLocal(f, player.pos.x, player.pos.z), du = Math.max(0, Math.abs(l.u) - f.L / 2), dv = Math.max(0, Math.abs(l.v) - f.B / 2);
+      if (Math.hypot(du, dv) < 4 && (du > 0 || dv > 0) && !gvehicles.some(v => v.alive && v.pos.distanceTo(player.pos) < 4.5)) return { f, s: f.boardSt || (f.boardSt = { kind: 'board', name: f.kind === 'dozer' ? 'Board the Mega Dozer' : 'Board the fortress', u: 0, v: 0, y: 0 }) };
+    }
   }
   return null;
 }
@@ -323,6 +335,11 @@ function fortKey(e) {
   if (player.fortSt) { leaveFortStation(); e.stopImmediatePropagation(); return; }
   const n = nearStation(); if (!n) return;
   e.stopImmediatePropagation();
+  if (n.s.kind === 'board') {   // the boarding lift: into the hall, just inside the back door
+    const w = fortWorld(n.f, -n.f.L / 2 + 5, 0); player.pos.set(w.x, n.f.baseY + n.f.H1 + 0.1, w.z); player.velY = 0; player.yaw = n.f.yaw;
+    showMessage(n.f.kind === 'dozer' ? 'Aboard the Mega Dozer. The green lift takes you up to drive it' : 'Aboard. The green lift takes you up to drive it', 3);
+    return;
+  }
   if (n.s.kind === 'lift') {   // up to the bridge, and straight onto the helm if it is free
     const h = n.f.stations.find(q => q.kind === 'helm'), w = stationWorld(n.f, h), b = fortBasis(n.f);
     player.pos.set(w.x - b.fx * 1.5, w.y + 0.1, w.z - b.fz * 1.5); player.velY = 0; player.yaw = n.f.yaw;
@@ -528,7 +545,8 @@ function buildMoonForts() {
     }
     // a mining dozer on its team's strip mine
     const M = typeof MOON_MINES !== 'undefined' && MOON_MINES.find(m => Math.sign(m.z) === s);
-    if (M) { const d = buildFort('dozer', M.x - 20, M.z, -Math.PI / 2, t, 'Mega Dozer'); d.mine = M; d.route = [{ x: M.x, z: M.z }]; }
+    if (M) { const d = buildFort('dozer', M.x, M.z, -Math.PI / 2, t, 'Mega Dozer');   // (parked mid-mine, so nothing stands behind it where the ramp comes down)
+      d.mine = M; d.route = [{ x: M.x, z: M.z }]; }
     for (const sx of [-1, 1]) {
       const p = typeof moonSpot === 'function' ? moonSpot(sx * 640, s * 720, 26) : { x: sx * 640, z: s * 720 };
       if (!p) continue;
@@ -569,6 +587,14 @@ function applyFortState(st) {
     if (f.alive) fortMove(f, nx - f.x, nz - f.z, ny - f.yaw, nb - f.baseY); else { f.x = nx; f.z = nz; f.yaw = ny; f.baseY = nb; }
     const wasAlive = f.alive; f.alive = !!a[4]; f.hp = a[5]; if (wasAlive && !f.alive) fortDestroyed(f);
   });
+}
+let _liftSign = null;
+function liftSignMat() {   // "LIFT: UP TO DRIVE" in green letters
+  if (_liftSign) return _liftSign;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#0c1a14'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#39ff9a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116);
+  x.font = '600 54px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#7dffbe'; x.fillText('LIFT  \u25B2  UP TO DRIVE', 256, 66);
+  return (_liftSign = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
 }
 // ---------- the Mega Dozer's sky lounge ----------
 // The hall is a smart bar: white marble and gold, a long white bar with a lit mirror shelf behind it, round tables
@@ -648,8 +674,8 @@ function fortClub(f, P0, GL, IN, g) {
     x.fillStyle = 'rgba(80,160,90,0.8)'; x.beginPath(); x.ellipse(748, 52, 12, 8, 0.5, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,255,0.6)'; x.beginPath(); x.ellipse(770, 70, 14, 5, -0.3, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#9a9a9a'; x.beginPath(); x.moveTo(0, 160); for (let i = 0; i <= 1024; i += 16) x.lineTo(i, 128 + Math.sin(i * 0.013) * 9 + Math.sin(i * 0.051) * 4); x.lineTo(1024, 160); x.fill();
     const win = new THREE.Mesh(new THREE.PlaneGeometry(24, 3.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
-    win.position.set(-10.5, H1 + 2.9, hw - 1.3); win.rotation.y = Math.PI; g.add(win);
-    IN.box(24.4, 0.14, 0.1, GOLD, -10.5, H1 + 1.15, hw - 1.27); IN.box(24.4, 0.14, 0.1, GOLD, -10.5, H1 + 4.65, hw - 1.27); for (let u = -22.5; u <= 1.5; u += 6) IN.box(0.12, 3.6, 0.1, GOLD, u, H1 + 2.9, hw - 1.27); }
+    win.scale.x = 16 / 24; win.position.set(-15, H1 + 2.9, hw - 1.3); win.rotation.y = Math.PI; g.add(win);
+    IN.box(16.4, 0.14, 0.1, GOLD, -15, H1 + 1.15, hw - 1.27); IN.box(16.4, 0.14, 0.1, GOLD, -15, H1 + 4.65, hw - 1.27); for (let u = -23; u <= -7; u += 4) IN.box(0.12, 3.6, 0.1, GOLD, u, H1 + 2.9, hw - 1.27); }
   // the stage at the front: low, with gold edging; a black grand piano, and the band
   const s0 = L / 2 - 7.5, s1 = L / 2 - 1.2, sv0 = -hw + 1.2, sv1 = hw - 7.0, sy = 0.5;
   P.box(s1 - s0, sy, sv1 - sv0, 0xf0ece4, (s0 + s1) / 2, H1 + sy / 2, (sv0 + sv1) / 2); GL.box(0.06, 0.05, sv1 - sv0, WARM, s0 - 0.02, H1 + sy - 0.03, (sv0 + sv1) / 2);
@@ -685,12 +711,15 @@ function fortClub(f, P0, GL, IN, g) {
   }
   // round tables with white cloths, a little lamp on each, guests in their best with cocktails
   const drinks = [0xffb0a0, 0xd8f0ff, 0xffd080, 0xb8ffd0, 0xff8aa0];
-  IN.box(19.4, 0.012, 11.2, GOLD, -9.6, H1 + 0.06, 5.9); IN.box(19, 0.014, 10.8, NAVY, -9.6, H1 + 0.062, 5.9);   // a navy carpet with a gold edge under the tables
-  const tables = [[-16, 3.6], [-15.5, 8.6], [-9.5, 6.2], [-3.4, 8.8], [-3.4, 2.6]];
+  IN.box(17.4, 0.012, 11.2, GOLD, -14.6, H1 + 0.06, 5.9); IN.box(17, 0.014, 10.8, NAVY, -14.6, H1 + 0.062, 5.9);   // a navy carpet with a gold edge under the tables
+  for (let u = -22; u < -7; u += 2.5) for (let v = 1.5; v < 11; v += 2.5) IN.box(0.4, 0.004, 0.4, 0x3a4a7a, u, H1 + 0.071, v, 0, Math.PI / 4, 0);   // a pattern in it
+  const tables = [[-16, 3.6], [-15.5, 8.6], [-9.5, 6.2], [-21.6, 8.6], [-3.4, 2.6]];
   for (const [u, v] of tables) {
     P.cyl(0.85, 0.85, 0.04, 0xfafafa, u, H1 + 0.78, v, 0, 0, 0, 1, 18); P.cyl(0.86, 0.95, 0.7, 0xf2f0ec, u, H1 + 0.42, v, 0, 0, 0, 1, 18);   // the cloth falls to the floor
     P.cyl(0.04, 0.06, 0.25, GOLD, u, H1 + 0.92, v); GL.cyl(0.09, 0.07, 0.1, WARM, u, H1 + 1.08, v, 0, 0, 0, 1, 10);   // the lamp
     cocktailGeo(P, u + 0.3, H1 + 0.8, v - 0.2, drinks[Math.floor(rnd() * 5)]);
+    P.cyl(0.05, 0.035, 0.16, 0xf2f8ff, u - 0.28, H1 + 0.88, v + 0.15);   // a little vase of flowers
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; P.ball(0.045, [0xff5a8a, 0xffd040, 0xffffff, 0xd02a4a, 0xff9ac0, 0xa04ad0][(k + Math.floor(u)) % 6], u - 0.28 + Math.cos(a) * 0.06, H1 + 1.0 + (k % 2) * 0.03, v + 0.15 + Math.sin(a) * 0.06); }
     f.walls.push({ u0: u - 0.9, u1: u + 0.9, v0: v - 0.9, v1: v + 0.9, y0: H1, y1: H1 + 0.8 });
     for (const [du, dv, ry] of [[0, -1.35, 0], [0, 1.35, Math.PI]]) {
       P.box(0.5, 0.06, 0.5, 0xf4f2ee, u + du, H1 + 0.48, v + dv); P.box(0.5, 0.6, 0.06, 0xf4f2ee, u + du, H1 + 0.8, v + dv + (dv < 0 ? -0.24 : 0.24)); P.box(0.52, 0.04, 0.52, GOLD, u + du, H1 + 0.03, v + dv);   // white chairs
@@ -716,17 +745,35 @@ function fortClub(f, P0, GL, IN, g) {
     cocktailGeo(P, u - 0.25, H1 + 1.18, bv + 0.2, drinks[(i + 2) % 5]);
   }
   // waiters in white jackets, carrying trays of cocktails between the bar and the tables
-  for (const [path, ph] of [[[[-12, -6.8], [-12, 0.6], [-6.5, 4.4], [-1.2, 5.8]], 0], [[[-7, -6.8], [-13, 0.4], [-17.6, 6.2]], 3]]) {
+  for (const [path, ph] of [[[[-12, -6.8], [-12, 0.6], [-6.8, 4.2], [-2.0, 0.6]], 0], [[[-7, -6.8], [-13, 0.4], [-18.6, 6.2]], 3]]) {
     const p = guestPerson('white', { tray: true }); p.position.set(path[0][0], H1, path[0][1]); g.add(p); p.userData.arms[1].rotation.x = -1.3;
     C.waiters.push({ p, path, t: ph });
   }
   // crystal chandeliers over the tables and the dance floor
-  for (const [u, v, s] of [[-12.5, 5.5, 1], [-3.4, 5.7, 0.8], [dfu, dfv, 1.3]]) {
+  for (const [u, v, s] of [[-12.5, 5.5, 1], [-19.5, 6.2, 0.8], [dfu, dfv, 1.3]]) {
     P.cyl(0.02, 0.02, 1.0, GOLD, u, H2 - 1.15, v); P.cyl(0.6 * s, 0.25 * s, 0.12, GOLD, u, H2 - 1.68, v, 0, 0, 0, 1, 16);
     for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = (k % 2 ? 0.55 : 0.38) * s; GL.add(new THREE.OctahedronGeometry(0.07 * s, 0), 0xfff6e0, u + Math.cos(a) * r, H2 - 1.85 - (k % 2) * 0.25, v + Math.sin(a) * r); }
     GL.add(new THREE.SphereGeometry(0.22 * s, 10, 8), WARM, u, H2 - 1.9, v);
     const tw = new THREE.Mesh(new THREE.SphereGeometry(0.6 * s, 12, 8), new THREE.MeshBasicMaterial({ color: WARM, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false })); tw.position.set(u, H2 - 1.95, v); g.add(tw); C.twinkle.push(tw);
   }
+  // velvet drapes in rich colours, tied back with gold, with a gold pelmet over each pair
+  const drape = (u, v, sv, w, col) => {   // a pair of curtains on a side wall (sv: which wall), centred at u
+    const vv = v - sv * 0.12, top = H2 - 0.95, bot = H1 + 0.08, h = top - bot, dark = new THREE.Color(col).multiplyScalar(0.7).getHex();
+    for (const side of [-1, 1]) for (let k = 0; k < 5; k++) {
+      const uu = u + side * (w / 2 - 0.18 - k * 0.2), pl = k % 2 ? dark : col;
+      P.box(0.22, h * (k < 2 ? 1 : 0.62), 0.12 + (k % 2) * 0.06, pl, uu, top - h * (k < 2 ? 1 : 0.62) / 2, vv);   // pleats (the inner ones gathered up into the tie-back)
+      if (k >= 2) P.box(0.22, h * 0.38, 0.1, pl, uu + side * (k - 1.5) * 0.12, bot + h * 0.19, vv);
+    }
+    for (const side of [-1, 1]) { P.box(0.5, 0.07, 0.2, GOLD, u + side * (w / 2 - 0.55), H1 + 1.7, vv - sv * 0.05); P.ball(0.08, GOLD, u + side * (w / 2 - 0.3), H1 + 1.55, vv - sv * 0.08); }   // gold tie-backs and tassels
+    P.box(w + 0.3, 0.42, 0.26, col, u, top + 0.1, vv - sv * 0.04); P.box(w + 0.34, 0.08, 0.3, GOLD, u, top - 0.12, vv - sv * 0.04); P.box(w + 0.34, 0.06, 0.3, GOLD, u, top + 0.31, vv - sv * 0.04);   // the pelmet
+  };
+  const velvet = [0x7a1428, 0x1e3a8a, 0x0f5a3a, 0x5a1a6a, 0x8a5a10];
+  [[-2.5, -1], [4.5, -1], [11.5, -1], [18.5, -1], [13.5, 1], [20.5, 1]].forEach(([u, sv], i) => drape(u, sv * (hw - 1.3), sv, 3.2, velvet[i % velvet.length]));
+  for (const v of [sv0 + 0.2, sv1 - 0.2]) for (let k = 0; k < 6; k++) P.box(0.14, H2 - H1 - 1.2, 0.3, k % 2 ? 0x162c6a : 0x1e3a8a, s0 + 0.3 + k * 0.16, (H1 + H2) / 2 + 0.1, v - Math.sign(v) * k * 0.05);   // blue side drapes on the stage
+  P.box(0.3, 0.5, sv1 - sv0, 0x7a1428, s0 + 0.3, H2 - 0.95, (sv0 + sv1) / 2); P.box(0.34, 0.08, sv1 - sv0, GOLD, s0 + 0.3, H2 - 1.2, (sv0 + sv1) / 2);   // and a red and gold pelmet across it
+  for (let v = sv0 + 0.5; v < sv1; v += 0.5) P.ball(0.05, GOLD, s0 + 0.3, H2 - 1.28, v);   // gold fringe
+  // flowers at each end of the bar
+  for (const u of [b0 + 0.3, b1 - 0.3]) { P.cyl(0.14, 0.1, 0.4, GOLD, u, H1 + 1.38, bv); for (let k = 0; k < 16; k++) { const a = k * 2.4, r = 0.08 + (k % 4) * 0.05; P.ball(0.07, [0xff5a8a, 0xffffff, 0xd02a4a, 0xffd040][k % 4], u + Math.cos(a) * r, H1 + 1.65 + (k % 3) * 0.08, bv + Math.sin(a) * r); } }
   // the sign over the bar
   const sc = document.createElement('canvas'); sc.width = 640; sc.height = 96; const x = sc.getContext('2d');
   x.font = '600 52px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#c9a432'; x.fillText('TRANQUILITY BAR', 320, 50);
