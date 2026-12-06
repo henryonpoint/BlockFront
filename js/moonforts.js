@@ -131,12 +131,12 @@ function buildFort(kind, x, z, yaw, team, label) {
   // crawler: the fortress; dozer: a mining dozer the size of a building (it moves too); outpost: a fixed bunker with
   // weapons; hab: a habitat block anyone can walk into (no weapons, can't be destroyed)
   const dozer = kind === 'dozer', hab = kind === 'hab', crawler = kind === 'crawler' || dozer;
-  const L = dozer ? 50 : crawler ? 64 : hab ? 30 : 36, B = dozer ? 26 : crawler ? 34 : hab ? 24 : 30, H1 = dozer ? 5 : crawler ? FORT_H1 : 0.6, H2 = dozer ? 11 : crawler ? FORT_H2 : 7.5;
-  const f = { kind, label, team, x, z, yaw, L, B, H1, H2, top: crawler ? 21 : 9, home: { x, z, yaw }, decks: [], walls: [], stations: [], heads: [], speed: 0, throttle: 0, turn: 0,
-    hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, nodmg: hab, wheels: [], alive: true, he: 0, R: Math.hypot(L / 2 + 27, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
+  const L = dozer ? 60 : crawler ? 64 : hab ? 30 : 36, B = dozer ? 28 : crawler ? 34 : hab ? 24 : 30, H1 = dozer ? 6 : crawler ? FORT_H1 : 0.6, H2 = dozer ? 13 : crawler ? FORT_H2 : 7.5;
+  const f = { kind, label, team, x, z, yaw, L, B, H1, H2, home: { x, z, yaw }, decks: [], walls: [], stations: [], heads: [], speed: 0, throttle: 0, turn: 0,
+    top: crawler ? (dozer ? 24 : 21) : 9, hp: crawler ? 9000 : 6000, maxHp: crawler ? 9000 : 6000, nodmg: hab, wheels: [], alive: true, he: 0, R: Math.hypot(L / 2 + 27, B / 2) + 2, baseY: 0, fixed: !crawler, wp: 0, owner: { team, name: label, isFort: true } };
   f.baseY = fortGround(f, x, z, yaw);
   const g = new THREE.Group(); g.userData.settleSkip = true; g.userData.kept = true; scene.add(g); f.g = g;
-  const P = new Part(), GL = new Part(), W = dozer ? 0xe8b23a : 0xeef1f4, W2 = dozer ? 0xd29a28 : 0xd3d9e0, W3 = dozer ? 0x8a8f96 : 0xb4bcc6, D = 0x22252a, D2 = 0x30343a, T = (VPAINT[team] || VPAINT.blue).team || 0x5ad0ff, GLOW = 0x5ad0ff;
+  const P = new Part(), GL = new Part(), W = dozer ? 0xffc21e : 0xeef1f4, W2 = dozer ? 0xf0ac14 : 0xd3d9e0, W3 = dozer ? 0x6a7078 : 0xb4bcc6, D = 0x22252a, D2 = 0x30343a, T = (VPAINT[team] || VPAINT.blue).team || 0x5ad0ff, GLOW = 0x5ad0ff;
   const hw = B / 2;
   if (crawler) {
     // four huge track units, the belly between them, and the blade at the front
@@ -146,13 +146,18 @@ function buildFort(kind, x, z, yaw, team, label) {
       for (let i = 0; i < 9; i++) P.cyl(2.0, 2.0, 5.7, D2, -len / 2 + 3 + i * (len - 6) / 8, 0.6, v, Math.PI / 2, 0, 0, 1, 14);
       P.box(len - 2, 0.6, 5.72, T, 0, 4.9, v);
     }
-    P.box(L - 8, H1 - 2.6, 10, W3, 0, 2 + (H1 - 2.6) / 2, 0);   // the belly (its top stays under the hall floor: it used to poke up through the Mega Dozer's floor)
-    if (dozer) for (const sv of [-1, 1]) { P.box(L - 4, 3.2, 1, W3, 0, 3.4, sv * (hw - 0.5)); P.box(L - 4, 0.5, 1.02, T, 0, 4.6, sv * (hw - 0.5)); }   // side skirts down between the wheels
+    if (!dozer) P.box(L - 8, H1 - 2.6, 10, W3, 0, 2 + (H1 - 2.6) / 2, 0);   // the belly (its top stays under the hall floor)
+    else {   // the Mega Dozer's chassis: a deep steel box under the hall, with yellow and black stripes along its foot
+      P.box(L - 2, H1 - 1.8, B - 1, 0x4a4f56, 0, 1.8 + (H1 - 1.8) / 2 - 0.05, 0);
+      for (const sv of [-1, 1]) for (let u = -L / 2 + 1.5; u < L / 2 - 1; u += 2.4) P.box(1.2, 0.9, 0.1, 0x16181b, u, 2.4, sv * (hw - 0.45), 0, 0, 0.7);
+      for (const sv of [-1, 1]) P.box(L - 2, 1.1, 0.06, 0xf0c020, 0, 2.4, sv * (hw - 0.47));
+    }
     // the blade: a curved plate across the whole front, hollow side forward, drawn as an arc and stretched across the width
-    { const sh = new THREE.Shape(), N = 10, pts = []; for (let i = 0; i <= N; i++) { const a = -0.9 + i * 1.6 / N; pts.push([Math.cos(a) * 5 - 5, Math.sin(a) * 5 + 3]); }
+    if (dozer) dozerBlade(P, GL, L, B, W, D, T);
+    else { const sh = new THREE.Shape(), N = 10, pts = []; for (let i = 0; i <= N; i++) { const a = -0.9 + i * 1.6 / N; pts.push([Math.cos(a) * 5 - 5, Math.sin(a) * 5 + 3]); }
       pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); for (let i = N; i >= 0; i--) sh.lineTo(pts[i][0] + 0.8, pts[i][1]); sh.closePath();
-      const bl = new THREE.ExtrudeGeometry(sh, { depth: B + 4, bevelEnabled: false }); bl.translate(0, 0, -(B + 4) / 2); bl.scale(-1, 1, 1); P.add(bl, dozer ? 0x6a7078 : 0xe2a52a, L / 2 + 4.5, 0, 0); } P.box(1.2, 0.8, B + 4, D, L / 2 + 8.7, -1.2, 0); for (let i = -8; i <= 8; i++) P.box(1.0, 1.0, 1.2, D, L / 2 + 9.2, -1.6, i * 2.1);
-    for (const sv of [-1, 1]) P.box(9, 1.6, 1.6, D, L / 2, 2.4, sv * (hw - 3), 0, 0, -0.2);
+      const bl = new THREE.ExtrudeGeometry(sh, { depth: B + 4, bevelEnabled: false }); bl.translate(0, 0, -(B + 4) / 2); bl.scale(-1, 1, 1); P.add(bl, 0xe2a52a, L / 2 + 4.5, 0, 0); P.box(1.2, 0.8, B + 4, D, L / 2 + 8.7, -1.2, 0); for (let i = -8; i <= 8; i++) P.box(1.0, 1.0, 1.2, D, L / 2 + 9.2, -1.6, i * 2.1);
+    for (const sv of [-1, 1]) P.box(9, 1.6, 1.6, D, L / 2, 2.4, sv * (hw - 3), 0, 0, -0.2); }
   } else {
     P.box(L + 2, 1.2, B + 2, D2, 0, -0.1, 0);   // the outpost's footing
   }
@@ -176,7 +181,8 @@ function buildFort(kind, x, z, yaw, team, label) {
   // the hall floor, and the ramp (or the step) up to the door
   f.decks.push({ u0: -L / 2 + 0.3, u1: L / 2 - 0.3, v0: -hw + 1.2, v1: hw - 1.2, y: H1 });
   const RL = crawler ? 24 : 6;
-  if (crawler) {   // a hinged ramp at the back door: it swings down until its foot rests on the ground, whatever the ground does
+  if (dozer) dozerLift(f, P, GL, g, L, H1, W, W3, D2);   // the Mega Dozer: a lift tower at the back door instead of a ramp
+  else if (crawler) {   // a hinged ramp at the back door: it swings down until its foot rests on the ground, whatever the ground does
     const rp = new THREE.Group(); rp.position.set(-L / 2 + 0.6, H1, 0); g.add(rp);
     const RP = new Part(), RG = new Part();
     RP.box(RL + 0.6, 0.5, 9.6, W3, -(RL + 0.6) / 2, -0.25, 0);
@@ -223,7 +229,7 @@ function buildFort(kind, x, z, yaw, team, label) {
     for (const a of [0, 1, 2, 3]) { const ang = a * Math.PI / 2 + Math.PI / 4; P.box(0.18, H2 - H1 - 0.6, 0.18, W3, -L / 2 + 4 + Math.cos(ang) * 1.35, (H1 + H2) / 2 - 0.3, -6.8 + Math.sin(ang) * 1.35); }
     GL.box(0.05, 0.6, 1.6, 0x39ff9a, -L / 2 + 4 + 1.45, H1 + 2.2, -6.8);   // the lift's sign glows green
     { const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), liftSignMat()); sg.position.set(-L / 2 + 4 + 1.5, H1 + 3.1, -6.8); sg.rotation.y = Math.PI / 2; g.add(sg); }
-    if (dozer) for (const sv of [-1, 1]) { P.cyl(0.6, 0.6, 7, D, -L / 2 + 8, H2 + 3.5, sv * 6); P.cyl(0.7, 0.7, 0.4, 0x111111, -L / 2 + 8, H2 + 7.1, sv * 6); }   // exhaust stacks
+    if (dozer) dozerDress(f, P, GL, g, L, B, H1, H2, W, D, T);   // engine hood, exhaust stacks, light bars, the name
   } else if (hab) {
     // a habitat: two domes on the roof, a big window band all round, a mast
     for (const [u, v, r] of [[-6, -4, 5], [7, 3, 4]]) { P.add(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), W, u, H2, v); GL.cyl(r * 0.9, r * 0.9, 0.08, GLOW, u, H2 + 0.6, v, 0, 0, 0, 1, 18); f.walls.push({ u0: u - r * 0.8, u1: u + r * 0.8, v0: v - r * 0.8, v1: v + r * 0.8, y0: H2, y1: H2 + r }); }
@@ -262,17 +268,18 @@ function buildFort(kind, x, z, yaw, team, label) {
     f.spawn = { u: 0, v: 0, y: H1 };
   }
   for (const s of f.stations) if (s.head) f.walls.push({ u0: s.u - 1.4, u1: s.u + 1.4, v0: s.v - 1.4, v1: s.v + 1.4, y0: s.y, y1: s.y + 1.2 });
-  if (dozer) {   // the mega dozer rolls on six giant wheels
-    const WR = 5.2, tire = new THREE.CylinderGeometry(WR, WR, 4, 26), hubG = new THREE.CylinderGeometry(2.2, 2.2, 4.1, 14), lugG = new THREE.BoxGeometry(0.5, 4.06, 1.0);
-    tire.rotateX(Math.PI / 2); hubG.rotateX(Math.PI / 2); lugG.rotateX(Math.PI / 2);
-    const tm = new THREE.MeshLambertMaterial({ color: 0x232528 }), hm = new THREE.MeshLambertMaterial({ color: 0xc9d0d8, emissive: 0x2a2e33 });
-    for (const u of [-f.L / 2 + 9, 0, f.L / 2 - 11]) for (const sv of [-1, 1]) {
-      const w = new THREE.Group(); w.add(new THREE.Mesh(tire, tm)); w.add(new THREE.Mesh(hubG, hm));
-      for (let i = 0; i < 14; i++) { const lug = new THREE.Mesh(lugG, tm); const a = i / 14 * Math.PI * 2; lug.position.set(Math.cos(a) * WR, Math.sin(a) * WR, 0); lug.rotation.z = a; w.add(lug); }   // tread lugs round the rim
-      w.position.set(u, WR - 0.8, sv * (hw + 2.3)); w.children.forEach(o => o.castShadow = true); g.add(w); f.wheels.push(w);
-      f.walls.push({ u0: u - WR, u1: u + WR, v0: sv > 0 ? hw + 0.2 : -hw - 4.4, v1: sv > 0 ? hw + 4.4 : -hw - 0.2, y0: -2, y1: 2 * WR - 1 });
+  if (dozer) {   // the Mega Dozer rolls on four giant wheels, each taller than a house, under big yellow fenders
+    const WR = DOZ_WR, WW = 6.4, wg = dozerWheelGeo(WR, WW), wmat = VEH_MAT;
+    for (const u of [-f.L / 2 + 11, f.L / 2 - 11]) for (const sv of [-1, 1]) {
+      const w = new THREE.Group(); w.add(new THREE.Mesh(wg, wmat));   // (one mesh per wheel: tyre, tread, rim, hub and bolts all in one)
+      w.position.set(u, WR - 0.6, sv * (hw + 3.6)); w.children.forEach(o => o.castShadow = true); g.add(w); f.wheels.push(w);
+      f.walls.push({ u0: u - WR, u1: u + WR, v0: sv > 0 ? hw + 0.2 : -hw - 7, v1: sv > 0 ? hw + 7 : -hw - 0.2, y0: -2, y1: 2 * WR - 0.6 });
+      // the fender: a curved yellow guard over the top of the wheel, joined to the body
+      const fg = new THREE.CylinderGeometry(WR + 1.2, WR + 1.2, WW + 1.0, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84); fg.rotateX(Math.PI / 2); fg.rotateZ(Math.PI); P.add(fg, W, u, WR - 0.6, sv * (hw + 3.6));
+      P.box(WR * 1.6, 0.5, 3.0, W, u, WR * 1.9 - 0.6, sv * (hw + 1.4)); P.box(WR * 1.5, 0.3, WW + 1.1, 0x16181b, u, WR * 2 + 0.75, sv * (hw + 3.6));
+      GL.box(0.5, 0.3, 0.5, 0xffb020, u + WR * 0.9, WR * 1.85, sv * (hw + 6.9));   // amber marker lights
     }
-    f.R = Math.hypot(f.L / 2 + 27, hw + 5) + 2;   // (reaches the foot of the long boarding ramp)
+    f.R = Math.hypot(f.L / 2 + 14, hw + 8) + 2;
   }
   const m = new THREE.Mesh(P.build(), fortMat()); m.castShadow = true; m.receiveShadow = true; g.add(m); f.mesh = m;
   g.add(new THREE.Mesh(GL.build(), VEH_GLOW)); g.add(new THREE.Mesh(IN.build(), VEH_GLOW));
@@ -282,6 +289,77 @@ function buildFort(kind, x, z, yaw, team, label) {
   for (const d of f.decks) if (!d.ramp) { const b = new THREE.Mesh(new THREE.BoxGeometry(d.u1 - d.u0, 0.5, d.v1 - d.v0), HM); b.position.set((d.u0 + d.u1) / 2, d.y - 0.25, (d.v0 + d.v1) / 2); g.add(b); f.hit.push(b); }
   placeFort(f); FORTS.push(f);
   return f;
+}
+// ---------- the Mega Dozer's own parts ----------
+const DOZ_WR = 8;   // the giant wheels' radius
+// the blade: a huge curved plate, wider than the wheels, held out in front on two push arms with chrome lift rams,
+// a row of cutting teeth along its foot and yellow and black stripes along its top
+function dozerBlade(P, GL, L, B, W, D, T) {
+  const hw = B / 2, BW = B + 2 * 7.4 + 3, u0 = L / 2 + 7, top = 10.5;
+  const sh = new THREE.Shape(), N = 14, pts = [];
+  for (let i = 0; i <= N; i++) { const a = -1.0 + i * 1.9 / N; pts.push([Math.cos(a) * 7 - 7, Math.sin(a) * 6.2 + 4.6]); }   // the curve, hollow side forward
+  pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); for (let i = N; i >= 0; i--) sh.lineTo(pts[i][0] + 1.0, pts[i][1]); sh.closePath();
+  const bl = new THREE.ExtrudeGeometry(sh, { depth: BW, bevelEnabled: false }); bl.translate(0, 0, -BW / 2); bl.scale(-1, 1, 1); P.add(bl, W, u0, -0.6, 0);
+  for (const sv of [-1, 1]) P.box(5.2, top + 0.6, 0.8, W, u0 - 2.2, (top - 0.6) / 2 - 0.3, sv * (BW / 2 - 0.4));   // the end plates
+  P.box(1.4, 1.0, BW, 0x3a3e44, u0 + 0.6, -0.6, 0); for (let i = -11; i <= 11; i++) P.box(1.3, 1.3, 1.1, 0x2a2d31, u0 + 1.2, -0.9, i * (BW / 23));   // the cutting edge and its teeth
+  for (let i = 0; i < 18; i++) P.box(0.12, 1.4, BW / 18 * 0.55, i % 2 ? 0x16181b : 0xf0c020, u0 - 1.2, top - 0.4, -BW / 2 + (i + 0.5) * BW / 18);   // hazard stripes along the top
+  P.box(1.2, 1.0, BW, D, u0 - 1.8, top - 1.2, 0);
+  for (const sv of [-1, 1]) {
+    P.box(14, 1.8, 2.0, D, L / 2 + 0.5, 2.6, sv * (hw - 2.5), 0, 0, -0.08);   // the push arms
+    const a = new THREE.Vector3(L / 2 - 1, 9.5, sv * (hw - 5)), b = new THREE.Vector3(u0 - 2.4, 7.2, sv * (hw - 4));   // the lift rams: a dark barrel and a chrome rod
+    const ram = (p, q, r, col) => { const g = new THREE.CylinderGeometry(r, r, p.distanceTo(q), 12); g.rotateZ(Math.PI / 2); const m = new THREE.Object3D(); m.position.copy(p).add(q).multiplyScalar(0.5); m.lookAt(q); m.rotateY(Math.PI / 2); m.updateMatrix(); g.applyMatrix4(m.matrix); P.add(g, col, 0, 0, 0); };
+    const mid = a.clone().lerp(b, 0.55); ram(a, mid, 0.75, 0x2a2d31); ram(mid, b, 0.42, 0xd8dde3);
+  }
+  GL.box(0.3, 0.4, 2.2, 0xfff2c0, u0 - 1.2, top + 0.4, -hw); GL.box(0.3, 0.4, 2.2, 0xfff2c0, u0 - 1.2, top + 0.4, hw);   // work lights on the blade
+}
+// one giant wheel, all in one geometry: the tyre, its chevron tread blocks, the yellow rim, the hub and its bolts
+let _dozWheel = null;
+function dozerWheelGeo(WR, WW) {
+  if (_dozWheel) return _dozWheel;
+  const P = new Part(), RX = Math.PI / 2;
+  P.cyl(WR, WR, WW, 0x1e2023, 0, 0, 0, RX, 0, 0, 1, 32); P.cyl(WR - 0.9, WR - 0.9, WW + 0.06, 0x2a2c30, 0, 0, 0, RX, 0, 0, 1, 32);
+  P.cyl(3.6, 3.6, WW + 0.2, 0xe8b23a, 0, 0, 0, RX, 0, 0, 1, 20); P.cyl(1.5, 1.8, WW + 0.8, 0x9aa0a8, 0, 0, 0, RX, 0, 0, 1, 12);
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, c = Math.cos(a) * (WR + 0.25), s = Math.sin(a) * (WR + 0.25);
+    for (const sd of [-1, 1]) { const g = new THREE.BoxGeometry(1.0, 1.1, WW * 0.55); g.rotateX(sd * -0.45); g.translate(0, 0, sd * WW * 0.24); g.rotateZ(a); P.add(g, 0x1e2023, c, s, 0); } }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; P.cyl(0.3, 0.3, WW + 0.5, 0x9aa0a8, Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0, RX, 0, 0, 1, 6); }
+  return (_dozWheel = P.build());
+}
+// the lift tower at the back door: a steel cage from the ground up to the hall, with a platform that carries you up
+function dozerLift(f, P, GL, g, L, H1, W, W3, D2) {
+  const u1 = -L / 2, u0 = u1 - 5.6, uc = (u0 + u1) / 2;
+  for (const [u, v] of [[u0, -3], [u0, 3], [u1 - 0.4, -3], [u1 - 0.4, 3]]) P.box(0.5, H1 + 8.5, 0.5, 0x2a2d31, u, (H1 + 8.5) / 2 - 1.5, v);
+  for (let y = 1; y < H1 + 7; y += 2.4) { P.box(5.6, 0.25, 0.25, 0xf0c020, uc, y, -3); P.box(5.6, 0.25, 0.25, 0xf0c020, uc, y, 3); P.box(0.25, 0.25, 6, 0xf0c020, u0, y, 0); }   // yellow bracing
+  P.box(6.4, 0.5, 7.0, W, uc, H1 + 7.2, 0);   // the roof, with the winch
+  P.cyl(0.8, 0.8, 4, 0x3a3e44, uc, H1 + 8.1, 0, Math.PI / 2, 0, 0, 1, 12);
+  GL.box(0.1, 0.5, 5.6, 0x39ff9a, u0 - 0.2, H1 + 6.6, 0);
+  { const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), liftSignMat('board')); sg.position.set(u0 - 0.32, H1 + 6.2, 0); sg.rotation.y = -Math.PI / 2; g.add(sg); }
+  // the platform: its own mesh, so it can ride up and down
+  const pg = new THREE.Group(), PP = new Part(), PG = new Part();
+  PP.box(5.0, 0.4, 5.6, W3, 0, -0.2, 0); for (let k = -2; k <= 2; k++) PP.box(4.8, 0.06, 0.12, D2, 0, 0.02, k * 1.1);
+  for (const sv of [-1, 1]) { PP.box(5.0, 0.12, 0.12, 0xf0c020, 0, 1.1, sv * 2.75); PP.box(0.12, 1.1, 0.12, 0xf0c020, -2.45, 0.55, sv * 2.75); }
+  PP.box(0.12, 0.12, 5.6, 0xf0c020, -2.45, 1.1, 0);
+  PG.box(4.6, 0.04, 0.12, 0x39ff9a, 0, 0.06, 2.5); PG.box(4.6, 0.04, 0.12, 0x39ff9a, 0, 0.06, -2.5);
+  const pm = new THREE.Mesh(PP.build(), fortMat()); pm.castShadow = true; pg.add(pm, new THREE.Mesh(PG.build(), VEH_GLOW)); pg.position.set(uc, 0, 0); g.add(pg);
+  f.lift = { g: pg, u: uc, y: 0, ride: null };
+  // at the top you step straight off into the hall: a landing in front of the door
+  f.decks.push({ u0: u0 + 0.3, u1: u1 + 0.6, v0: -2.6, v1: 2.6, y: H1 });
+  for (const sv of [-1, 1]) f.walls.push({ u0, u1, v0: sv > 0 ? 2.8 : -3.2, v1: sv > 0 ? 3.2 : -2.8, y0: -2, y1: H1 + 8 });
+  f.walls.push({ u0: u0 - 0.4, u1: u0, v0: -3.2, v1: 3.2, y0: H1 - 0.6, y1: H1 + 1.2 });   // a rail across the back at the top
+}
+// engine hood and stacks at the back of the roof, a light bar on the bridge, beacons, and the name on both sides
+function dozerDress(f, P, GL, g, L, B, H1, H2, W, D, T) {
+  const hw = B / 2;
+  P.box(9, 3.2, 12, W, -L / 2 + 8, H2 + 1.6, 0); for (let k = 0; k < 7; k++) P.box(0.12, 2.2, 10.5, 0x16181b, -L / 2 + 4.6 + k * 1.1, H2 + 1.7, 0);   // the engine hood with its grille
+  f.walls.push({ u0: -L / 2 + 3.5, u1: -L / 2 + 12.5, v0: -6, v1: 6, y0: H2, y1: H2 + 3.2 });
+  for (const sv of [-1, 1]) { P.cyl(0.85, 0.95, 9, 0x2a2d31, -L / 2 + 9, H2 + 4.5, sv * 4.2, 0, 0, 0, 1, 12); P.cyl(1.0, 1.0, 0.6, 0x111111, -L / 2 + 9, H2 + 9.1, sv * 4.2, 0, 0, 0, 1, 12); P.cyl(0.95, 0.95, 0.3, 0xd8dde3, -L / 2 + 9, H2 + 6, sv * 4.2, 0, 0, 0, 1, 12); }   // exhaust stacks
+  const b1 = L / 2 - 1, bh = 6;
+  P.box(2.0, 0.5, 16, 0x2a2d31, b1 - 5, H2 + bh + 0.85, 0); for (let i = -3; i <= 3; i++) GL.box(0.5, 0.6, 1.2, 0xfff6d8, b1 - 4.2, H2 + bh + 1.0, i * 2.2);   // the light bar
+  for (const sv of [-1, 1]) GL.ball(0.5, 0xffa020, b1 - 8, H2 + bh + 1.2, sv * 8.6);   // amber beacons
+  // the name: big letters on both sides of the hall, above the windows
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
+  x.font = '800 92px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#16181b'; x.fillText('MEGA DOZER', 512, 68);
+  const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  for (const sv of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.5), mat); m.position.set(-4, H2 - 2.6, sv * (hw + 0.02)); m.rotation.y = sv > 0 ? 0 : Math.PI; g.add(m); }
 }
 // the base height: the highest ground under the tracks (so it never sinks into a hill), and it can only change slowly
 function fortGround(f, x, z, yaw) {
@@ -294,6 +372,7 @@ function fortGround(f, x, z, yaw) {
 }
 function placeFort(f) {
   f.g.position.set(f.x, f.baseY, f.z); f.g.rotation.set(0, f.yaw + Math.PI / 2, 0); f.g.visible = f.alive;
+  if (f.lift) { const Lf = f.lift, foot = fortWorld(f, Lf.u, 0), gy = Math.max(heightAt(foot.x, foot.z) - f.baseY, -1.5) + 0.25; Lf.g.position.y = Lf.ride ? lerp(gy, f.H1, smooth(0, 1, Lf.ride.k)) : Lf.g.position.y + (gy - Lf.g.position.y) * 0.2; Lf.ground = gy; }
   const R = f.ramp; if (!R) return;
   // swing the ramp so its foot sits on the ground behind the fort (it is the fort's own ground, so nobody has to jump to get on)
   const foot = fortWorld(f, -f.L / 2 + 0.6 - R.L * Math.cos(R.a), 0), gy = heightAt(foot.x, foot.z) - f.baseY;
@@ -325,7 +404,8 @@ function nearStation() {
     // or a building, is doing to the ramp)
     if (!f.fixed && player.pos.y < f.baseY + f.H1 - 1.2) {
       const l = fortLocal(f, player.pos.x, player.pos.z), du = Math.max(0, Math.abs(l.u) - f.L / 2), dv = Math.max(0, Math.abs(l.v) - f.B / 2);
-      if (Math.hypot(du, dv) < 4 && (du > 0 || dv > 0) && !gvehicles.some(v => v.alive && v.pos.distanceTo(player.pos) < 4.5)) return { f, s: f.boardSt || (f.boardSt = { kind: 'board', name: f.kind === 'dozer' ? 'Board the Mega Dozer' : 'Board the fortress', u: 0, v: 0, y: 0 }) };
+      const near = f.lift ? Math.hypot(l.u - f.lift.u, l.v) < 7 || Math.hypot(du, dv) < 4 : Math.hypot(du, dv) < 4;   // (the Mega Dozer: at its lift, or anywhere close beside it)
+      if (near && (du > 0 || dv > 0 || f.lift) && !player.dozerLift && !gvehicles.some(v => v.alive && v.pos.distanceTo(player.pos) < 4.5)) return { f, s: f.boardSt || (f.boardSt = { kind: 'board', name: f.kind === 'dozer' ? 'Ride the lift into the Mega Dozer' : 'Board the fortress', u: 0, v: 0, y: 0 }) };
     }
   }
   return null;
@@ -335,6 +415,10 @@ function fortKey(e) {
   if (player.fortSt) { leaveFortStation(); e.stopImmediatePropagation(); return; }
   const n = nearStation(); if (!n) return;
   e.stopImmediatePropagation();
+  if (n.s.kind === 'board' && n.f.lift) {   // the Mega Dozer: step onto the lift at the back and ride it up to the door
+    if (!n.f.lift.ride) { n.f.lift.ride = { k: 0 }; player.dozerLift = n.f; showMessage('Going up! The lift takes you to the Mega Dozer\'s lounge', 2.5); }
+    return;
+  }
   if (n.s.kind === 'board') {   // the boarding lift: into the hall, just inside the back door
     const w = fortWorld(n.f, -n.f.L / 2 + 5, 0); player.pos.set(w.x, n.f.baseY + n.f.H1 + 0.1, w.z); player.velY = 0; player.yaw = n.f.yaw;
     showMessage(n.f.kind === 'dozer' ? 'Aboard the Mega Dozer. The green lift takes you up to drive it' : 'Aboard. The green lift takes you up to drive it', 3);
@@ -419,7 +503,17 @@ function updateForts(dt) {
     placeFort(f);
     if (f.club) fortClubAnim(f, dt);
   }
+  dozerLiftRide(dt);
   fortPlayer(dt);
+}
+// riding the Mega Dozer's lift: you stand on the platform as it climbs, then step off into the hall
+function dozerLiftRide(dt) {
+  const f = player.dozerLift; if (!f) return;
+  const Lf = f.lift; if (!Lf || !Lf.ride || !f.alive || !player.alive) { if (Lf) Lf.ride = null; player.dozerLift = null; return; }
+  Lf.ride.k = Math.min(1, Lf.ride.k + dt / 2.2);
+  const p = fortWorld(f, Lf.u + 0.6, 0), y = f.baseY + lerp(Lf.ground || 0, f.H1, smooth(0, 1, Lf.ride.k));
+  player.pos.set(p.x, y + 0.05, p.z); player.velY = 0; if (player.vel) player.vel.set(0, 0, 0);
+  if (Lf.ride.k >= 1) { const w = fortWorld(f, -f.L / 2 + 5, 0); player.pos.set(w.x, f.baseY + f.H1 + 0.1, w.z); player.yaw = f.yaw; Lf.ride = null; player.dozerLift = null; showMessage('Welcome aboard the Mega Dozer! The green lift inside takes you up to drive it', 3); }
 }
 function fortDrive(f, dt) {
   let thr = 0, steer = 0;
@@ -589,7 +683,11 @@ function applyFortState(st) {
   });
 }
 let _liftSign = null;
-function liftSignMat() {   // "LIFT: UP TO DRIVE" in green letters
+function liftSignMat(kind) {   // "LIFT: UP TO DRIVE" (or "PRESS E TO BOARD") in green letters
+  if (kind === 'board') { if (liftSignMat.b) return liftSignMat.b; const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#0c1a14'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#39ff9a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116);
+    x.font = '600 50px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#7dffbe'; x.fillText('LIFT  \u25B2  PRESS E', 256, 66);
+    return (liftSignMat.b = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); }
   if (_liftSign) return _liftSign;
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
   x.fillStyle = '#0c1a14'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#39ff9a'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116);

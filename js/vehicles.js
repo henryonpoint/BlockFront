@@ -405,9 +405,18 @@ const _eE = new THREE.Euler();
 // the plane flies toward where you point the mouse: in the cockpit, in every dogfight view, and (with a mouse) in the outside view too.
 // Touch screens keep the stick in the outside view.
 function mouseFly() { return planeView === 'cockpit' || DOGFIGHT || !IS_TOUCH; }
+function planeAutopilot(pl) {   // level the wings, hold the heading, climb if the ground (or the sea) is close, ease down if very high
+  _eE.setFromQuaternion(pl.quat, 'YXZ'); const yaw = _eE.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  let g = Math.max(WATER_Y, skyAt(pl.pos.x, pl.pos.z)); for (const d of [30, 70, 130, 200]) g = Math.max(g, skyAt(pl.pos.x + fx * d, pl.pos.z + fz * d));
+  const clear = pl.pos.y - g;
+  if (pl.autoYaw === undefined || !pl._autoOn) pl.autoYaw = yaw; pl._autoOn = true;
+  if (airOutside(pl.pos.x + fx * 150, pl.pos.z + fz * 150)) pl.autoYaw = Math.atan2(pl.pos.x, pl.pos.z);   // turn back towards the middle before the edge
+  pl.aimYaw = pl.autoYaw; pl.aimPitch = clear < 50 ? 0.45 : clear < 110 ? 0.18 : clear > 260 ? -0.08 : 0.03;
+}
 function easyFly(pl, dt) {
+  if (!pl.auto) pl._autoOn = false;
   // keys nudge where you are aiming, so they work alongside the mouse
-  const pitchIn = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0), turnIn = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 0.5;
+  const pitchIn = pl.auto ? 0 : (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0), turnIn = pl.auto ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 0.5;
   if (pl.aimYaw === undefined) { _eE.setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = _eE.y; pl.aimPitch = _eE.x; }
   pl.aimYaw -= turnIn * 0.9 * dt; pl.aimPitch = clamp(pl.aimPitch + pitchIn * 0.7 * dt, -0.9, 0.9);
   _eE.setFromQuaternion(pl.quat, 'YXZ');
@@ -447,9 +456,12 @@ function easyFly(pl, dt) {
 function updatePlayerPlane(pl, dt) {
   const up = keys.ShiftLeft || keys.ShiftRight || keys.ArrowUp, down = keys.KeyC || keys.ArrowDown;
   pl.throttle = clamp(pl.throttle + ((up ? 1 : 0) - (down ? 1 : 0)) * dt * 0.7, 0, 1);
-  const pitchIn = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
-  const rollIn = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  const yawIn = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
+  // riding a guided missile: the plane flies itself until you come back (it holds its heading and keeps well clear of the ground)
+  const auto = pl.auto = !!(typeof MC !== 'undefined' && MC && pl.pilot === player && !pl.onGround && pl.kind !== 'starfighter' && pl.kind !== 'shuttle');
+  if (auto) { pl.throttle = Math.max(pl.throttle, 0.75); planeAutopilot(pl); }
+  const pitchIn = auto ? 0 : (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+  const rollIn = auto ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const yawIn = auto ? 0 : (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
   pl.inP = lerp(pl.inP, pitchIn, Math.min(1, dt * 5)); pl.inR = lerp(pl.inR, rollIn, Math.min(1, dt * 5)); pl.inY = lerp(pl.inY, yawIn, Math.min(1, dt * 5));
   const fwd = planeFwd(pl);
   // afterburner (modern jets): keep holding Shift at full throttle; it uses a boost bar that fills back up
@@ -487,7 +499,7 @@ function updatePlayerPlane(pl, dt) {
     pl.pos.y = planeGroundH(pl.pos.x, pl.pos.z) + 1.6;
     if (pl.speed > 24 && (pitchIn > 0 || (mouseFly() && pl.aimPitch > 0.12))) { pl.onGround = false; pl.aimPitch = Math.max(pl.aimPitch || 0, 0.25); pl.quat.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, 0, 0))); pl.pos.y += 0.5; }
     for (const o of nearbyColliders(pl.pos.x, pl.pos.z)) if (o.kind === 'box' && pl.pos.x > o.minX - 1 && pl.pos.x < o.maxX + 1 && pl.pos.z > o.minZ - 1 && pl.pos.z < o.maxZ + 1 && pl.pos.y - 1.5 < o.maxY && (o.minY === undefined || pl.pos.y + 1.5 > o.minY)) { if (pl.speed > 15) { destroyPlane(pl, null); return; } pl.speed = 0; }
-  } else if (mouseFly()) {   // point-where-you-want-to-go flying with the mouse
+  } else if (mouseFly() || auto) {   // point-where-you-want-to-go flying with the mouse (the autopilot flies this way too)
     easyFly(pl, dt);
     if (!planeGroundCheck(pl)) return;
   } else {
@@ -519,7 +531,7 @@ function updatePlayerPlane(pl, dt) {
   if ((mouse.right || keys.KeyX) && !pl.onGround) { if (jet) planeMissile(pl); else planeBomb(pl, player); }
   }   // modern fighters fire guided missiles
   planeTick(pl, dt);
-  if (planeView === 'cockpit' && typeof cockpitCamera === 'function') cockpitCamera(pl);
+  if (planeView === 'cockpit' && typeof cockpitCamera === 'function' && !(pl.model.shuttle && (pl.model.shuttle.armMode || pl.model.shuttle.open > 0.02))) cockpitCamera(pl);   // (the shuttle's arm mode has its own camera)
 }
 
 // ----- the Harrier's hover: its nozzles swing down and it hangs in the air like a helicopter -----

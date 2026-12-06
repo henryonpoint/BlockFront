@@ -87,6 +87,15 @@ function lCabMats() {
   const glass = new THREE.MeshBasicMaterial({ color: 0x7fc8ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false });
   return (_lCabMats = { shell, white, dark, glow, glow2, holo, glass });
 }
+let _lStars = null;
+function lStarMat() {   // a patch of starry sky for the windows; its texture slides along while you fly
+  if (_lStars) return _lStars;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#020409'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(255,255,255,${0.35 + Math.random() * 0.65})`; const s = Math.random() < 0.12 ? 2 : 1; x.fillRect(Math.random() * 256, Math.random() * 256, s, s); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return (_lStars = new THREE.MeshBasicMaterial({ map: t }));
+}
 function lCabin() {
   const M = lCabMats(), c = new THREE.Group(), R0 = 1.4, cy = 0.2;
   const add = (geo, mat, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); c.add(o); return o; };
@@ -117,14 +126,40 @@ function lCabin() {
     const seat = add(new THREE.SphereGeometry(0.42, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), M.white, 0.1, -0.3, z, 0, 0, Math.PI / 2 - 0.25); seat.scale.set(1, 1.25, 0.9);
     add(new THREE.TorusGeometry(0.4, 0.02, 6, 24), M.glow, 0.06, -0.25, z, 0, Math.PI / 2, 0);
   }
-  // a wall panel each side with a glowing screen
-  for (const sd of [-1, 1]) add(new THREE.PlaneGeometry(1.2, 0.45), M.holo, 1.7, 0.45, sd * (R0 - 0.12), 0, sd > 0 ? Math.PI : 0, 0);
+  // round windows down both walls, looking out at the stars (the stars stream past once you are moving)
+  const ring = new THREE.TorusGeometry(0.3, 0.05, 8, 24), disc = new THREE.CircleGeometry(0.29, 24);
+  for (const sd of [-1, 1]) for (const a of [0.22, -0.42]) for (let i = 0; i < 5; i++) {
+    const x = -1.6 + i * 0.95, y = cy + Math.sin(a) * (R0 - 0.06), z = sd * Math.cos(a) * (R0 - 0.06);
+    const w = add(disc, lStarMat(), x, y, z); w.lookAt(x, cy, 0); const r = add(ring, M.white, x, y, z); r.lookAt(x, cy, 0); const r2 = add(new THREE.TorusGeometry(0.255, 0.012, 6, 24), M.glow, x, y, z); r2.lookAt(x, cy, 0);
+  }
   return c;
 }
 
+// the escape pod: a white and orange capsule with a big glass dome at the front and two rows of round windows down
+// each side (glowing a little from the cabin lights), a thruster ring at the back and small fins. Built along +x.
+let _podGeo = null, _podGlow = null;
+function escapePodGeo() {
+  if (_podGeo) return _podGeo;
+  const P = new Part(), G = new Part(), RZ = Math.PI / 2, WH = 0xf2f4f7, OR = 0xf07a22, DK = 0x22262c;
+  P.cyl(1.65, 1.65, 6.2, WH, -0.1, 0, 0, 0, 0, RZ, 1, 28);                                                  // the hull
+  P.cyl(1.68, 1.68, 0.7, OR, -2.4, 0, 0, 0, 0, RZ, 1, 28); P.cyl(1.68, 1.68, 0.35, OR, 1.9, 0, 0, 0, 0, RZ, 1, 28);   // orange bands
+  P.add(new THREE.SphereGeometry(1.65, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), 0x1d3a52, 3.0, 0, 0, 0, 0, -RZ);   // the glass dome at the front
+  P.cyl(1.72, 1.72, 0.3, WH, 3.0, 0, 0, 0, 0, RZ, 1, 28);                                                   // its white frame ring
+  for (const a of [0.55, 1.57, 2.6]) P.box(1.7, 0.14, 0.14, WH, 3.7, Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0, 0, 0);   // frame ribs over the dome
+  P.cyl(1.65, 1.05, 1.3, WH, -3.85, 0, 0, 0, 0, RZ, 1, 28);                                                 // the tapered back
+  P.cyl(0.95, 1.25, 0.9, DK, -4.9, 0, 0, 0, 0, RZ, 1, 20); G.cyl(0.8, 0.8, 0.05, 0x8fd8ff, -5.36, 0, 0, 0, 0, RZ, 1, 20);   // the thruster ring
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; P.box(1.6, 0.12, 0.9, OR, -3.6, Math.cos(a) * 1.75, Math.sin(a) * 1.75, a, 0, 0); }   // fins
+  // two rows of round windows down each side, each with a white rim and a faint cabin glow
+  for (const sd of [-1, 1]) for (const a of [0.22, -0.42]) for (let i = 0; i < 5; i++) {
+    const x = -1.6 + i * 0.95, y = Math.sin(a) * 1.66, z = sd * Math.cos(a) * 1.66, rx = sd * (Math.PI / 2 - a);
+    P.cyl(0.36, 0.36, 0.1, WH, x, y, z, rx, 0, 0, 1, 16); G.cyl(0.27, 0.27, 0.11, 0x6ac8ff, x, y * 1.006, z * 1.006, rx, 0, 0, 1, 16);
+  }
+  for (const sd of [-1, 1]) { P.box(2.2, 0.1, 0.1, 0xc0c4ca, 0.4, 1.7, sd * 0.5); P.box(0.4, 0.4, 0.4, DK, -1.0, sd * 1.6, 0); }   // a grab rail, thruster quads
+  _podGlow = G.build(); return (_podGeo = P.build());
+}
 function lShuttle(R) {
-  const g = new THREE.Group(), m = new THREE.Mesh(moonShuttleGeo(), VEH_MAT); m.scale.setScalar(1.5); m.castShadow = true; g.add(m);
-  const fl = new THREE.Mesh(new THREE.ConeGeometry(1.0, 7, 12), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); fl.rotation.z = Math.PI / 2; fl.position.x = -8.5; fl.visible = false; g.add(fl);
+  const g = new THREE.Group(), m = new THREE.Mesh(escapePodGeo(), VEH_MAT); m.castShadow = true; g.add(m); m.add(new THREE.Mesh(_podGlow, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  const fl = new THREE.Mesh(new THREE.ConeGeometry(1.0, 7, 12), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); fl.rotation.z = Math.PI / 2; fl.position.x = -8.8; fl.visible = false; g.add(fl);
   // the cabin: a rounded white capsule with glowing rings, a round front window, holo screens and pod seats
   const cab = lCabin(); cab.visible = false; g.add(cab);
   g.userData.kept = true; scene.add(g);
@@ -185,6 +220,7 @@ function lWakeSpot() {   // somewhere friendly, at random
   return spots[Math.floor(Math.random() * spots.length)];
 }
 function updateMoonLaunch(dt) {
+  updateSpaceFloat(dt);
   if (!LRAILS.length) return;
   if (!_lPrompt) { _lPrompt = document.createElement('div'); _lPrompt.style.cssText = 'position:fixed;left:50%;bottom:28%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(8,14,22,.78);color:#bfefff;font:600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;border:1px solid rgba(90,208,255,.6);pointer-events:none;z-index:6;display:none'; document.body.appendChild(_lPrompt); addEventListener('keydown', lKey, true); }
   const near = !player.launchRide && playing && player.alive && !player.gv && !player.vehicle ? lBoard() : null;
@@ -219,6 +255,7 @@ function updateMoonLaunch(dt) {
 function lRide(S, dt) {
   const R = S.R;
   if (S.cab.userData.spin) S.cab.userData.spin.rotation.y += dt * 2.5;
+  if (_lStars) _lStars.map.offset.x -= dt * Math.min(3, S.v / 120);
   vmHolder.visible = false;
   const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(S.g.quaternion), eye = new THREE.Vector3(1.7, 0.3, 0).applyQuaternion(S.g.quaternion).add(S.g.position);
   player.pos.set(eye.x, eye.y - 1.6, eye.z); player.velY = 0;
@@ -234,15 +271,99 @@ function lRide(S, dt) {
       O.style.background = k < 0.85 ? O.style.background : 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(230,245,255,1) 100%)';
       camShake = Math.max(camShake, 0.03 + k * 0.05);
     }
-    if (k >= 1) {   // white out... and wake up somewhere on the Moon
+    if (k >= 1) {   // white out... and you are floating alone in deep space for a while
       const W = lWarp(); W.m.visible = false; S.cab.visible = false; scene.remove(S.g); R.out.splice(R.out.indexOf(S), 1);
-      player.launchRide = null; player.protUntil = simTime + 3;
+      player.launchRide = null; spaceFloatStart(); return;
+    }
+  }
+}
+function lWakeUp() {   // ...and wake up somewhere on the Moon
+      const O = lOverlay(); player.protUntil = simTime + 3;
       const w = lWakeSpot(); const gy = w.y !== undefined ? w.y : heightAt(w.x, w.z) + 0.1;
       player.pos.set(w.x, gy, w.z); player.velY = 0; vmHolder.visible = true;
       O.style.background = 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(230,245,255,1) 100%)'; O.style.opacity = '1';
-      O.style.transition = 'opacity 2.2s ease-out'; requestAnimationFrame(() => { O.style.opacity = '0'; });
+      O.style.transition = 'opacity 2.2s ease-out'; setTimeout(() => { O.style.opacity = '0'; }, 40);
       setTimeout(() => { O.style.transition = ''; O.style.background = 'radial-gradient(circle at 50% 50%, rgba(220,245,255,0.0) 0%, rgba(120,190,255,0.25) 55%, rgba(10,20,60,0.85) 100%)'; }, 2400);
       showMessage(`...you wake up at ${w.name}. Where did the time go?`, 4);
-    }
-  }
+}
+
+// ---------- floating in deep space ----------
+// After the jump you drift alone in black space for 90 seconds: stars all round, the Earth and the Moon far away, the
+// empty escape pod tumbling off into the dark, a few rocks drifting by. You can't do anything but look round and drift
+// (W/A/S/D to push yourself along, Space and C up and down, the mouse to look). Then the white-out, and you wake up
+// somewhere on the Moon. (Nobody can hurt you out here, and you are not on the battlefield.)
+const SPACEF = { on: false, t: 0, scene: null, pos: new THREE.Vector3(), vel: new THREE.Vector3(), pod: null, rocks: [], hud: null };
+const SPACE_FLOAT_TIME = 90;
+function spaceScene() {
+  if (SPACEF.scene) return SPACEF.scene;
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x000000);
+  sc.add(new THREE.AmbientLight(0x404650, 0.9)); const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(400, 200, 300); sc.add(sun);
+  // stars: thousands of points on a huge sphere, a few brighter ones, and the glow of the Milky Way as a band
+  const N = 4000, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, band = Math.random() < 0.35, r = 1800, y = band ? (Math.random() - 0.5) * 0.25 : u, q = Math.sqrt(1 - y * y); pos.set([Math.cos(a) * q * r, y * r, Math.sin(a) * q * r], i * 3); const b = 0.5 + Math.random() * 0.5, tint = Math.random(); col.set([b * (tint > 0.85 ? 1 : 0.9), b * 0.95, b * (tint < 0.15 ? 1 : 0.92)], i * 3); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false })); stars.frustumCulled = false; sc.add(stars); SPACEF.stars = stars;
+  // the Earth: blue oceans, green and brown land, white cloud swirls; lit from one side
+  const ec = document.createElement('canvas'); ec.width = 512; ec.height = 256; const ex = ec.getContext('2d');
+  ex.fillStyle = '#1d4f9a'; ex.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 18; i++) { ex.fillStyle = i % 3 ? '#3f7d3a' : '#8a7a4a'; ex.beginPath(); ex.ellipse(Math.random() * 512, 40 + Math.random() * 176, 20 + Math.random() * 50, 12 + Math.random() * 30, Math.random() * 3, 0, Math.PI * 2); ex.fill(); }
+  ex.fillStyle = '#f2f6fa'; ex.fillRect(0, 0, 512, 16); ex.fillRect(0, 240, 512, 16);
+  for (let i = 0; i < 40; i++) { ex.fillStyle = 'rgba(255,255,255,0.55)'; ex.beginPath(); ex.ellipse(Math.random() * 512, Math.random() * 256, 16 + Math.random() * 40, 4 + Math.random() * 8, Math.random() * 3, 0, Math.PI * 2); ex.fill(); }
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(140, 40, 24), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(ec) })); earth.position.set(-500, 180, -900); sc.add(earth); SPACEF.earth = earth;
+  const atm = new THREE.Mesh(new THREE.SphereGeometry(148, 40, 24), new THREE.MeshBasicMaterial({ color: 0x6ab4ff, transparent: true, opacity: 0.18, side: THREE.BackSide })); atm.position.copy(earth.position); sc.add(atm);
+  // the Moon: big and grey below and behind you, with dark seas and craters
+  const mc = document.createElement('canvas'); mc.width = 512; mc.height = 256; const mx = mc.getContext('2d');
+  mx.fillStyle = '#a8a8a4'; mx.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 14; i++) { mx.fillStyle = 'rgba(70,72,76,0.45)'; mx.beginPath(); mx.ellipse(Math.random() * 512, Math.random() * 256, 20 + Math.random() * 60, 14 + Math.random() * 40, Math.random() * 3, 0, Math.PI * 2); mx.fill(); }
+  for (let i = 0; i < 220; i++) { const x = Math.random() * 512, y = Math.random() * 256, r = 1 + Math.random() * 7; mx.strokeStyle = 'rgba(60,60,60,0.5)'; mx.lineWidth = 1; mx.beginPath(); mx.arc(x, y, r, 0, Math.PI * 2); mx.stroke(); }
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 28), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(mc) })); moon.position.set(300, -700, 500); sc.add(moon); SPACEF.moon = moon;
+  // the Sun: a white-hot disc with a glow
+  const sunG = new THREE.Mesh(new THREE.SphereGeometry(30, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfffbe8 })); sunG.position.set(1200, 600, 900); sc.add(sunG);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(70, 20, 12), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.18 })); halo.position.copy(sunG.position); sc.add(halo);
+  // the empty escape pod, drifting off and tumbling slowly
+  const pod = new THREE.Group(); const pm = new THREE.Mesh(escapePodGeo(), VEH_MAT); pod.add(pm); pm.add(new THREE.Mesh(_podGlow, new THREE.MeshBasicMaterial({ vertexColors: true }))); sc.add(pod); SPACEF.pod = pod;
+  // a few rocks drifting nearby, so you can see yourself move
+  const rg = new THREE.DodecahedronGeometry(1, 0), rm = new THREE.MeshLambertMaterial({ color: 0x8a8680 });
+  for (let i = 0; i < 26; i++) { const r = new THREE.Mesh(rg, rm); r.scale.set(0.4 + Math.random() * 1.8, 0.3 + Math.random() * 1.4, 0.4 + Math.random() * 1.6); r.position.set((Math.random() - 0.5) * 120, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 120); r.userData.spin = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.4); r.userData.v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.6); sc.add(r); SPACEF.rocks.push(r); }
+  return (SPACEF.scene = sc);
+}
+function spaceFloatStart() {
+  spaceScene(); SPACEF.on = true; SPACEF.t = SPACE_FLOAT_TIME; SPACEF.pos.set(0, 0, 0); SPACEF.vel.set(0.4, 0.05, -0.2);
+  SPACEF.pod.position.set(6, -1, -10); SPACEF.pod.rotation.set(0.3, 0.6, 0.1); SPACEF.podV = new THREE.Vector3(1.2, -0.25, -2.0);
+  player.protUntil = simTime + 999; vmHolder.visible = false;
+  const O = lOverlay(); O.style.transition = 'opacity 2.5s ease-out'; O.style.background = 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(230,245,255,1) 100%)'; O.style.opacity = '1'; setTimeout(() => { O.style.opacity = '0'; }, 40);
+  setTimeout(() => { O.style.transition = ''; O.style.background = 'radial-gradient(circle at 50% 50%, rgba(220,245,255,0.0) 0%, rgba(120,190,255,0.25) 55%, rgba(10,20,60,0.85) 100%)'; }, 2600);
+  showMessage('...the escape pod is gone. You are floating alone in deep space', 5);
+  if (typeof tn === 'function' && typeof actx !== 'undefined' && actx) tn('sine', 55, 52, 6, 0.05);
+}
+function updateSpaceFloat(dt) {
+  if (!SPACEF.on) return;
+  if (!player.alive || !started) { spaceFloatEnd(false); return; }
+  SPACEF.t -= dt;
+  // drifting: the keys give gentle pushes, and you keep moving (there is nothing to stop you out here)
+  const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), r = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  const push = new THREE.Vector3().addScaledVector(f, (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)).addScaledVector(r, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)); push.y = (keys.Space ? 1 : 0) - (keys.KeyC ? 1 : 0);
+  SPACEF.vel.addScaledVector(push, dt * 1.6); if (SPACEF.vel.length() > 6) SPACEF.vel.setLength(6);
+  SPACEF.pos.addScaledVector(SPACEF.vel, dt);
+  if (SPACEF.pos.length() > 90) SPACEF.vel.addScaledVector(SPACEF.pos, -dt * 0.02);   // (a very gentle pull back, so you stay among the rocks)
+  SPACEF.pod.position.addScaledVector(SPACEF.podV, dt); SPACEF.pod.rotation.x += dt * 0.12; SPACEF.pod.rotation.z += dt * 0.07;
+  for (const k of SPACEF.rocks) { k.position.addScaledVector(k.userData.v, dt); k.rotation.x += k.userData.spin.x * dt; k.rotation.y += k.userData.spin.y * dt; k.rotation.z += k.userData.spin.z * dt; }
+  SPACEF.earth.rotation.y += dt * 0.01; SPACEF.moon.rotation.y += dt * 0.003;
+  // your body stays out of the battle: tucked away high above the map while you are gone
+  player.pos.set(0, 4000, 0); player.velY = 0; if (player.vel) player.vel.set(0, 0, 0); vmHolder.visible = false;
+  // the slow tumble of floating free: the view rolls a little
+  SPACEF.roll = Math.sin((SPACE_FLOAT_TIME - SPACEF.t) * 0.23) * 0.12;
+  if (!SPACEF.hud) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(0,0,0,.45);color:#dfefff;font:500 15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;pointer-events:none;z-index:6;text-align:center'; document.body.appendChild(d); SPACEF.hud = d; }
+  SPACEF.hud.style.display = 'block';
+  SPACEF.hud.innerHTML = `Floating in deep space &nbsp; <b>${Math.max(0, Math.ceil(SPACEF.t))} s</b><br><span style="opacity:.75;font-size:13px">W A S D to drift, Space and C up and down, the mouse to look around</span>`;
+  if (SPACEF.t <= 0) spaceFloatEnd(true);
+}
+function spaceFloatCamera() {   // called just before drawing: put the camera where you float
+  camera.position.copy(SPACEF.pos); camera.rotation.set(player.pitch, player.yaw, SPACEF.roll || 0);
+  SPACEF.stars.position.copy(camera.position);
+  const fov = SET.fov || 75; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = fov; camera.updateProjectionMatrix(); }
+}
+function spaceFloatEnd(wake) {
+  SPACEF.on = false; if (SPACEF.hud) SPACEF.hud.style.display = 'none';
+  if (wake) lWakeUp(); else { player.protUntil = simTime + 3; vmHolder.visible = true; }
 }

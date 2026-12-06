@@ -3,6 +3,9 @@
 // piers. Everything you can walk on is a deck or a pier, 12 m above the water: step off the edge and you are swimming.
 // Jets and helicopters fly from the carriers, boats wait at a floating dock off each one, and a destroyer and a submarine
 // lie further out. Rain, a dark sky, and lightning.
+// Every platform stands on tall steel legs with cross bracing, its deck a slab you can see under, and the piers run on
+// trestles over open water. A tall tower (the Spire) rises from the middle platform and a lift tower stands on each
+// carrier: ride a lift up and zip line down to the other platforms. Jet skis and jet boats wait by the docks.
 const REEFC = { flames: [], rain: null, flashT: 6, flash: 0, thunderT: -1, base: null };
 const REEF_RECTS = REEF ? [
   { x: 0, z: 330, hw: 100, hd: 23.34, carrier: 'blue' }, { x: 0, z: -330, hw: 100, hd: 23.34, carrier: 'red' },
@@ -142,6 +145,7 @@ function buildReefBase(team) {
   const fl = addMesh(new THREE.BoxGeometry(3.2, 2, 0.06), new THREE.MeshLambertMaterial({ color: band }), s * 12 + 1.7, RY + 27, s * 350.6); fl.userData.static = false; baseFlags.push(fl);
 }
 function buildReefExtras() {
+  reefSeeThrough(); buildReefJackets(); buildReefZips();
   // the four platforms on the long piers
   reefSite(K => rigSide(K, PD.A, -1, 11, true)); reefSite(K => rigSide(K, PD.B, 1, 23, false)); reefSite(K => rigSide(K, PD.D, -1, 37, false)); reefSite(K => rigSide(K, PD.E, 1, 41, true));
   // the middle platform: the drilling tower on its raised drill floor, two crew blocks, cranes, a flare
@@ -175,10 +179,15 @@ function buildReefVehicles() {
     makeGV('buggy', t, -s * 14, s * 310, yaw); makeGV('bike', t, -s * 22, s * 309.5, yaw); makeGV('bike', t, s * 94, s * 326, yaw);
     makeGV('boat', t, -s * 40 + 19, s * 64, 0, WATER_Y);   // one in the harbour inside the piers on this team's side
     for (const [u, v] of [[154, 19], [166, 19], [166, -19]]) makeGV('boat', t, s * u, s * 320 + v, s > 0 ? Math.PI / 2 : -Math.PI / 2, WATER_Y);
+    // jet skis and a jet boat at the dock, and a jet ski in the harbour
+    for (const [u, v] of [[150, 30], [158, 31], [178, -27]]) makeGV('jetski', t, s * u, s * 320 + s * v, s > 0 ? Math.PI / 2 : -Math.PI / 2, WATER_Y);
+    makeGV('jetboat', t, s * 182, s * 320, s > 0 ? -Math.PI / 2 : Math.PI / 2, WATER_Y);
+    makeGV('jetski', t, -s * 40 + 30, s * 56, 0, WATER_Y); makeGV('jetboat', t, s * 40 - 22, s * 64, 0, WATER_Y);
   }
 }
 // rain round the camera, the flames on the flare booms, and lightning with thunder a moment after
 function updateReef(dt) {
+  updateReefZips(dt);
   const R = REEFC.rain;
   if (R) { const a = R.geometry.attributes.position.array, c = camera.position; for (let i = 0; i < a.length; i += 6) { let x = a[i], y = a[i + 1] - dt * 34, z = a[i + 2]; x += dt * 5; if (y < c.y - 12) y += 44; if (y > c.y + 34) y -= 44; if (x < c.x - 40) x += 80; if (x > c.x + 40) x -= 80; if (z < c.z - 40) z += 80; if (z > c.z + 40) z -= 80; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = x + 0.25; a[i + 4] = y - 1.5; a[i + 5] = z; } R.geometry.attributes.position.needsUpdate = true; }
   const t = simTime; REEFC.flames.forEach((f, i) => { const k = 0.85 + 0.2 * Math.sin(t * 11 + i * 2.1) + 0.12 * Math.sin(t * 23.7 + i); f.scale.set(0.9 + 0.15 * Math.sin(t * 7 + i), k, 0.9 + 0.15 * Math.cos(t * 9 + i)); });
@@ -187,3 +196,189 @@ function updateReef(dt) {
   if (REEFC.flash > 0) { REEFC.flash -= dt; const k = REEFC.flash > 0.3 || (REEFC.flash < 0.2 && REEFC.flash > 0.1) ? 1 : 0; hemiLight.intensity = REEFC.hemi0 * (1 + 2.6 * k); sunLight.intensity = REEFC.sun0 * (1 + 1.5 * k); if (REEFC.flash <= 0) { hemiLight.intensity = REEFC.hemi0; sunLight.intensity = REEFC.sun0; } }
   if (REEFC.thunderT > 0) { REEFC.thunderT -= dt; if (REEFC.thunderT <= 0 && typeof tn === 'function' && typeof actx !== 'undefined' && actx) { tn('sine', 62, 28, 2.6, 0.3); if (typeof nz === 'function') { nz('lowpass', 260, 2.4, 0.35); nz('lowpass', 900, 0.35, 0.2); } } }
 }
+
+// ---------- a rig you can see under ----------
+// The ground under the decks used to be drawn as solid walls down to the sea bed, so the platforms looked like land.
+// Now only the walkable surfaces are drawn (decks, piers, ramps, docks); the walls between them and the sea bed are
+// cut away, and each platform gets a steel slab, legs and bracing underneath instead.
+function reefSeeThrough() {
+  if (!terrainMesh) return;
+  const P = terrainMesh.geometry.attributes.position, a = new Float32Array(P.count);
+  for (let i = 0; i < P.count; i++) a[i] = P.getY(i) > -5 ? 1 : 0;   // decks, piers, ramps and docks stay; the sea bed and the walls go
+  const attr = new THREE.BufferAttribute(a, 1), mat = terrainMesh.material;
+  scene.traverse(o => { if (o.isMesh && o.material === mat && o.geometry.attributes.position === P) o.geometry.setAttribute('ralpha', attr); });
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute float ralpha;\nvarying float vRA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRA = ralpha;');
+    sh.fragmentShader = 'varying float vRA;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vRA < 0.97) discard;');
+  };
+  mat.needsUpdate = true;
+}
+function buildReefJackets() {
+  reefSite(K => {
+    const P = K.P, SL = 0x3a4048, LEG = 0xd9a81e, SPL = 0x2a3a30;
+    const leg = (x, z, r, top) => { P.cyl(r, r * 1.1, top + 3, LEG, x, (top - 3) / 2, z, 0, 0, 0, 1, 12); P.cyl(r * 1.15, r * 1.15, 4.2, SPL, x, 0.3, z, 0, 0, 0, 1, 12); };   // yellow legs, dark and weedy at the waterline
+    for (const r of REEF_RECTS) {
+      if (r.carrier) continue;
+      const x = r.x, z = r.z, hw = r.hw, hd = r.hd, top = RY - 2.4;
+      P.box(hw * 2, 2.4, hd * 2, SL, x, RY - 1.25, z);                                                        // the deck slab
+      P.box(hw * 2 - 4, 0.3, hd * 2 - 4, 0x59626b, x, RY - 6.2, z);                                          // the cellar deck, a grating hung underneath
+      for (const sv of [-1, 1]) for (let u = -hw + 3; u < hw - 2; u += 5) P.cyl(0.25, 0.25, 3.8, RC.steel, x + u, RY - 4.3, z + sv * (hd - 2.2));   // its hangers
+      const lx = [-hw + 3.5, hw - 3.5].concat(hw > 25 ? [0] : []), lz = [-hd + 3.5, hd - 3.5].concat(hd > 25 ? [0] : []);
+      for (const a of lx) for (const b of lz) if (Math.abs(a) > 1 || Math.abs(b) > 1) leg(x + a, z + b, hw > 30 ? 2.0 : 1.7, top);
+      // cross bracing on the four faces, and two rings of horizontal braces
+      for (const sv of [-1, 1]) for (let i = 0; i < lx.length - 1 || (i === 0 && lx.length === 2); i++) { const xs = lx.slice().sort((p, q) => p - q), a = xs[i], b = xs[i + 1]; if (b === undefined) break;
+        const zz = z + sv * (hd - 3.5); K.beam(RV(x + a, 1.5, zz), RV(x + b, top - 1, zz), 0.55, LEG); K.beam(RV(x + b, 1.5, zz), RV(x + a, top - 1, zz), 0.55, LEG);
+        for (const y of [1.5, top - 1]) K.beam(RV(x + a, y, zz), RV(x + b, y, zz), 0.5, LEG); }
+      for (const sv of [-1, 1]) for (let i = 0; i < lz.length - 1; i++) { const zs = lz.slice().sort((p, q) => p - q), a = zs[i], b = zs[i + 1];
+        const xx = x + sv * (hw - 3.5); K.beam(RV(xx, 1.5, z + a), RV(xx, top - 1, z + b), 0.55, LEG); K.beam(RV(xx, 1.5, z + b), RV(xx, top - 1, z + a), 0.55, LEG);
+        for (const y of [1.5, top - 1]) K.beam(RV(xx, y, z + a), RV(xx, y, z + b), 0.5, LEG); }
+      for (let k = 0; k < 4; k++) { const g = new THREE.CylinderGeometry(0.4, 0.4, hw * 1.6, 8); g.rotateZ(Math.PI / 2); P.add(g, k % 2 ? RC.rust : RC.grey, x, RY - 3.6, z - hd * 0.5 + k * hd * 0.33); }   // pipes under the deck
+      for (let k = 0; k < 3; k++) P.cyl(0.4, 0.4, RY + 2, RC.rust, x + hw * 0.4 - k * 1.2, RY / 2 - 1.5, z + hd - 6, 0, 0, 0, 1, 8);   // risers down into the sea
+    }
+    // the piers: a slab on trestles over the water
+    for (const [a, b] of PATHS) {
+      const L = Math.hypot(b.x - a.x, b.z - a.z); if (L < 1) continue; const yaw = Math.atan2(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, px = uz, pz = -ux;
+      P.box(13.38, 1.8, L, 0x4a5058, (a.x + b.x) / 2, RY - 0.95, (a.z + b.z) / 2, 0, yaw, 0);
+      for (let t = 10; t < L - 6; t += 22) {
+        const cx = a.x + ux * t, cz = a.z + uz * t; if (reefRect(cx, cz)) continue;
+        for (const o of [-5, 5]) leg(cx + px * o, cz + pz * o, 0.8, RY - 1.8);
+        K.beam(RV(cx - px * 5, 1, cz - pz * 5), RV(cx + px * 5, RY - 2.6, cz + pz * 5), 0.35, LEG); K.beam(RV(cx + px * 5, 1, cz + pz * 5), RV(cx - px * 5, RY - 2.6, cz - pz * 5), 0.35, LEG);
+        P.box(12, 0.7, 1.2, 0x2f353b, cx, RY - 2.2, cz, 0, yaw, 0);
+      }
+    }
+    // the ramps down to the floating docks, and the docks' pontoons
+    for (const R of REEF_RAMPS) {
+      const yaw = Math.atan2(R.dx, R.dz), L = Math.hypot(46, RY - 0.5), ang = Math.atan2(RY - 0.5, 46);
+      const g = new THREE.BoxGeometry(10.2, 0.8, L); g.rotateX(ang); g.rotateY(yaw); P.add(g, 0x4a5058, R.x + R.dx * 23, (RY + 0.5) / 2 - 0.5, R.z + R.dz * 23);
+      for (const t of [14, 30]) { const y = lerp(RY, 0.5, t / 46); for (const o of [-4.5, 4.5]) leg(R.x + R.dx * t + R.dz * o, R.z + R.dz * t - R.dx * o, 0.5, y - 0.9); }
+      P.box(R.dx ? 28 : 26.8, 1.5, R.dx ? 26.8 : 28, 0x6a5a44, R.x + R.dx * 60, -0.36, R.z + R.dz * 60);
+    }
+  });
+}
+
+// ---------- towers, lifts and zip lines ----------
+const REEF_TOWERS = [], REEF_ZIPS = [];
+let _rzPrompt = null, _rzTrolley = null;
+function reefTower(K, x, z, H, w) {   // a tall lattice tower with a railed deck on top, a lift shaft up its middle and warning lights
+  const y0 = RY, top = y0 + H;
+  rigTower(K, x, z, w, H, RC.grey, y0);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.circ(x + sx * w / 2 * 0.92, z + sz * w / 2 * 0.92, 0.45, top);   // the legs stop you walking through them
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.P.box(0.25, H, 0.25, RC.yellow, x + sx * 1.6, y0 + H / 2, z + sz * 1.6);   // the lift shaft's guide rails
+  K.box(x, top, z, 12, 0.6, 12, RC.grey); K.P.box(12.2, 0.12, 12.2, RC.yellow, x, top + 0.62, z);   // the deck on top
+  for (const sv of [-1, 1]) { K.box(x, top + 0.6, z + sv * 5.9, 12, 1.1, 0.2, RC.yellow); K.box(x + sv * 5.9, top + 0.6, z, 0.2, 1.1, 12, RC.yellow); }   // its rails
+  K.P.box(4.6, 3.2, 4.6, RC.white, x, top + 0.6 + 1.6, z); K.P.box(4.7, 0.3, 4.7, RC.red, x, top + 3.95, z);   // the lift house
+  K.P.cyl(0.12, 0.12, 8, RC.dark, x + 2, top + 8, z + 2); K.P.ball(0.6, RC.red, x + 2, top + 12.3, z + 2);
+  for (const [sx, sz] of [[-1, -1], [1, 1]]) K.P.ball(0.4, 0xff3a2a, x + sx * 5.9, top + 2.2, z + sz * 5.9);
+  K.P.cyl(1.8, 1.8, 0.1, 0x3fdf7a, x, y0 + 0.06, z, 0, 0, 0, 1, 20);   // a green lift pad at the bottom
+  return { x, z, y0, top: top + 0.6, H };
+}
+function buildReefZips() {
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
+  reefSite(K => {
+    const spire = reefTower(K, -16, -9, 60, 9.5); spire.name = 'the Spire'; REEF_TOWERS.push(spire);
+    for (const t of TEAMS) { const s = teamSide(t), tw = reefTower(K, -s * 40, s * 350, 40, 6); tw.name = 'the carrier tower'; REEF_TOWERS.push(tw); tw.dest = s > 0 ? { x: -74, z: 182, n: 'A' } : { x: 74, z: -182, n: 'E' }; }
+    const lines = [[0, -74, 140, 'A'], [0, 74, 140, 'B'], [0, -74, -140, 'D'], [0, 74, -140, 'E'], [0, -224, -8, 'F'], [0, 224, -8, 'G'], [1, -74, 182, 'A'], [2, 74, -182, 'E']];
+    for (const [ti, ex, ez, n] of lines) {
+      const T = REEF_TOWERS[ti], dx = ex - T.x, dz = ez - T.z, d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d;
+      const a = RV(T.x + ux * 5.6, T.top + 3.0, T.z + uz * 5.6), b = RV(ex, RY + 3.4, ez), L = a.distanceTo(b), sag = L * 0.03;
+      const Z = { a, b, L, sag, n, ux, uz, tower: T };
+      // the cable: a dark line sagging a little; a gantry arm at the top; a post with a landing pad at the bottom
+      let prev = a; for (let i = 1; i <= 16; i++) { const p = reefZipPt(Z, i / 16); K.beam(prev, p, 0.09, RC.dark); prev = p; }
+      K.beam(RV(T.x + ux * 4.4, T.top + 0.6, T.z + uz * 4.4), RV(a.x, a.y + 0.6, a.z), 0.3, RC.yellow); K.beam(RV(T.x + ux * 4.4, T.top + 3.6, T.z + uz * 4.4), RV(a.x, a.y + 0.6, a.z), 0.2, RC.yellow);
+      K.P.box(0.6, 0.6, 0.6, RC.dark, a.x, a.y + 0.2, a.z);
+      const px = ex + ux * 2.4, pz = ez + uz * 2.4; K.box(px, RY, pz, 0.6, 5.0, 0.6, RC.yellow); K.P.box(1.4, 0.4, 1.4, RC.dark, px, RY + 4.9, pz);
+      K.P.cyl(2.2, 2.2, 0.08, RC.orange, ex, RY + 0.05, ez, 0, 0, 0, 1, 18);
+      REEF_ZIPS.push(Z);
+    }
+  });
+  // the start of each line is lit, so you can find it from the deck
+  for (const Z of REEF_ZIPS) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), glowMat); m.position.set(Z.a.x, Z.a.y + 0.9, Z.a.z); m.userData.kept = true; scene.add(m); }
+  addEventListener('keydown', reefZipKey, true);
+}
+function reefZipPt(Z, t) { return RV(lerp(Z.a.x, Z.b.x, t), lerp(Z.a.y, Z.b.y, t) - Z.sag * 4 * t * (1 - t), lerp(Z.a.z, Z.b.z, t)); }
+function reefNear() {   // what you can use where you stand: a lift (bottom or top of a tower) or the start of a zip line
+  if (!player.alive || player.gv || player.vehicle || player.turret || player.zip || player.reefLift) return null;
+  const p = player.pos;
+  for (const T of REEF_TOWERS) {
+    const d = Math.hypot(p.x - T.x, p.z - T.z);
+    if (d < 3.4 && Math.abs(p.y - T.y0) < 2) return { kind: 'up', T, text: `Press E to ride the lift up ${T.name}` };
+    if (d < 3.4 && Math.abs(p.y - T.top) < 1.5) return { kind: 'down', T, text: 'Press E to ride the lift back down' };
+  }
+  for (const Z of REEF_ZIPS) if (Math.hypot(p.x - Z.a.x, p.z - Z.a.z) < 3.2 && Math.abs(p.y - Z.tower.top) < 1.5) return { kind: 'zip', Z, text: `Press E to zip line down to ${Z.n}` };
+  return null;
+}
+function reefZipKey(e) {
+  if (!REEF || e.code !== 'KeyE' || e.repeat || !playing) return;
+  const n = reefNear(); if (!n) return;
+  e.stopImmediatePropagation();
+  if (n.kind === 'zip') { player.zip = { Z: n.Z, d: 0, v: 5 }; showMessage(`Wheee! Zip line to ${n.Z.n}`, 2); }
+  else { player.reefLift = { T: n.T, k: 0, up: n.kind === 'up' }; showMessage(n.kind === 'up' ? `Going up ${n.T.name}...` : 'Going down...', 2); }
+}
+function updateReefZips(dt) {
+  if (!REEF_ZIPS.length) return;
+  if (!_rzPrompt) { _rzPrompt = document.createElement('div'); _rzPrompt.style.cssText = 'position:fixed;left:50%;bottom:28%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(8,14,22,.78);color:#ffe6a8;font:600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;border:1px solid rgba(255,200,90,.6);pointer-events:none;z-index:6;display:none'; document.body.appendChild(_rzPrompt); }
+  const n = playing ? reefNear() : null; _rzPrompt.style.display = n ? 'block' : 'none'; if (n) _rzPrompt.textContent = IS_TOUCH ? n.text.replace('Press E to', 'Tap USE to') : n.text;
+  // riding a lift: up or down the middle of the tower
+  const L = player.reefLift;
+  if (L) {
+    L.k = Math.min(1, L.k + dt / (L.T.H / 12)); const T = L.T, y = L.up ? lerp(T.y0, T.top, smooth(0, 1, L.k)) : lerp(T.top, T.y0, smooth(0, 1, L.k));
+    player.pos.set(T.x, y + 0.02, T.z); player.velY = 0; if (player.vel) player.vel.set(0, 0, 0);
+    if (L.k >= 1 || !player.alive) { player.reefLift = null; if (L.up) { player.pos.set(T.x + 3.6, T.top + 0.05, T.z); showMessage('Walk to a glowing red light at the rail and press E to zip line down', 3.5); } else player.pos.set(T.x + 3.6, T.y0 + 0.05, T.z); }
+  }
+  // riding a zip line: gravity speeds you up, the brake slows you at the bottom
+  const R = player.zip;
+  if (!_rzTrolley) { const P = new Part(); P.cyl(0.25, 0.25, 0.18, RC.dark, 0, 0, 0, Math.PI / 2, 0, 0, 1, 12); P.box(0.12, 1.4, 0.12, RC.yellow, 0, -0.75, 0); P.box(0.9, 0.1, 0.1, RC.yellow, 0, -1.45, 0); _rzTrolley = new THREE.Mesh(P.build(), VEH_MAT); _rzTrolley.visible = false; scene.add(_rzTrolley); }
+  _rzTrolley.visible = !!R;
+  if (R) {
+    const Z = R.Z, t = R.d / Z.L, p0 = reefZipPt(Z, Math.max(0, t - 0.01)), p1 = reefZipPt(Z, Math.min(1, t + 0.01)), slope = (p0.y - p1.y) / Math.max(0.01, p0.distanceTo(p1));
+    R.v += (9.8 * slope - 0.006 * R.v * R.v) * dt; if (Z.L - R.d < 18) R.v = Math.max(5, R.v - 18 * dt); R.v = clamp(R.v, 4, 34);
+    R.d += R.v * dt;
+    const p = reefZipPt(Z, Math.min(1, R.d / Z.L));
+    player.pos.set(p.x, p.y - 2.6, p.z); player.velY = 0; if (player.vel) player.vel.set(0, 0, 0);
+    _rzTrolley.position.copy(p); _rzTrolley.rotation.y = Math.atan2(Z.ux, Z.uz);
+    if (R.v > 20) camShake = Math.max(camShake, 0.012);
+    if (R.d >= Z.L || !player.alive) { player.zip = null; player.velY = 0; showMessage(`Landed at ${Z.n}!`, 1.5); }
+  }
+}
+
+// ---------- jet skis and jet boats ----------
+Object.assign(VTYPES, {
+  jetski: {
+    name: 'Jet ski', hp: 220, maxSpeed: 44, accel: 24, turn: 2.4, radius: 1.3, len: 3.2, wid: 1.2, bulletMult: 1, expMult: 1, camDist: 7, boat: true,
+    seats: [{ p: [0, 0.95, 0.15], role: 'drive', pose: 'sit', exposed: true }, { p: [0, 1.0, 0.85], role: 'ride', pose: 'sit', exposed: true }],
+  },
+  jetboat: {
+    name: 'Jet boat', hp: 420, maxSpeed: 40, accel: 18, turn: 1.7, radius: 2.4, len: 7.4, wid: 2.6, bulletMult: 0.7, expMult: 1, camDist: 11, boat: true,
+    seats: [{ p: [-0.5, 1.0, -0.4], role: 'drive', pose: 'sit', exposed: true }, { p: [0.5, 1.0, -0.4], role: 'ride', pose: 'sit', exposed: true }, { p: [-0.5, 1.0, 1.2], role: 'ride', pose: 'sit', exposed: true }, { p: [0.5, 1.0, 1.2], role: 'ride', pose: 'sit', exposed: true }],
+  },
+});
+const makeVehicleModelReef = makeVehicleModel;
+makeVehicleModel = function (type, team) {
+  if (type !== 'jetski' && type !== 'jetboat') return makeVehicleModelReef(type, team);
+  const P = VPAINT[team] || VPAINT.blue, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const out = { g, body, wheels: [] }, p = new Part(), glow = new Part(), WH = 0xf2f4f6, DK = 0x22262c, RX = Math.PI / 2;
+  if (type === 'jetski') {
+    // a sit-down jet ski: a pointed white hull with a team-coloured top, a long seat, handlebars, the jet nozzle at the back
+    p.box(1.1, 0.5, 2.4, WH, 0, 0.35, 0.25); p.add(new THREE.ConeGeometry(0.62, 1.2, 4), WH, 0, 0.35, -1.5, -RX, Math.PI / 4, 0, 1, 1, 0.75);
+    p.box(1.12, 0.3, 2.2, P.team, 0, 0.7, 0.2); p.box(0.9, 0.35, 0.9, P.team, 0, 0.85, -0.95, -0.3, 0, 0);
+    p.box(0.5, 0.22, 1.4, 0x1a1c20, 0, 0.95, 0.45);                                                         // the seat
+    p.box(0.1, 0.4, 0.1, DK, 0, 1.15, -0.6, -0.4, 0, 0); p.box(0.8, 0.07, 0.07, DK, 0, 1.33, -0.68);        // the handlebars
+    p.box(0.7, 0.04, 0.4, 0x9fc5e8, 0, 1.05, -1.05, -0.5, 0, 0);                                            // a little windscreen
+    p.cyl(0.16, 0.2, 0.3, DK, 0, 0.3, 1.45, RX, 0, 0, 1, 10);                                               // the jet nozzle
+    for (const sd of [-1, 1]) p.box(0.06, 0.08, 1.6, WH, sd * 0.58, 0.48, 0.3);
+  } else {
+    // a low, fast jet boat: a long sharp hull, a team stripe, a wraparound windscreen, four seats and twin jet nozzles
+    p.box(2.5, 0.8, 5.4, WH, 0, 0.45, 0.6); p.add(new THREE.ConeGeometry(1.4, 2.6, 4), WH, 0, 0.45, -3.4, -RX, Math.PI / 4, 0, 1, 1, 0.55);
+    p.box(2.55, 0.18, 5.4, P.team, 0, 0.72, 0.6); p.box(2.3, 0.06, 4.6, 0x8a6238, 0, 0.88, 0.8);           // stripe, wooden deck
+    p.box(2.2, 0.45, 0.08, 0x9fc5e8, 0, 1.2, -1.2, -0.55, 0, 0); for (const sd of [-1, 1]) p.box(0.08, 0.4, 0.8, 0x9fc5e8, sd * 1.1, 1.15, -0.9, 0, sd * 0.4, 0);
+    p.box(1.0, 0.6, 0.6, DK, -0.5, 1.15, -0.9); p.add(new THREE.TorusGeometry(0.18, 0.03, 6, 14), DK, -0.5, 1.45, -0.62, -0.5);   // dashboard and wheel
+    for (const [x, z] of [[-0.5, -0.4], [0.5, -0.4], [-0.5, 1.2], [0.5, 1.2]]) { p.box(0.6, 0.18, 0.6, 0x1a1c20, x, 1.0, z); p.box(0.6, 0.5, 0.12, 0x1a1c20, x, 1.3, z + 0.3); }
+    for (const sd of [-1, 1]) { p.cyl(0.2, 0.26, 0.4, DK, sd * 0.6, 0.35, 3.45, RX, 0, 0, 1, 10); p.box(0.06, 0.08, 4.8, 0xc0c4ca, sd * 1.22, 1.1, 0.6); }
+    glow.ball(0.07, 0x44ff66, 1.2, 1.0, -2.0); glow.ball(0.07, 0xff3b2a, -1.2, 1.0, -2.0);
+  }
+  const m = new THREE.Mesh(p.build(), VEH_MAT); m.castShadow = true; body.add(m);
+  if (glow.pos.length) body.add(new THREE.Mesh(glow.build(), VEH_GLOW));
+  g.traverse(o => { if (o.isMesh) o.userData.isVehiclePart = true; });
+  scene.add(g);
+  return out;
+};

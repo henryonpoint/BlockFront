@@ -99,7 +99,7 @@ function missileCamera(dt) {
     if (camShake > 0) camera.rotation.z += (Math.random() - 0.5) * camShake;
     pr.mesh.visible = false; fpNose('missile');
     fpRing(new THREE.Vector3(-Math.sin(MC.yaw) * Math.cos(MC.pitch), Math.sin(MC.pitch), -Math.cos(MC.yaw) * Math.cos(MC.pitch)));
-    el.innerHTML = `${MC.name} &nbsp; ${Math.max(0, pr.life).toFixed(0)}s of fuel &nbsp; height ${Math.max(0, Math.round(p.y - Math.max(WATER_Y, heightAt(p.x, p.z))))} m<br><span style="opacity:.8">Move the mouse to put the nose on the red ring's target &nbsp; right click to go back</span>`;
+    el.innerHTML = `${MC.name} &nbsp; ${Math.max(0, pr.life).toFixed(0)}s of fuel &nbsp; height ${Math.max(0, Math.round(p.y - Math.max(WATER_Y, heightAt(p.x, p.z))))} m<br><span style="opacity:.8">Move the mouse to put the nose on the red ring's target &nbsp; right click to go back</span>${player.vehicle ? '<br><span style="color:#8fe0a0">Autopilot is flying your plane until you get back</span>' : ''}`;
     if (back) { pr.mesh.visible = true; endMissileCam(); }
   } else {
     fpNose(null);

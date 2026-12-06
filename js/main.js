@@ -279,6 +279,7 @@ function render(dt) {
   vmCam.aspect = camera.aspect;
   updateHUD(dt);
   if (typeof TOPVIEW !== 'undefined' && TOPVIEW.on) { renderTopView(); return; }
+  if (typeof SPACEF !== 'undefined' && SPACEF.on) { spaceFloatCamera(); renderer.clear(); renderer.render(SPACEF.scene, camera); return; }   // floating in deep space after the escape pod's jump
   renderer.clear();
   renderer.render(scene, camera);
   if (started && player.alive && !player.vehicle && !player.turret && !player.gv && !player.planeGun && !player.ship && !(typeof MC !== 'undefined' && MC)) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }

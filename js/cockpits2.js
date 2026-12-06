@@ -168,3 +168,81 @@ CK.defs.starfighter = {
     });
   },
 };
+
+// ---------- the space shuttle (the Moon): the flight deck ----------
+// You sit in the commander's seat on the left; the pilot, in an orange flight suit and a white helmet, sits on your
+// right and looks around now and then. Four big windows ahead and one each side; a wide grey panel of glass screens
+// under them (attitude, heading, the payload bay and arm status in the middle); the overhead panel packed with
+// switches; a console between the seats; the hand controller between your knees.
+CK.defs.shuttle = {
+  build(K) {
+    const S = K.S, G1 = 0x7a8086, G2 = 0x8c9196, G3 = 0x5c6167, DK = 0x2a2d31, PX = 1.44;
+    // the cabin: floor, walls, ceiling, the back wall
+    S.box(3.1, 0.04, 3.0, 0x3a3d41, 0.72, 0.55, -0.2); S.box(0.04, 1.9, 3.0, G2, -0.8, 1.5, -0.2); S.box(0.04, 1.9, 3.0, G2, 2.24, 1.5, -0.2); S.box(3.1, 0.04, 2.2, G2, 0.72, 2.46, 0.25); S.box(3.1, 1.9, 0.04, G1, 0.72, 1.5, 1.25);
+    // window frames: the sill, the posts, the top beam, side windows
+    S.box(3.1, 0.06, 0.12, DK, 0.72, 1.66, -1.3);
+    for (const x of [-0.78, -0.08, 0.72, 1.52, 2.22]) { const b = new THREE.BoxGeometry(0.07, 0.72, 0.09); b.rotateX(0.62); S.add(b, DK, x, 1.95, -1.12); }
+    S.box(3.1, 0.08, 0.14, DK, 0.72, 2.24, -0.92);
+    for (const sd of [-1, 1]) { const x = sd < 0 ? -0.79 : 2.23; S.box(0.05, 0.06, 0.8, DK, x, 1.7, -0.75); S.box(0.05, 0.06, 0.8, DK, x, 2.15, -0.75); S.box(0.05, 0.5, 0.06, DK, x, 1.93, -0.36); K.pane(0.75, 0.42, x - sd * 0.01, 1.93, -0.75, 0, 0x8fb8e0, 0.06).rotation.y = Math.PI / 2; }
+    for (const [x, w] of [[-0.43, 0.66], [0.32, 0.76], [1.12, 0.76], [1.87, 0.66]]) { const m = K.pane(w, 0.66, x, 1.95, -1.12, 0, 0x8fb8e0, 0.05); m.rotation.x = -0.95; }
+    // glare shield over the main panel
+    S.box(3.0, 0.05, 0.3, DK, 0.72, 1.6, -1.18);
+    // the main panel: glass screens in grey, live ones in front of you and in the middle
+    K.panel(2048, 512, 3.0, 0.75, [0.72, 1.2, -1.04], [-0.32, 0, 0], (c, P) => {
+      c.fillStyle = '#7d848a'; c.fillRect(0, 0, 2048, 512);
+      for (let i = 0; i < 40; i++) c.fillStyle = '#6f767c', c.fillRect(0, i * 13, 2048, 1);
+      const scr = (x, y) => ckMfd(c, x, y, 190, 190);
+      // the commander's screens (left)
+      const a = scr(120, 70), b = scr(330, 70), d = scr(540, 70);
+      ckLiveScr(P, a, '#03080e', (c, r, S) => pgAdi(c, r, S, {}));
+      ckLiveScr(P, b, '#03080e', (c, r, S) => pgHsi(c, r, S, { col: '#7df0ff' }));
+      ckLiveScr(P, d, '#03080e', (c, r, S) => pgText(c, r, '#7dff9a', [['SPEED', Math.round(S.spd) + ' KM/H'], ['HEIGHT', Math.round(S.alt) + ' M'], ['POWER', Math.round(S.thr * 100) + '%'], ['HULL', Math.round(S.hp * 100) + '%']], 17));
+      // the middle: the payload bay and the arm
+      const m1 = scr(820, 40), m2 = scr(1030, 40), m3 = scr(925, 270);
+      P.live(m1.x, m1.y, m1.w, m1.h, (c) => { const v = typeof player !== 'undefined' && player.vehicle && player.vehicle.model && player.vehicle.model.shuttle; c.fillStyle = '#03080e'; c.fillRect(0, 0, m1.w, m1.h); pgText(c, { x: 0, y: 0, w: m1.w, h: m1.h }, '#ffd27a', ['PAYLOAD BAY', v ? (v.armMode ? (v.open > 0.95 ? 'DOORS OPEN' : 'OPENING') : v.open > 0.02 ? 'CLOSING' : 'DOORS CLOSED') : '', 'PRESS P'], 18); });
+      P.live(m2.x, m2.y, m2.w, m2.h, (c) => { const v = typeof player !== 'undefined' && player.vehicle && player.vehicle.model && player.vehicle.model.shuttle; c.fillStyle = '#03080e'; c.fillRect(0, 0, m2.w, m2.h); pgText(c, { x: 0, y: 0, w: m2.w, h: m2.h }, '#7df0ff', ['ROBOT ARM', v && v.satHeld ? 'HOLDING SAT' : 'READY', v ? 'SWING ' + Math.round(v.arm.yaw * 57) + '  LIFT ' + Math.round(v.arm.pitch * 57) : ''], 17); });
+      ckLiveScr(P, m3, '#03080e', (c, r, S) => pgEng(c, r, S, { n: 3, col: '#7dff9a' }));
+      // the pilot's screens (right)
+      const e = scr(1310, 70), f = scr(1520, 70), h = scr(1730, 70);
+      ckLiveScr(P, e, '#03080e', (c, r, S) => pgAdi(c, r, S, {}));
+      ckLiveScr(P, f, '#03080e', (c, r, S) => pgHsi(c, r, S, { col: '#7df0ff' }));
+      ckLiveScr(P, h, '#03080e', (c, r, S) => pgMap(c, r, S));
+      // switches, lamps and labels along the bottom
+      ckSwitches(c, 140, 330, 12, 46, ['RCS', 'OMS', 'APU1', 'APU2', 'APU3', 'HYD', 'FC1', 'FC2', 'FC3', 'MAIN', 'GPC', 'BUS']);
+      ckSwitches(c, 1320, 330, 12, 46, ['ATT', 'NAV', 'RDR', 'TAC', 'MLS', 'ADTA', 'BRK', 'NWS', 'CAM', 'LTS', 'COMM', 'FDF']);
+      for (let i = 0; i < 6; i++) ckLamp(c, 140 + i * 92, 400, 84, 28, ['MASTER', 'CAUTION', 'FIRE', 'BAY', 'GEAR', 'ARM'][i], i === 5 ? '#40e060' : '#ffb020', i === 5);
+      ckGear(c, 1340, 392, 'LANDING GEAR', {}); ckLabel(c, 'COMMANDER', 400, 486, 18, '#1d2228'); ckLabel(c, 'PILOT', 1620, 486, 18, '#1d2228');
+    });
+    // the overhead panel: rows and rows of switches
+    K.panel(1024, 384, 2.7, 0.95, [0.72, 2.36, -0.42], [Math.PI / 2 - 0.42, 0, 0], (c) => {
+      c.fillStyle = '#80878d'; c.fillRect(0, 0, 1024, 384);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const x = 14 + i * 168, y = 10 + j * 92; ckPlate(c, x, y, 160, 84, '#6c7379', 4); ckSwitches(c, x + 18, y + 30, 5, 30); ckLabel(c, ['PWR', 'ECLSS', 'COMM', 'DPS', 'OMS', 'RCS'][i] + ' ' + (j + 1), x + 80, y + 70, 11, '#1d2228'); }
+    });
+    // the console between the seats, and the seats
+    S.box(0.42, 0.5, 0.95, G3, 0.72, 0.8, -0.45);
+    K.panel(256, 512, 0.38, 0.85, [0.72, 1.06, -0.45], [-Math.PI / 2, 0, 0], (c) => { c.fillStyle = '#6a7177'; c.fillRect(0, 0, 256, 512); ckKeypad(c, 28, 30, 4, 5, 44, 36, 8, ['1', '2', '3', 'ITEM', '4', '5', '6', 'EXEC', '7', '8', '9', 'PRO', '-', '0', '+', 'CLR', 'OPS', 'SPEC', 'RSM', 'ACK']); ckSwitches(c, 40, 330, 4, 54); ckKnob(c, 70, 430, 22); ckKnob(c, 180, 430, 22); });
+    for (const x of [0, PX]) { S.box(0.56, 0.12, 0.56, 0x3c4046, x, 0.82, 0.12); S.box(0.56, 0.95, 0.12, 0x3c4046, x, 1.36, 0.42); S.box(0.3, 0.26, 0.1, 0x45494f, x, 1.95, 0.4); }
+    ckStick(K, false); ckThrottle(K, 1, -0.62, 1.0, -0.4);
+    // the pilot: orange flight suit, boots, gloves, a team patch on the shoulder
+    const OR = 0xd8692a, OR2 = 0xb85520, WH = 0xeceee8, team = (typeof player !== 'undefined' && TEAM_COLOR[player.team]) || 0x3a6ad8;
+    const RX = Math.PI / 2;
+    S.cyl(0.2, 0.19, 0.22, OR2, PX, 0.99, 0.1, 0, 0, 0, 0.8, 14);                                // hips
+    S.cyl(0.21, 0.19, 0.56, OR, PX, 1.36, 0.15, -0.1, 0, 0, 0.72, 14);                            // chest
+    S.box(0.36, 0.04, 0.02, 0x2a2b2e, PX, 1.5, 0.0, -0.1, 0, 0); for (const sd of [-1, 1]) S.box(0.05, 0.5, 0.02, 0x2a2b2e, PX + sd * 0.1, 1.33, 0.005, -0.1, 0, 0);   // the seat harness
+    for (const sd of [-1, 1]) {
+      S.cyl(0.09, 0.085, 0.5, OR, PX + sd * 0.11, 0.98, -0.17, RX, 0, 0, 1, 10); S.ball(0.09, OR2, PX + sd * 0.11, 0.97, -0.42);   // thighs and knees
+      S.cyl(0.075, 0.068, 0.4, OR, PX + sd * 0.11, 0.76, -0.44, 0, 0, 0, 1, 10); S.box(0.13, 0.1, 0.26, 0x2a2b2e, PX + sd * 0.11, 0.6, -0.5);   // shins and boots
+      const sx = PX + sd * 0.25; S.ball(0.085, OR, sx, 1.57, 0.13);                                                 // shoulders
+      S.cyl(0.068, 0.062, 0.32, OR, sx + sd * 0.02, 1.43, 0.06, 0.45, 0, -sd * 0.08, 1, 10);                       // upper arms
+      S.cyl(0.058, 0.052, 0.3, OR, sx - sd * 0.03, 1.29, -0.12, RX - 0.25, 0, 0, 1, 10); S.ball(0.06, WH, sx - sd * 0.04, 1.26, -0.29, 1, 0.8, 1.2);   // forearms, gloves
+    }
+    S.box(0.02, 0.1, 0.1, team, PX - 0.335, 1.5, 0.1); S.cyl(0.11, 0.12, 0.06, 0xb8b8b2, PX, 1.66, 0.13, 0, 0, 0, 1, 14);   // patch, neck ring
+    const H = new Part(); H.ball(0.17, WH, 0, 0, 0, 1, 1.05, 1); H.add(new THREE.SphereGeometry(0.15, 14, 8, -Math.PI * 0.82, Math.PI * 0.64, Math.PI * 0.28, Math.PI * 0.4), 0xc89a3a, 0, 0, 0.0, 0, 0, 0, 1.06, 1.06, 1.06);
+    H.box(0.06, 0.02, 0.05, 0x2a2b2e, 0.16, 0.0, 0);
+    K.mover('head', H, PX, 1.8, 0.12);
+  },
+  tick(pl, ck, S) {   // the pilot looks around: at the panel, out of the windows, now and then across at you
+    const h = ck.userData.movers.head; if (!h) return; const t = S.t || 0, look = Math.sin(t * 0.21) > 0.75 ? 0.75 : Math.sin(t * 0.37) * 0.3;
+    h.rotation.y = lerp(h.rotation.y, look, 0.03); h.rotation.x = lerp(h.rotation.x, Math.sin(t * 0.29) * 0.12 - 0.05, 0.03);
+  },
+};

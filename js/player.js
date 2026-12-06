@@ -242,6 +242,8 @@ function updatePlayer(dt) {
   if (player.vehicle) {
     const pl = player.vehicle;
     player.pos.copy(pl.pos); player.pos.y -= 1.6; player.vel.copy(planeFwd(pl)).multiplyScalar(pl.speed);
+    if (pl.kind === 'shuttle' && typeof shuttleCamera === 'function' && shuttleCamera(pl, dt)) return;   // arm mode: looking back into the payload bay
+    const big = pl.kind === 'shuttle' ? 2.9 : 1;   // (the camera stands much further back from the huge shuttle)
     if (planeView === 'cockpit') {
       cockpitCamera(pl);
       updateNoseMarker(pl);
@@ -250,13 +252,13 @@ function updatePlayer(dt) {
     if (_cockpit) _cockpit.visible = false; if (pl.model.canopy) pl.model.canopy.visible = true;
     if (mouseFly() && !pl.onGround && pl.aimYaw !== undefined) {   // flying with the mouse: the camera looks where you are steering, the plane follows, and a ring shows where its nose points
       const ay = pl.aimYaw, ap = pl.aimPitch || 0, dir = new THREE.Vector3(-Math.sin(ay) * Math.cos(ap), Math.sin(ap), -Math.cos(ay) * Math.cos(ap));
-      const want = pl.pos.clone().addScaledVector(dir, -15).add(new THREE.Vector3(0, 3.8, 0)); want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.5);
+      const want = pl.pos.clone().addScaledVector(dir, -15 * big).add(new THREE.Vector3(0, 3.8 * big, 0)); want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.5);
       camera.position.lerp(want, 1 - Math.exp(-dt * 12)); camera.lookAt(pl.pos.clone().addScaledVector(dir, 70).add(new THREE.Vector3(0, 2.4, 0)));
       updateNoseMarker(pl); return;
     }
     updateNoseMarker(null);
     camOrbit.t -= dt; if (camOrbit.t <= 0) { camOrbit.yaw *= Math.exp(-dt * 3); camOrbit.pitch *= Math.exp(-dt * 3); }
-    const off = new THREE.Vector3(0, 3.6, 14).applyAxisAngle(new THREE.Vector3(1, 0, 0), camOrbit.pitch).applyAxisAngle(UPV, camOrbit.yaw).applyQuaternion(pl.quat);
+    const off = new THREE.Vector3(0, 3.6 * big, 14 * big).applyAxisAngle(new THREE.Vector3(1, 0, 0), camOrbit.pitch).applyAxisAngle(UPV, camOrbit.yaw).applyQuaternion(pl.quat);
     const want = pl.pos.clone().add(off);
     want.y = Math.max(want.y, heightAt(want.x, want.z) + 1.5);
     camera.position.lerp(want, 1 - Math.exp(-dt * 10));
@@ -422,12 +424,15 @@ function drawFlightHud(pl) {
   if (pl.pullUp) { c.font = '800 22px system-ui,-apple-system,Segoe UI,Roboto,sans-serif'; c.fillText('PULL UP', cx, cy + 120); }
   else if (pl.locked) { c.font = '800 20px system-ui,-apple-system,Segoe UI,Roboto,sans-serif'; c.fillStyle = '#ffd54f'; c.fillText('MISSILE LOCK', cx, cy + 120); }
 }
+const CKEYE0 = new THREE.Vector3(0, 1.6, -0.3);
 function cockpitCamera(pl) {
   if (cockpitModel().parent !== pl.model.g) setPlaneView('cockpit');
   cockpitModel().visible = cockpitFull;   /* the open view has nothing 3D in front of you: only a soft frame round the screen edges */
   if (cockpitFull && typeof ckTick === 'function' && cockpitModel().userData.lives) ckTick(pl, cockpitModel());   // live instruments, stick and throttle
   pl.model.g.position.copy(pl.pos); pl.model.g.quaternion.copy(pl.quat);
-  camera.position.copy(new THREE.Vector3(0, 1.6, -0.3).applyQuaternion(pl.quat).add(pl.pos));
+  const eye = pl.kind === 'shuttle' && typeof SH_EYE !== 'undefined' ? SH_EYE : CKEYE0;   // the shuttle's flight deck is up in its nose
+  cockpitModel().position.set(eye.x - CKEYE0.x, eye.y - CKEYE0.y, eye.z - CKEYE0.z);
+  camera.position.copy(eye.clone().applyQuaternion(pl.quat).add(pl.pos));
   if (pl.model.canopy) pl.model.canopy.visible = false;
   const bodyOn = false; if (pl.model.prop.visible !== bodyOn) planeBodyVisible(pl, bodyOn);   /* the plane's own body stays hidden in the cockpit so nothing blocks the view */   // the full cockpit sits inside the plane; the open view hides it
   if (pl.model.canopy) pl.model.canopy.visible = false;
@@ -638,6 +643,7 @@ addEventListener('mousemove', e => {
 function lookDelta(mx, my) {
   mx *= SET.sens; my *= SET.sens; if (SET.invert) my = -my;
   if (typeof MC !== 'undefined' && MC && MC.mode === 'fly') { MC.yaw -= mx * 0.0022; MC.pitch = clamp(MC.pitch - my * 0.0022, -1.45, 1.45); return; }   // steering a guided missile
+  if (player.vehicle && player.vehicle.model.shuttle && player.vehicle.model.shuttle.armMode) { if (typeof shuttleArmMouse === 'function') shuttleArmMouse(mx, my); return; }   // the shuttle's arm mode: the mouse moves the arm
   if (player.vehicle && player.vehicle.onGround && mouseFly() && planeView !== 'cockpit') { const pl = player.vehicle; pl.groundYaw -= mx * 0.0016 * clamp(pl.speed / 10, 0.3, 1); pl.aimPitch = clamp((pl.aimPitch || 0) + my * 0.0021, -0.2, 0.6); return; }   // taxiing: the mouse steers, and pulling it back lifts the nose off
   if (player.vehicle && mouseFly()) { const pl = player.vehicle; if (pl.aimYaw === undefined && planeView === 'cockpit') setPlaneView('cockpit'); if (pl.aimYaw === undefined) { const e = new THREE.Euler().setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = e.y; pl.aimPitch = 0; } pl.aimYaw -= mx * 0.0021; pl.aimPitch = clamp((pl.aimPitch || 0) + my * 0.0021, -0.9, 0.9); { const ne = new THREE.Euler().setFromQuaternion(pl.quat, 'YXZ'); pl.aimYaw = ne.y + clamp(wrapAngle(pl.aimYaw - ne.y), -0.65, 0.65); pl.aimPitch = clamp(pl.aimPitch, ne.x - 0.5, ne.x + 0.5); }   /* the aim never runs far ahead of the nose, so the plane stays connected to the mouse */ return; }   // like a flight stick: pull the mouse back (towards you) to climb
   if (player.vehicle) { camOrbit.yaw = clamp(camOrbit.yaw - mx * 0.003, -2.5, 2.5); camOrbit.pitch = clamp(camOrbit.pitch - my * 0.003, -0.6, 0.8); camOrbit.t = 2; return; }
@@ -1015,7 +1021,7 @@ function boardPlane(pl) {
   player.vehicle = pl; pl.pilot = player; pl.throttle = pl.onGround ? 0 : 1; pl.waitT = 999;
   if (DOGFIGHT) pl.hp = pl.maxHp * 2.5;   /* your plane takes a lot more hits in a dogfight */ zoom = false; ads = false; cancelPlace();
   player.pos.copy(pl.pos); player.pos.y -= 1.6;
-  if (pl.kind === 'shuttle') { showMessage('Space shuttle: hold Shift for power, A/D steer, S lifts off past 38 m/s. Land back on the strip. P opens the payload bay (then I/K J/L U/O move the arm, G grabs)', 7); return; }
+  if (pl.kind === 'shuttle') { showMessage('Space shuttle: hold Shift for power, A/D steer, S lifts off past 38 m/s. Land back on the strip. Press P for arm mode (the controls are on the left of the screen)', 7); return; }
   if (pl.kind === 'starfighter') { pl.sv = null; showMessage(IS_TOUCH ? 'Starfighter: THR + lifts straight up. It floats: no runway needed. THR - stops it in mid air, then lets it down' : 'Starfighter: Shift lifts straight off and speeds up, C slows down to a stop in mid air; keep holding C to sink down and land. Q/E slide sideways', 5); return; }
   showMessage(IS_TOUCH ? 'Hold THR + to speed up, then pull the stick down to lift off' : 'Hold Shift to speed up, then press S to lift off', 4);
 }
