@@ -174,10 +174,10 @@ function nearestInteract() {
   for (const pl of planes) {
     if (!pl.alive || !pl.onGround || pl.speed > 5) continue;
     const d = pl.pos.distanceTo(player.pos.clone().add(new THREE.Vector3(0, 1.6, 0)));
-    if (d >= 7 || d >= bd) continue;
+    if (d >= (pl.kind === 'shuttle' ? 15 : 7) || d >= bd) continue;   // (the shuttle is huge: step up anywhere near its nose or wings)
     const gunFree = !pl.gunner && !pl.gunnerRemote && pl.team === player.team;
     if (pl.pilot || pl.remote) { if (gunFree) { bd = d; best = { kind: 'planeGun', pl, text: 'Press E to ride as the gunner and bomber' }; } continue; }
-    bd = d; best = { kind: 'plane', pl, text: MOON ? 'Press E to fly the starfighter' : gunFree ? 'Press E to fly the plane   F to ride as the gunner' : 'Press E to fly the plane' };
+    bd = d; best = { kind: 'plane', pl, text: pl.kind === 'shuttle' ? 'Press E to fly the space shuttle' : MOON ? 'Press E to fly the starfighter' : gunFree ? 'Press E to fly the plane   F to ride as the gunner' : 'Press E to fly the plane' };
   }
   return best;
 }
@@ -1015,6 +1015,7 @@ function boardPlane(pl) {
   player.vehicle = pl; pl.pilot = player; pl.throttle = pl.onGround ? 0 : 1; pl.waitT = 999;
   if (DOGFIGHT) pl.hp = pl.maxHp * 2.5;   /* your plane takes a lot more hits in a dogfight */ zoom = false; ads = false; cancelPlace();
   player.pos.copy(pl.pos); player.pos.y -= 1.6;
+  if (pl.kind === 'shuttle') { showMessage('Space shuttle: hold Shift for power, A/D steer, S lifts off past 38 m/s. Land back on the strip. P opens the payload bay (then I/K J/L U/O move the arm, G grabs)', 7); return; }
   if (pl.kind === 'starfighter') { pl.sv = null; showMessage(IS_TOUCH ? 'Starfighter: THR + lifts straight up. It floats: no runway needed. THR - stops it in mid air, then lets it down' : 'Starfighter: Shift lifts straight off and speeds up, C slows down to a stop in mid air; keep holding C to sink down and land. Q/E slide sideways', 5); return; }
   showMessage(IS_TOUCH ? 'Hold THR + to speed up, then pull the stick down to lift off' : 'Hold Shift to speed up, then press S to lift off', 4);
 }

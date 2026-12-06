@@ -8,6 +8,9 @@ const MNC = { white: 0xe8eaee, shade: 0xc4c8d0, grey: 0x8f959e, dark: 0x3a3e46, 
 // ---------- the ground ----------
 const MOON_RIDGES = [[-760, -220, -200, 320, 8], [175, -900, 760, -175, 7], [-90, 480, 440, 700, 6], [-700, -700, -220, -520, 6], [600, 250, 1000, 700, 7], [-1000, -300, -900, 300, 6]];
 const MOON_RAMPS = [];   // the jump ramps on the great crater rims (filled in below)
+// the Shuttle Landing Facility: one long runway down the middle-west of the crater (shared by both teams), with an
+// apron, a control tower and a hangar on its west side. The ground under it all is levelled (see moonHeight).
+const MOON_SLF = { x: -150, z: 0, L: 760, W: 46, x0: -246, x1: -122, z0: -392, z1: 392, h: undefined };
 const MOON_MINES = [{ x: -175, z: 480, w: 130, d: 54 }, { x: 175, z: -480, w: 130, d: 54 }];   // the helium-3 strip mines, where the dozers scrape
 const moonMineMask = (M, x, z) => smooth(M.w / 2 + 7, M.w / 2, Math.abs(x - M.x)) * smooth(M.d / 2 + 7, M.d / 2, Math.abs(z - M.z));
 const MOON_MASSIFS = [{ x: -900, z: 560, r: 150, h: 80 }, { x: 900, z: -560, r: 150, h: 80 }, { x: -1030, z: -420, r: 110, h: 55 }, { x: 1030, z: 420, r: 110, h: 55 }, { x: -320, z: -1020, r: 105, h: 50 }, { x: 320, z: 1020, r: 105, h: 50 }];
@@ -49,6 +52,7 @@ const MOON_MASSIFS = [{ x: -900, z: 560, r: 150, h: 80 }, { x: 900, z: -560, r: 
       for (let t = -0.25; t <= 1.0; t += 0.125) MOONC.sites.push({ x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, r: 10 });   // (scenery keeps off it)
     }
   }
+  for (let z = MOON_SLF.z0; z <= MOON_SLF.z1; z += 20) for (let x = MOON_SLF.x0; x <= MOON_SLF.x1; x += 20) MOONC.sites.push({ x, z, r: 16 });   // (scenery keeps off the landing strip)
   for (let i = 0; i < 5000 && MOONC.craters.length < 520; i++) {
     const r = 4.5 + rnd() * rnd() * rnd() * 60, x = (rnd() * 2 - 1) * (RIM - 50), z = (rnd() * 2 - 1) * (RIM - 50);
     if (outside(x, z, 50 + r)) continue;
@@ -58,6 +62,7 @@ const MOON_MASSIFS = [{ x: -900, z: 560, r: 150, h: 80 }, { x: 900, z: -560, r: 
     if (MOONC.craters.some(c => Math.hypot(c.x - x, c.z - z) < (c.r + r) * 1.25)) continue;
     if (MOON_MINES.some(M => Math.abs(x - M.x) < M.w / 2 + r * 1.6 + 12 && Math.abs(z - M.z) < M.d / 2 + r * 1.6 + 12)) continue;
     if (MOON_RAMPS.some(R => distToSeg(x, z, R.x0 - R.ux * 20, R.z0 - R.uz * 20, R.x1, R.z1) < r * 1.6 + 12)) continue;   // (the run-up to a ramp stays smooth)
+    if (x > MOON_SLF.x0 - r * 1.6 - 25 && x < MOON_SLF.x1 + r * 1.6 + 25 && z > MOON_SLF.z0 - r * 1.6 - 25 && z < MOON_SLF.z1 + r * 1.6 + 25) continue;   // (nor on the landing strip)
     MOONC.craters.push({ x, z, r, d: Math.min(8, r * 0.22) });
   }
   // every crater goes in each grid cell its rim and splash reach, so a spot only looks at the few craters near it
@@ -83,6 +88,11 @@ function moonOnRamp(x, z, back = 2) {
 }
 function moonHeight(x, z) {
   let h = moonHeightBase(x, z);
+  { const S = MOON_SLF, dx = Math.max(S.x0 - x, 0, x - S.x1), dz = Math.max(S.z0 - z, 0, z - S.z1);   // the landing strip: dead level
+    if (dx < 24 && dz < 24) {
+      if (S.h === undefined) { let a = 0, n = 0; for (let zz = S.z0; zz <= S.z1; zz += 49) for (let xx = S.x0; xx <= S.x1; xx += 31) { a += moonHeightBase(xx, zz); n++; } S.h = a / n; }
+      h = lerp(h, S.h, 1 - smooth(0, 24, Math.hypot(dx, dz)));
+    } }
   for (const R of MOON_RAMPS) {
     if (x < R.bx0 || x > R.bx1 || z < R.bz0 || z > R.bz1) continue;   // (a quick box test first: this runs for every height lookup)
     const dx = x - R.x0, dz = z - R.z0, u = dx * R.ux + dz * R.uz; if (u < -4 || u > R.L + 3) continue;
@@ -349,6 +359,7 @@ function buildMoonRamps() {
 function buildMoonExtras() {
   moonLook();
   buildMoonRamps();
+  if (typeof buildMoonSLF === 'function') buildMoonSLF();
   if (typeof buildMoonForts === 'function') buildMoonForts();   // the walk-in fortresses and outposts (moonforts.js)
   player.stickies = Math.max(player.stickies || 0, 4);   // everyone starts with crater bombs here (X)
   // the main base, in the bowl in the middle: a big hub dome with three smaller ones round it, a tall mast, tanks and a pad
@@ -708,6 +719,7 @@ function updateMoon(dt) {
   updateMoonRes(dt);
   updateMoonBolts(dt);
   updateMoonJetbikes(dt);
+  if (typeof updateShuttles === 'function') updateShuttles(dt);
   if (typeof updateMoonLaunch === 'function') updateMoonLaunch(dt);
   updateMoonMining(dt);
   const t = simTime;

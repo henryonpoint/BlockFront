@@ -145,6 +145,10 @@ function buildPlanes() {
   if (ZD30) return;   // no airfield
   if (MOON) {   // no air on the Moon, so no planes: but starfighters fly anywhere
     for (const t of ['blue', 'red']) { const R = RUNWAYS[t], d = t === 'blue' ? 1 : -1; [[30, 6], [55, 30]].forEach(([off, wait]) => makePlane(t, R.x + off * d, R.z, d > 0 ? Math.PI / 2 : -Math.PI / 2, wait, 'starfighter')); }
+    if (typeof MOON_SLF !== 'undefined' && PLANE_KINDS.shuttle) for (const t of ['blue', 'red']) {   // a space shuttle each, ready at the ends of the landing strip (waiting for a player)
+      const blue = BASES[t].z > 0, pl = makePlane(t, MOON_SLF.x + (blue ? -11 : 11), MOON_SLF.z + (blue ? 1 : -1) * (MOON_SLF.L / 2 - 50), blue ? 0 : Math.PI, 1e9, 'shuttle');
+      if (pl) { pl.parked = true; pl.waitT = 1e9; }
+    }
     return;
   }
   if (DOGFIGHT) {   // the dogfight: each squadron starts parked on its runway, three rows of three, and takes off a row at a time
@@ -468,7 +472,8 @@ function updatePlayerPlane(pl, dt) {
     if (g && g.t !== had && typeof tn === 'function' && actx) { tn('square', 1300, 1300, 0.07, 0.15); tn('square', 1700, 1700, 0.07, 0.15, 0.09); }
   }
   if (pl.kind === 'harrier' && !pl.vtolHint) { pl.vtolHint = true; showMessage('AV-8B Harrier: press J to hover (take off straight up, land anywhere)', 4); }
-  if (pl.kind === 'starfighter' && typeof starfighterFly === 'function') { if (!starfighterFly(pl, dt)) return; }   // on the Moon: floats and drifts, no wings needed
+  if (pl.kind === 'shuttle' && typeof shuttleFly === 'function') { if (!shuttleFly(pl, dt)) return; }   // the space shuttle: a runway takeoff, a heavy glide, a landing on the strip
+  else if (pl.kind === 'starfighter' && typeof starfighterFly === 'function') { if (!starfighterFly(pl, dt)) return; }   // on the Moon: floats and drifts, no wings needed
   else if (pl.hover) harrierHover(pl, dt); else {
   pl.speed += (pl.throttle * 52 * (pl.spdMul || 1) * (pl.ab ? 1.6 : 1) - pl.speed) * dt * (pl.ab ? 0.8 : 0.4);
   if (!pl.onGround) pl.speed -= fwd.y * 10 * dt;
@@ -508,9 +513,11 @@ function updatePlayerPlane(pl, dt) {
     if (!planeGroundCheck(pl)) return;
   }
   }
+  if (pl.kind !== 'shuttle') {   // (the shuttle carries no guns or bombs)
   if ((mouse.left || keys.Space) && pl.gunT <= 0) planeGuns(pl, player, true);
   const jet = isFighterJet(pl.kind) || pl.kind === 'harrier';
-  if ((mouse.right || keys.KeyX) && !pl.onGround) { if (jet) planeMissile(pl); else planeBomb(pl, player); }   // modern fighters fire guided missiles
+  if ((mouse.right || keys.KeyX) && !pl.onGround) { if (jet) planeMissile(pl); else planeBomb(pl, player); }
+  }   // modern fighters fire guided missiles
   planeTick(pl, dt);
   if (planeView === 'cockpit' && typeof cockpitCamera === 'function') cockpitCamera(pl);
 }

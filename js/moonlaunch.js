@@ -55,7 +55,20 @@ function buildMoonLaunch() {
       for (const o of [-6, 6]) K.beam(V3(S0.x + sx * o, heightAt(S0.x + sx * o, S0.z - 3) - 0.3, S0.z - 3.5), V3(S0.x + sx * o, S0.y + 5, S0.z - 3.5), 0.5, MNC.white);
       for (const o of [-6, 6]) K.beam(V3(S0.x + sx * o, heightAt(S0.x + sx * o, S0.z + 3) - 0.3, S0.z + 3.5), V3(S0.x + sx * o, S0.y + 5, S0.z + 3.5), 0.5, MNC.white);
       K.P.box(14, 0.6, 8, MNC.white, S0.x + sx * 0, S0.y + 5.2, S0.z); MGLOW.box(13, 0.1, 0.4, 0xffc040, S0.x, S0.y + 4.85, S0.z);
-      K.P.box(18, 0.5, 4, MNC.shade, S0.x + sx * 2, heightAt(S0.x, S0.z + s * 5) + 0.2, S0.z + s * 5);   // the boarding platform beside it
+      // the boarding platform beside it: solid, level with the shuttle's door, with wide steps up from the ground at both ends and the side
+      { const pz = S0.z + s * 4.6, top = S0.y + 0.9, px = S0.x;
+        K.box(px, Math.min(heightAt(px - 9, pz), heightAt(px + 9, pz)) - 1, pz, 20, top - Math.min(heightAt(px - 9, pz), heightAt(px + 9, pz)) + 1, 4.4, MNC.shade);
+        MGLOW.box(20, 0.08, 0.14, 0xffc040, px, top + 0.04, pz - s * 2.1);   // a yellow line along the edge by the shuttle
+        // (an even 0.45 m rise per step, all the way down to wherever the ground is)
+        for (const e of [-1, 1]) for (let k = 1; k <= 30; k++) {   // steps down from each end
+          const sxp = px + e * (10 + k * 0.8 - 0.4), g = heightAt(sxp, pz), sh = top - k * 0.45; if (sh <= g + 0.08) break;
+          K.box(sxp, g - 0.5, pz, 0.82, sh - g + 0.5, 4.4, MNC.white);
+        }
+        for (let k = 1; k <= 30; k++) {   // and down the side away from the shuttle
+          const szp = pz + s * (2.2 + k * 0.8 - 0.4), g = heightAt(px, szp), sh = top - k * 0.45; if (sh <= g + 0.08) break;
+          K.box(px, g - 0.5, szp, 12, sh - g + 0.5, 0.82, MNC.white);
+        }
+        R.pad = { x: px, z: pz, y: top }; }
       MOONC.sites.push({ x: tx, z: tz, r: 16 }, { x: S0.x, z: S0.z, r: 10 });
     });
   }
@@ -126,9 +139,9 @@ function lPlace(S) {
 const _lx = new THREE.Vector3(1, 0, 0);
 function lBoard() {
   for (const R of LRAILS) {
-    const S = R.docked; if (!S || R.team !== player.team) continue;
+    const S = R.docked; if (!S) continue;   // (anyone may ride: it is a way to travel, not a weapon)
     const d = Math.hypot(player.pos.x - S.g.position.x, player.pos.z - S.g.position.z);
-    if (d < 9) return S;
+    if (d < 13 && Math.abs(player.pos.y - S.g.position.y) < 9) return S;
   }
   return null;
 }
@@ -137,7 +150,7 @@ function lKey(e) {
   if (!player.alive || player.gv || player.vehicle) return;
   const S = lBoard(); if (!S) return;
   e.stopImmediatePropagation();
-  S.rider = true; S.cab.visible = true; S.m.visible = false; S.countT = 3.2; S.R.docked = null; S.phase = 'count'; S.R.out.push(S); S.R.dockT = 8;
+  S.rider = true; S.cab.visible = true; S.m.visible = false; S.countT = 3.2; S.R.docked = null; S.phase = 'count'; S.R.out.push(S); S.R.dockT = 5;
   player.launchRide = S; player.protUntil = simTime + 999;
   showMessage('Strap in! Launching in 3...', 1.2);
 }
@@ -175,10 +188,15 @@ function updateMoonLaunch(dt) {
   if (!LRAILS.length) return;
   if (!_lPrompt) { _lPrompt = document.createElement('div'); _lPrompt.style.cssText = 'position:fixed;left:50%;bottom:28%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:rgba(8,14,22,.78);color:#bfefff;font:600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;border:1px solid rgba(90,208,255,.6);pointer-events:none;z-index:6;display:none'; document.body.appendChild(_lPrompt); addEventListener('keydown', lKey, true); }
   const near = !player.launchRide && playing && player.alive && !player.gv && !player.vehicle ? lBoard() : null;
-  _lPrompt.style.display = near ? 'block' : 'none'; if (near) _lPrompt.textContent = 'Press E: ride the shuttle into space';
+  let msg = near ? 'Press E: ride the shuttle into space' : '';
+  if (!near && !player.launchRide && playing && player.alive && !player.vehicle) for (const R of LRAILS) if (!R.docked && R.pad && Math.hypot(player.pos.x - R.pad.x, player.pos.z - R.pad.z) < 24) msg = `The next shuttle docks in ${Math.max(1, Math.ceil(R.dockT))} s`;
+  _lPrompt.style.display = msg ? 'block' : 'none'; if (msg) _lPrompt.textContent = msg;
   for (const R of LRAILS) {
     if (!R.docked) { R.dockT -= dt; if (R.dockT <= 0) R.docked = lShuttle(R); }
-    else if ((R.autoT -= dt) <= 0) { R.autoT = 30 + Math.random() * 25; const S = R.docked; R.docked = null; R.dockT = 7; S.phase = 'rail'; R.out.push(S); }   // an empty one goes up now and then
+    else if ((R.autoT -= dt) <= 0) {   // an empty one goes up now and then, but never while anyone is close enough to want it
+      const busy = R.pad && (Math.hypot(player.pos.x - R.pad.x, player.pos.z - R.pad.z) < 70 || chars.some(c => c.alive && Math.hypot(c.pos.x - R.pad.x, c.pos.z - R.pad.z) < 30));
+      if (busy) R.autoT = 8; else { R.autoT = 30 + Math.random() * 25; const S = R.docked; R.docked = null; R.dockT = 4; S.phase = 'rail'; R.out.push(S); }
+    }
     for (let i = R.out.length - 1; i >= 0; i--) {
       const S = R.out[i]; S.t += dt;
       if (S.phase === 'count') {
