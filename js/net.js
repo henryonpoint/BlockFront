@@ -153,7 +153,7 @@ function buildWorld2() {
 }
 
 // ---------- connecting ----------
-const GAME_BUILD = 139;   // bump when vehicles or the world change, so mismatched versions never mix
+const GAME_BUILD = 140;   // bump when vehicles or the world change, so mismatched versions never mix
 // the version number on the start screen and pause menu, so everyone can check they are on the same one
 const GAME_DATE = 'Dec 4, 2026';
 setTimeout(() => { const v = document.getElementById('verTag'); if (v) v.textContent = `Version ${GAME_BUILD}  \u00b7  ${GAME_DATE}`; const p = document.getElementById('verPause'); if (p) p.textContent = `Version ${GAME_BUILD}`; }, 0);
@@ -219,7 +219,8 @@ async function netConnect(code, asHost) {
   if (!asHost) { net.isHost = false; net.hostId = null; net.noHostUntil = performance.now() + 8000; net.joining = true; }   // a joiner never takes over the battle while it is still settling in
   if (asHost) { net.isHost = true; net.hostId = net.myId; return true; }
   // joining: wait until we can see the host, and read the game's map and mode
-  for (let i = 0; i < 40; i++) {
+  const waitN = net.joinWaitN || 40; net.joinWaitN = 0;   // (riders arriving on the Moon wait much longer: the first rider may still be setting the game up)
+  for (let i = 0; i < waitN; i++) {
     const hp = humanPeers();
     if (hp.length) { net.hostCf = (hp.find(pe => pe.presence.hc) || hp[0]).presence.cf || null; await new Promise(r2 => setTimeout(r2, 600)); net.joining = false; return true; }
     await new Promise(r2 => setTimeout(r2, 250));

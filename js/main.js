@@ -67,7 +67,7 @@ async function launch(kind, opts = {}) {
   player.name = nm; try { localStorage.setItem('bf_name', nm); } catch (e) { }
   if (kind !== 'solo') {
     $('connecting').style.display = 'flex';
-    document.querySelector('#connecting h1').textContent = kind === 'host' ? 'Starting your game...' : 'Joining game ' + opts.code + '...';
+    document.querySelector('#connecting h1').textContent = opts.label || (kind === 'host' ? 'Starting your game...' : 'Joining game ' + opts.code + '...');
     const ok = await netConnect(opts.code, kind === 'host');
     $('connecting').style.display = 'none';
     if (!ok) {

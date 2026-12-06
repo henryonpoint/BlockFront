@@ -178,9 +178,11 @@ addEventListener('keydown', e => {
   const land = () => setTimeout(() => { player.spawnPref = 'base'; deployPlayer(); rtLanderStart(); }, 700);
   setTimeout(async () => {
     try { if (trip.name) document.getElementById('nameIn').value = trip.name; if (trip.team) teamPref = trip.team; } catch (e) { }
-    if (trip.host) { await launch('host', { code: trip.host, pub: false, name: (trip.name || 'Soldier') + "'s Moon trip" }); land(); }
-    else if (trip.follow) {   // join the first rider's game (it may take a few seconds to be up), trying a few times
-      for (let i = 0; i < 6 && !started; i++) { await launch('join', { code: trip.follow }); if (!started) await new Promise(r => setTimeout(r, 3000)); }
+    if (trip.host) { await launch('host', { code: trip.host, pub: false, name: (trip.name || 'Soldier') + "'s Moon trip", label: 'Setting up the Moon game for the riders...' }); land(); }
+    else if (trip.follow) {   // join the first rider's game: one long wait for it to come up (trying again and again left half-open connections behind)
+      await new Promise(r => setTimeout(r, 3000));
+      net.joinWaitN = 240;   // up to a minute
+      await launch('join', { code: trip.follow, label: 'Joining the other riders on the Moon...' });
       if (!started) { showMessage('Could not find the other riders\' game, so this is a solo trip', 4); await launch('solo'); }
       land();
     } else { await launch('solo'); land(); }
