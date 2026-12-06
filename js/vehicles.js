@@ -531,7 +531,7 @@ function updatePlayerPlane(pl, dt) {
   if ((mouse.right || keys.KeyX) && !pl.onGround) { if (jet) planeMissile(pl); else planeBomb(pl, player); }
   }   // modern fighters fire guided missiles
   planeTick(pl, dt);
-  if (planeView === 'cockpit' && typeof cockpitCamera === 'function' && !(pl.model.shuttle && (pl.model.shuttle.armMode || pl.model.shuttle.open > 0.02))) cockpitCamera(pl);   // (the shuttle's arm mode has its own camera)
+  if (planeView === 'cockpit' && typeof cockpitCamera === 'function' && !(pl.model.shuttle && (pl.orbit || pl.model.shuttle.armMode || pl.model.shuttle.open > 0.02))) cockpitCamera(pl);   // (the shuttle's arm mode has its own camera)
 }
 
 // ----- the Harrier's hover: its nozzles swing down and it hangs in the air like a helicopter -----

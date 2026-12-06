@@ -259,6 +259,7 @@ if (typeof PLANE_KINDS !== 'undefined' && MOON) PLANE_KINDS.shuttle = { name: 'S
 // ---------- flying it ----------
 const _shE = new THREE.Euler(), _shF = new THREE.Vector3();
 function shuttleFly(pl, dt) {
+  if (pl.orbit && typeof orbitFly === 'function') return orbitFly(pl, dt);   // up in orbit (moonorbit.js)
   const S = pl.model.shuttle, armMode = S && S.armMode;
   const up = keys.ShiftLeft || keys.ShiftRight || keys.ArrowUp, down = keys.KeyC || keys.ArrowDown;
   // in arm mode W/A/S/D work the arm, so the shuttle holds its course by itself
@@ -298,6 +299,11 @@ function shuttleFly(pl, dt) {
   const lift = clamp(pl.speed / 34, 0, 1);
   pl.pos.addScaledVector(f, pl.speed * dt); pl.pos.y -= (1 - lift) * 14 * dt;   // too slow and it sinks
   if (pl.pos.y > 420) pl.pos.y = 420;
+  // high enough and still climbing: into orbit
+  if (typeof orbitEnter === 'function' && pl.pilot === player && !armMode) {
+    if (pl.pos.y > 230 && !pl._climbHint) { pl._climbHint = true; showMessage('Keep climbing! Space starts at 400 m: nose up and full power to reach orbit', 3.5); }
+    if (pl.pos.y > ORB_ALT && pitch > 0.08) { orbitEnter(pl); return true; }
+  }
   if (airOutside(pl.pos.x, pl.pos.z)) { pl.aimYaw = Math.atan2(pl.pos.x, pl.pos.z); showMessage('Return to the battlefield!', 0.5); }
   if (pl.pos.y < gh) {   // touchdown: on the strip it lands at a good speed if it comes in level; anywhere else only at a crawl
     const level = pitch > -0.3 && pitch < 0.45 && Math.abs(pl.bank) < 0.4;
@@ -331,7 +337,14 @@ function shuttleGrab(pl) {
   const S = pl.model.shuttle;
   if (S.open < 0.95) { showMessage('Wait for the bay doors to open', 1.5); return; }
   if (S.satHeld) {   // let go: it floats off with the shuttle's own speed and a gentle push
-    const wp = new THREE.Vector3(), wq = new THREE.Quaternion(); S.sat.getWorldPosition(wp); S.sat.getWorldQuaternion(wq); scene.add(S.sat); S.sat.position.copy(wp); S.sat.quaternion.copy(wq);
+    const wp = new THREE.Vector3(), wq = new THREE.Quaternion(); if (pl.orbit && ORB.root) ORB.root.updateMatrixWorld(true); S.sat.getWorldPosition(wp); S.sat.getWorldQuaternion(wq);
+    if (pl.orbit) {   // in orbit: it has to be lifted clear of the bay first; then it stays up there for good
+      const home = S.body.localToWorld(new THREE.Vector3(0, 1.95, 2.5));
+      if (wp.distanceTo(home) < 4) { showMessage('Lift it clear of the bay first (W raises the arm)', 2); return; }
+      SPACEF.scene.add(S.sat); S.sat.position.copy(wp); S.sat.quaternion.copy(wq); S.satFree = { v: new THREE.Vector3(0, 0.25, 0).add(planeFwd(pl).multiplyScalar(-0.3)), spin: 0.04, orbit: true }; S.satHeld = false;
+      if (typeof orbitDeploy === 'function') orbitDeploy(pl); return;
+    }
+    scene.add(S.sat); S.sat.position.copy(wp); S.sat.quaternion.copy(wq);
     const v = planeFwd(pl).multiplyScalar(pl.onGround ? 0 : pl.speed * 0.9); v.y += 0.6; S.satFree = { v, spin: 0.15 }; S.satHeld = false; showMessage('Satellite released!', 1.5);
   } else if (shuttleCanGrab(S)) {   // grab it: it rides on the arm's hand
     S.satFree = null; S.arm.hand.attach(S.sat); S.satHeld = true; showMessage('Got it! Lift it out of the bay with W, then G to let it go', 2.5);
@@ -362,7 +375,11 @@ function updateShuttles(dt) {
     }
     const a = S.arm; a.sh.rotation.y = a.yaw; a.lift.rotation.x = -a.pitch; a.el.rotation.x = -a.elbow; a.wr.rotation.x = clamp(-(a.pitch + a.elbow) * 0.5, -1.2, 1.2);
     a.light.material.color.setHex(S.satHeld ? 0xffc040 : shuttleCanGrab(S) ? 0x5aff8a : 0x3a6a4a);
-    if (S.satFree) { const F = S.satFree; F.v.y -= 1.62 * dt; S.sat.position.addScaledVector(F.v, dt); S.sat.rotation.x += F.spin * dt; const gy = heightAt(S.sat.position.x, S.sat.position.z) + 1.6; if (S.sat.position.y < gy) { S.sat.position.y = gy; F.v.set(0, 0, 0); F.spin = 0; } }
+    if (S.satFree && S.satFree.orbit) {   // the deployed satellite drifts slowly away and unfolds its solar wings
+      S.sat.position.addScaledVector(S.satFree.v, dt); S.sat.rotation.y += S.satFree.spin * dt; if (S.satWings) S.satWings.scale.x = Math.min(1, S.satWings.scale.x + dt * 0.4);
+      if (!pl.orbit && pl.onGround && pl.speed < 1 && pl.pilot === player) {   // home and stopped: a new satellite is loaded
+        if (S.satWings) { S.sat.remove(S.satWings); S.satWings = null; } S.satFree = null; S.body.add(S.sat); S.sat.position.set(0, 1.95, 2.5); S.sat.rotation.set(0, 0, 0); showMessage('Welcome home! A new satellite has been loaded into the bay', 3); }
+    } else if (S.satFree) { const F = S.satFree; F.v.y -= 1.62 * dt; S.sat.position.addScaledVector(F.v, dt); S.sat.rotation.x += F.spin * dt; const gy = heightAt(S.sat.position.x, S.sat.position.z) + 1.6; if (S.sat.position.y < gy) { S.sat.position.y = gy; F.v.set(0, 0, 0); F.spin = 0; } }
     if (!pl.alive && (S.satHeld || S.satFree || S.open || S.armMode)) shuttleReset(pl);
   }
   shuttlePanel(mine);
@@ -379,7 +396,10 @@ function shuttleReset(pl) {   // after a crash the new shuttle comes back with i
 // the camera in arm mode: looking back into the bay from the cabin's rear windows (also used while the doors move)
 const _shC = new THREE.Vector3(), _shL = new THREE.Vector3();
 function shuttleCamera(pl, dt) {
-  const S = pl.model && pl.model.shuttle; if (!S || !(S.armMode || S.open > 0.02)) return false;
+  const S = pl.model && pl.model.shuttle; if (!S) return false;
+  if (pl.orbit && !(S.armMode || S.open > 0.02) && typeof orbitCamera === 'function') { orbitCamera(pl, dt); return true; }
+  if (!(S.armMode || S.open > 0.02)) return false;
+  if (pl.orbit && ORB.root) ORB.root.updateMatrixWorld(true);
   if (typeof _cockpit !== 'undefined' && _cockpit) _cockpit.visible = false;
   if (!pl.model.prop.visible) planeBodyVisible(pl, true);
   pl.model.g.position.copy(pl.pos); pl.model.g.quaternion.copy(pl.quat); pl.model.g.updateMatrixWorld(true);
@@ -400,17 +420,18 @@ function shuttlePanel(pl) {
     document.body.appendChild(d); _shPanel = d;
     d.addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const k = b.dataset.k, v = player.vehicle;
       if (!v || !v.model.shuttle) return;
-      if (k === 'bay') shuttleSetArmMode(v, !v.model.shuttle.armMode); else if (k === 'grab') shuttleGrab(v); else { keys[k] = true; b._k = k; } });
+      if (k === 'bay') shuttleSetArmMode(v, !v.model.shuttle.armMode); else if (k === 'grab') shuttleGrab(v); else if (k === 'home') { if (v.orbit) orbitExit(v); } else { keys[k] = true; b._k = k; } });
     const up = e => { const b = e.target.closest && e.target.closest('[data-k]'); for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE']) if (b && b.dataset.k === k) keys[k] = false; };
     d.addEventListener('pointerup', up); d.addEventListener('pointerleave', () => { for (const k of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE']) keys[k] = false; });
   }
   const S = pl.model.shuttle, st = S.armMode ? (S.open > 0.95 ? 'OPEN: arm ready' : 'opening...') : S.open > 0.02 ? 'closing...' : 'closed';
   const key = (k, t) => `<span style="display:inline-block;min-width:22px;padding:1px 5px;margin-right:6px;border-radius:5px;background:#e8edf2;color:#122;font-weight:700;text-align:center">${k}</span>${t}`;
   const btn = (k, t, w) => `<div data-k="${k}" style="display:inline-block;width:${w || 48}%;box-sizing:border-box;margin:2px 1%;padding:6px 2px;border-radius:7px;background:rgba(120,170,230,.25);border:1px solid rgba(160,200,240,.4);text-align:center;cursor:pointer;font-weight:600">${t}</div>`;
-  const html = `<div style="font-weight:700;font-size:14px;margin-bottom:4px">Space shuttle</div><div style="margin-bottom:6px;color:${S.armMode ? '#9fe6a8' : '#c8d4e0'}">Payload bay: ${st}</div>` +
+  const mis = typeof SATS === 'undefined' ? '' : SATS[pl.team] ? '<div style="color:#9fe6a8;margin-bottom:4px">Satellite in orbit: mission done</div>' : pl.orbit ? '<div style="color:#ffd27a;margin-bottom:4px">MISSION: let the satellite go up here</div>' : '<div style="color:#ffd27a;margin-bottom:4px">Mission: climb past 400 m to reach orbit</div>';
+  const html = `<div style="font-weight:700;font-size:14px;margin-bottom:4px">Space shuttle${pl.orbit ? ' (in orbit)' : ''}</div>${mis}<div style="margin-bottom:6px;color:${S.armMode ? '#9fe6a8' : '#c8d4e0'}">Payload bay: ${st}</div>` +
     (S.armMode ? `${key('W S', 'raise / lower the arm')}<br>${key('A D', 'swing it left / right')}<br>${key('Q E', 'bend the elbow')}<br>${key('G', 'grab / let go (or click)')}<br>${key('P', 'close the bay and fly')}<div style="margin-top:3px;color:#c8d4e0">${S.satHeld ? 'Holding the satellite' : shuttleCanGrab(S) ? 'The hand is on the pin: grab it!' : 'The wrist light turns green over the pin'}</div>`
-      : `${key('Shift C', 'power up / down')}<br>${key('W S', 'nose down / up')}<br>${key('A D', 'turn')}<br>${key('P', 'open the bay: arm mode')}<br>${key('V', 'change the view')}`) +
-    `<div style="margin-top:8px">${btn('bay', S.armMode ? 'Close bay' : 'Open bay', 98)}${S.armMode ? btn('KeyW', 'Arm up') + btn('KeyS', 'Arm down') + btn('KeyA', 'Swing left') + btn('KeyD', 'Swing right') + btn('KeyQ', 'Elbow in') + btn('KeyE', 'Elbow out') + btn('grab', S.satHeld ? 'Let go' : 'Grab', 98) : ''}</div>`;
+      : pl.orbit ? `${key('W S A D', 'turn the shuttle')}<br>${key('P', 'open the bay: arm mode')}<br>${key('R', 'fly home')}` : `${key('Shift C', 'power up / down')}<br>${key('W S', 'nose down / up')}<br>${key('A D', 'turn')}<br>${key('P', 'open the bay: arm mode')}<br>${key('V', 'change the view')}`) +
+    `<div style="margin-top:8px">${pl.orbit ? btn('home', 'Fly home (R)', 98) : ''}${btn('bay', S.armMode ? 'Close bay' : 'Open bay', 98)}${S.armMode ? btn('KeyW', 'Arm up') + btn('KeyS', 'Arm down') + btn('KeyA', 'Swing left') + btn('KeyD', 'Swing right') + btn('KeyQ', 'Elbow in') + btn('KeyE', 'Elbow out') + btn('grab', S.satHeld ? 'Let go' : 'Grab', 98) : ''}</div>`;
   if (_shPanel._h !== html) { _shPanel.innerHTML = html; _shPanel._h = html; }
   _shPanel.style.display = 'block';
 }
@@ -419,5 +440,7 @@ addEventListener('keydown', e => {
   const pl = planes.find(p => p.pilot === player && p.model.shuttle); if (!pl) return;
   const S = pl.model.shuttle;
   if (e.code === 'KeyP') { shuttleSetArmMode(pl, !S.armMode); e.stopImmediatePropagation(); }
+  else if (pl.orbit && e.code === 'KeyR') { e.stopImmediatePropagation(); orbitExit(pl); }
+  else if (pl.orbit && e.code === 'KeyF') { e.stopImmediatePropagation(); showMessage('You can\'t get out in space! Press R to fly home', 2); }
   else if (S.armMode && (e.code === 'KeyG' || e.code === 'Space')) { e.stopImmediatePropagation(); shuttleGrab(pl); }
 }, true);

@@ -279,6 +279,7 @@ function render(dt) {
   vmCam.aspect = camera.aspect;
   updateHUD(dt);
   if (typeof TOPVIEW !== 'undefined' && TOPVIEW.on) { renderTopView(); return; }
+  if (typeof ORB !== 'undefined' && ORB.on) { SPACEF.stars.position.copy(camera.position); renderer.clear(); renderer.render(SPACEF.scene, camera); return; }   // the space shuttle in orbit
   if (typeof SPACEF !== 'undefined' && SPACEF.on) { spaceFloatCamera(); renderer.clear(); renderer.render(SPACEF.scene, camera); return; }   // floating in deep space after the escape pod's jump
   renderer.clear();
   renderer.render(scene, camera);

@@ -330,7 +330,7 @@ function spaceScene() {
   return (SPACEF.scene = sc);
 }
 function spaceFloatStart() {
-  spaceScene(); SPACEF.astro.yaw = player.yaw; SPACEF.eyes = false; SPACEF.on = true; SPACEF.t = SPACE_FLOAT_TIME; SPACEF.pos.set(0, 0, 0); SPACEF.vel.set(0.4, 0.05, -0.2);
+  spaceScene(); SPACEF.moon.position.set(300, -700, 500); SPACEF.moon.scale.setScalar(1); SPACEF.earth.position.set(-500, 180, -900); SPACEF.pod.visible = true; SPACEF.astro.yaw = player.yaw; SPACEF.eyes = false; SPACEF.on = true; SPACEF.t = SPACE_FLOAT_TIME; SPACEF.pos.set(0, 0, 0); SPACEF.vel.set(0.4, 0.05, -0.2);
   SPACEF.pod.position.set(6, -1, -10); SPACEF.pod.rotation.set(0.3, 0.6, 0.1); SPACEF.podV = new THREE.Vector3(1.2, -0.25, -2.0);
   player.protUntil = simTime + 999; vmHolder.visible = false;
   const O = lOverlay(); O.style.transition = 'opacity 2.5s ease-out'; O.style.background = 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(230,245,255,1) 100%)'; O.style.opacity = '1'; setTimeout(() => { O.style.opacity = '0'; }, 40);

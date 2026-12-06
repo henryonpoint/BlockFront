@@ -360,6 +360,7 @@ function buildMoonExtras() {
   moonLook();
   buildMoonRamps();
   if (typeof buildMoonSLF === 'function') buildMoonSLF();
+  if (typeof buildSatConsoles === 'function') buildSatConsoles();
   if (typeof buildMoonForts === 'function') buildMoonForts();   // the walk-in fortresses and outposts (moonforts.js)
   player.stickies = Math.max(player.stickies || 0, 4);   // everyone starts with crater bombs here (X)
   // the main base, in the bowl in the middle: a big hub dome with three smaller ones round it, a tall mast, tanks and a pad
@@ -721,6 +722,7 @@ function updateMoon(dt) {
   updateMoonJetbikes(dt);
   if (typeof updateShuttles === 'function') updateShuttles(dt);
   if (typeof updateMoonLaunch === 'function') updateMoonLaunch(dt);
+  if (typeof updateMoonOrbit === 'function') updateMoonOrbit(dt);
   updateMoonMining(dt);
   const t = simTime;
   for (const v of MOON_VENTS) {
