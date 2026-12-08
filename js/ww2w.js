@@ -13,10 +13,9 @@ const WM = {
 };
 function whand(g, team, x, y, z, rx = 0, ry = 0, rz = 0) {
   const h = new THREE.Group();
-  vbox(h, 0.09, 0.1, 0.1, WM.skin, 0, 0, 0);
-  for (let i = 0; i < 4; i++) vbox(h, 0.019, 0.05, 0.05, WM.skin, -0.033 + i * 0.022, -0.012 - i * 0.004, -0.07, 0.5);
-  vbox(h, 0.026, 0.03, 0.08, WM.skin, 0.052, 0.03, -0.03, 0, 0.25);
-  vcyl(h, 0.045, 0.062, 0.7, WM.sleeve[team], 0, -0.004, 0.42); vcyl(h, 0.048, 0.048, 0.05, WM.sleeve[team], 0, -0.004, 0.09);   // sleeve and cuff
+  vbox(h, 0.084, 0.086, 0.098, WM.skin, 0, -0.004, 0);
+  vfingers(h, WM.skin);                                                           // bare hand: rounded fingers, thumb and knuckles
+  vsleeve(h, WM.sleeve[team], 0.044); vcyl(h, 0.05, 0.048, 0.05, WM.sleeve[team], 0, -0.004, 0.1);   // sleeve and cuff
   h.position.set(x, y, z); h.rotation.set(rx, ry, rz); g.add(h); return h;
 }
 const WW2_GUNS = {

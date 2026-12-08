@@ -130,19 +130,26 @@ function geoShin(T) {
   p.box(0.24, 0.13, 0.4, GEARC.dark, 0, -0.44, 0.07); p.box(0.25, 0.04, 0.42, 0x0f0e0d, 0, -0.485, 0.07);   // boot and sole
   return p;
 }
+// a hand: a rounded palm, the fingers curled forward as one block with rounded tips, and a thumb on top
+function geoHand(p, color) {
+  p.ball(0.072, color, 0, -0.435, 0, 0.84, 1, 0.9);
+  p.box(0.105, 0.07, 0.06, color, 0, -0.49, 0.03, 0.45); p.cyl(0.03, 0.03, 0.105, color, 0, -0.52, 0.052, 0, 0, Math.PI / 2);
+  p.box(0.04, 0.06, 0.045, color, 0, -0.44, 0.065, 0.3);
+}
 function geoUpperArm(T, side) {
   const p = new Part();
   p.ball(0.135, T.armor, 0.02 * side, -0.02, 0, 1, 0.8, 1.1);                  // shoulder guard
-  p.cyl(0.125, 0.105, 0.38, T.uni, 0, -0.19, 0);
-  p.cyl(0.125, 0.125, 0.06, T.accent, 0, -0.2, 0);                           // team armband
+  p.cyl(0.118, 0.13, 0.17, T.uni, 0, -0.085, 0, 0, 0, 0, 1, 10); p.cyl(0.13, 0.106, 0.21, T.uni, 0, -0.275, 0, 0, 0, 0, 1, 10);   // upper arm, fullest at the bicep
+  p.cyl(0.133, 0.131, 0.06, T.accent, 0, -0.17, 0, 0, 0, 0, 1, 10);            // team armband
   return p;
 }
 function geoForearm(T) {
   const p = new Part();
-  p.box(0.17, 0.14, 0.17, T.armorD, 0, -0.01, -0.02);                         // elbow pad
-  p.cyl(0.1, 0.082, 0.36, T.uni, 0, -0.2, 0);
-  p.cyl(0.086, 0.086, 0.05, GEARC.dark, 0, -0.37, 0);                        // glove cuff
-  p.box(0.12, 0.14, 0.13, GEARC.dark, 0, -0.44, 0); p.box(0.12, 0.035, 0.135, GEARC.steel, 0, -0.41, 0.005);   // glove, knuckle guard
+  p.ball(0.108, T.uni, 0, 0, 0);                                              // the elbow itself: fills the joint when the arm bends
+  p.ball(0.1, T.armorD, 0, -0.01, -0.055, 0.95, 1.15, 0.62);                   // rounded elbow pad
+  p.cyl(0.104, 0.098, 0.15, T.uni, 0, -0.085, 0, 0, 0, 0, 1, 10); p.cyl(0.098, 0.076, 0.2, T.uni, 0, -0.26, 0, 0, 0, 0, 1, 10);   // forearm, narrowing to the wrist
+  p.cyl(0.082, 0.09, 0.05, GEARC.dark, 0, -0.37, 0, 0, 0, 0, 1, 10);            // glove cuff, flared
+  geoHand(p, GEARC.dark); p.box(0.1, 0.03, 0.1, GEARC.steel, 0, -0.415, 0.012);   // glove, knuckle guard
   return p;
 }
 // guns point along +Z with +Y up; (0,0,0) is the shoulder pocket
@@ -234,14 +241,15 @@ function geoShinMoon(T) {
 }
 function geoUpperArmMoon(T, side) {
   const p = new Part();
-  p.ball(0.15, T.uni, 0.02 * side, -0.02, 0, 1, 0.9, 1.1); p.cyl(0.135, 0.118, 0.38, T.uni, 0, -0.19, 0); p.cyl(0.137, 0.132, 0.075, T.armor, 0, -0.2, 0);
+  p.ball(0.15, T.uni, 0.02 * side, -0.02, 0, 1, 0.9, 1.1); p.cyl(0.13, 0.14, 0.17, T.uni, 0, -0.085, 0, 0, 0, 0, 1, 10); p.cyl(0.14, 0.118, 0.21, T.uni, 0, -0.275, 0, 0, 0, 0, 1, 10); p.cyl(0.143, 0.14, 0.075, T.armor, 0, -0.18, 0, 0, 0, 0, 1, 10);
   return p;
 }
 function geoForearmMoon(T) {
   const p = new Part(), S = SUITC;
   for (const y of [0.03, -0.01, -0.05]) p.cyl(0.128, 0.128, 0.028, T.uni2, 0, y, 0);                                          // the ribbed elbow
-  p.cyl(0.115, 0.1, 0.32, T.uni, 0, -0.21, 0); p.cyl(0.107, 0.107, 0.05, S.steel, 0, -0.37, 0);
-  p.box(0.13, 0.15, 0.14, S.boot, 0, -0.44, 0); p.box(0.07, 0.02, 0.09, 0x58e0ff, 0, -0.27, 0.1);                           // the glove, and a wrist display
+  p.ball(0.122, T.uni2, 0, 0, 0);                                                                                              // fills the joint when the arm bends
+  p.cyl(0.116, 0.11, 0.14, T.uni, 0, -0.12, 0, 0, 0, 0, 1, 10); p.cyl(0.11, 0.096, 0.18, T.uni, 0, -0.28, 0, 0, 0, 0, 1, 10); p.cyl(0.103, 0.108, 0.05, S.steel, 0, -0.37, 0, 0, 0, 0, 1, 10);
+  geoHand(p, S.boot); p.box(0.07, 0.02, 0.09, 0x58e0ff, 0, -0.27, 0.098);                           // the glove, and a wrist display
   return p;
 }
 // laser weapons: the same shapes to hold, with a glowing emitter at the muzzle and a power cell in place of the magazine
@@ -454,13 +462,14 @@ function geoShinWW2(T, team) {
 }
 function geoUpperArmWW2(T) {
   const p = new Part();
-  p.cyl(0.125, 0.105, 0.38, T.uni, 0, -0.19, 0); p.cyl(0.128, 0.128, 0.07, T.accent, 0, -0.12, 0);   // sleeve, team armband
+  p.cyl(0.118, 0.129, 0.17, T.uni, 0, -0.085, 0, 0, 0, 0, 1, 10); p.cyl(0.129, 0.106, 0.21, T.uni, 0, -0.275, 0, 0, 0, 0, 1, 10); p.cyl(0.131, 0.132, 0.07, T.accent, 0, -0.12, 0, 0, 0, 0, 1, 10);   // sleeve, team armband
   return p;
 }
 function geoForearmWW2(T, skin) {
   const p = new Part();
-  p.cyl(0.1, 0.085, 0.36, T.uni, 0, -0.18, 0); p.cyl(0.088, 0.088, 0.05, T.uni2, 0, -0.35, 0);    // sleeve and cuff
-  p.box(0.11, 0.13, 0.12, parseInt(skin.slice(1), 16), 0, -0.44, 0);                              // bare hand
+  p.ball(0.107, T.uni, 0, 0, 0);                                                                  // the elbow: fills the joint when the arm bends
+  p.cyl(0.103, 0.097, 0.15, T.uni, 0, -0.085, 0, 0, 0, 0, 1, 10); p.cyl(0.097, 0.082, 0.19, T.uni, 0, -0.255, 0, 0, 0, 0, 1, 10); p.cyl(0.086, 0.09, 0.05, T.uni2, 0, -0.355, 0, 0, 0, 0, 1, 10);    // sleeve and cuff
+  geoHand(p, parseInt(skin.slice(1), 16));                                                        // bare hand
   return p;
 }
 // the period weapons, pointing along +Z like the modern ones (the same hand and muzzle points)

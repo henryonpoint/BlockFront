@@ -22,17 +22,40 @@ Object.assign(VM, {
 });
 // vertical cylinder (along Y) with optional tilt
 function vcy(g, r, len, mat, x, y, z, rx = 0, rz = 0) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m; }
-// a gloved hand gripping forward, with a sleeved forearm running back towards you
+// ---- hands and arms you see in first person ----
+// Fingers are two rounded joints each, curled round the grip, with a knuckle between; the thumb wraps the side; the back
+// of the hand is rounded. The forearm swells from the wrist to the elbow like a real arm, with a couple of folds in the
+// sleeve. Everything here is welded into the gun's own pieces (vmMerge), so the extra shape costs no extra drawing.
+const _vFinA = new THREE.CylinderGeometry(0.0108, 0.0112, 0.05, 6), _vFinB = new THREE.CylinderGeometry(0.0096, 0.0106, 0.04, 6), _vKnk = new THREE.SphereGeometry(0.0118, 6, 4);
+function vfingers(h, mat) {
+  for (let i = 0; i < 4; i++) {
+    const x = -0.033 + i * 0.022, y = -0.01 - i * 0.004, len = i === 3 ? 0.9 : 1;   // the little finger is shorter
+    const a = new THREE.Mesh(_vFinA, mat); a.position.set(x, y, -0.07); a.rotation.x = 1.05; a.scale.y = len; h.add(a);
+    const k = new THREE.Mesh(_vKnk, mat); k.position.set(x, y - 0.0125 * len, -0.092 * (0.76 + 0.24 * len)); h.add(k);
+    const b = new THREE.Mesh(_vFinB, mat); b.position.set(x, y - 0.03 * len, -0.087); b.rotation.x = -0.31; b.scale.y = len; h.add(b);
+    const n = new THREE.Mesh(_vKnk, mat); n.position.set(x, y + 0.012, -0.048); n.scale.set(1.05, 0.9, 1.1); h.add(n);   // the knuckle on the back of the hand
+  }
+  const t1 = vcyl(h, 0.0125, 0.0145, 0.06, mat, 0.053, 0.026, -0.018); t1.rotation.y = 0.22;                    // thumb, two joints
+  const t2 = vcyl(h, 0.0105, 0.0122, 0.036, mat, 0.045, 0.022, -0.062); t2.rotation.y = 0.5;
+  const tk = new THREE.Mesh(_vKnk, mat); tk.position.set(0.049, 0.024, -0.046); tk.scale.setScalar(1.08); h.add(tk);
+  const back = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 6), mat); back.scale.set(0.9, 0.42, 1.02); back.position.set(0, 0.034, 0.0); h.add(back);   // rounded back of the hand
+  const heel = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 6), mat); heel.scale.set(0.95, 0.9, 0.8); heel.position.set(0, -0.012, 0.045); h.add(heel);   // heel of the palm
+}
+// the forearm in its sleeve: narrow at the wrist, fullest below the elbow (vcyl's first radius is the end nearer you)
+function vsleeve(h, mat, wrist = 0.04) {
+  vcyl(h, 0.061, wrist, 0.3, mat, 0, -0.004, 0.25);
+  vcyl(h, 0.068, 0.061, 0.44, mat, 0, -0.006, 0.62);
+  for (const [z, r] of [[0.34, 0.0625], [0.47, 0.0655]]) vcyl(h, r, r - 0.0015, 0.014, mat, 0, -0.005, z);        // folds in the cloth
+}
 function vhand(g, x, y, z, rx = 0, ry = 0, rz = 0) {
   const h = new THREE.Group();
-  vbox(h, 0.09, 0.1, 0.1, VM.glove, 0, 0, 0);                                   // palm
-  vbox(h, 0.092, 0.03, 0.07, VM.knuckle, 0, 0.04, -0.02);                        // knuckle guard
-  for (let i = 0; i < 4; i++) vbox(h, 0.019, 0.05, 0.05, VM.glove, -0.033 + i * 0.022, -0.012 - i * 0.004, -0.07, 0.5);   // fingers
-  vbox(h, 0.026, 0.03, 0.08, VM.glove, 0.052, 0.03, -0.03, 0, 0.25);             // thumb
-  vbox(h, 0.094, 0.104, 0.035, VM.rubber, 0, 0, 0.06);                           // wrist strap
-  vcyl(h, 0.04, 0.06, 0.7, VM.sleeve, 0, -0.004, 0.44);                          // forearm sleeve
-  vbox(h, 0.07, 0.03, 0.2, VM.knuckle, 0, 0.04, 0.3); vbox(h, 0.05, 0.01, 0.16, VM.band, 0, 0.056, 0.3);   // forearm guard
-  vcyl(h, 0.044, 0.044, 0.025, VM.band, 0, -0.003, 0.12);                           // team cuff
+  vbox(h, 0.084, 0.086, 0.098, VM.glove, 0, -0.004, 0);                         // palm
+  vfingers(h, VM.glove);
+  vbox(h, 0.088, 0.018, 0.05, VM.knuckle, 0, 0.05, -0.022);                      // knuckle guard
+  vcyl(h, 0.05, 0.045, 0.05, VM.rubber, 0, -0.002, 0.075);                       // glove cuff, flared
+  vsleeve(h, VM.sleeve);
+  vbox(h, 0.066, 0.02, 0.2, VM.knuckle, 0, 0.056, 0.32); vbox(h, 0.046, 0.008, 0.16, VM.band, 0, 0.068, 0.32);   // forearm guard
+  vcyl(h, 0.0455, 0.043, 0.026, VM.band, 0, -0.003, 0.115);                        // team cuff
   vbox(h, 0.05, 0.012, 0.045, VM.rubber, 0, 0.05, 0.1); vbox(h, 0.034, 0.006, 0.03, VM.glow, 0, 0.058, 0.1);   // wrist screen
   h.position.set(x, y, z); h.rotation.set(rx, ry, rz); g.add(h); return h;
 }
